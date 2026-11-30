@@ -1,4 +1,4 @@
-# TeXidian automation API (`window.TeXidianAPI`, version 3)
+# TeXidian automation API (`window.TeXidianAPI`, version 4)
 
 For scripts and assistants that drive TeXidian in a browser tab (for example the
 `texidian-notes` Claude skill through Claude in Chrome). Source: `03_Notes/G_Automation/`.
@@ -100,6 +100,24 @@ also renders as a badge; typing it in the editor wraps it in `$…$` automatical
 
 New saved fields: `vaultMeta.referenceSettings` (only non-default fields) and
 `note.references = { settings: {…}, edits: { lowerCaseKey: text } }` (absent when empty).
+
+
+## Callouts (version 4)
+
+A callout block is `{ type: 'block', env, title, content }` (`createNewBlock('block', { env: 'Lemma', title, content })`).
+`env` is any name from `calloutTypes()`: Theorem, Lemma, Corollary, Proposition, Definition, Example, Remark,
+Note, Proof, Tip, Warning, Important, Info, or a custom type. Numbers ("Theorem 2.1") are computed, never stored
+in the block. All changes are unsaved until Save; call `rerender()` to redraw.
+
+| Function | What it does |
+| :--- | :--- |
+| `calloutTypes()` | `[{ name, icon, numbered, custom, light: { bg, accent }, dark: { bg, accent } }]` in menu order. |
+| `setCalloutStyle(name, patch)` | `patch`: `{ light?: { bg?, accent? }, dark?: {…}, icon?, numbered? }` — colours `#rrggbb`, `icon` one of the callout symbols (sigma, layers, branch, target, book-open, flask, message, pin, square-check, lightbulb, alert-triangle, alert-octagon, info, help, star, flag, bookmark, zap, key, eye, compass, puzzle, heart, hash, graduation, shield, quote, pencil, file, check). Vault-wide. |
+| `addCalloutType(name, from = 'Note')` | New custom type starting from another type's look; returns its name. |
+| `removeCalloutType(name)` | Removes a custom type; its callouts keep their text and show with the Note look. |
+| `getCalloutNumbering(note)` / `setCalloutNumbering(note, patch)` | `{ counting: 'none' \| 'shared' \| 'type' \| 'section', format: 'numeric' \| 'alphabetic' \| 'alphabetic_small' \| 'roman' \| 'roman_small' }`, per note (default shared / numeric). |
+
+New saved fields: `vaultMeta.calloutStyles` (only changes from the defaults) and `note.calloutNumbering` (absent = default).
 
 ## Example
 

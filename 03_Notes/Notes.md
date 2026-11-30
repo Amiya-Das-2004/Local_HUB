@@ -45,7 +45,7 @@ Comprehensive modular documentation of the Local_HUB Notes engine. Includes card
 │   │
 │   ├── 01_Blocks/                          ← Modular editor block renderers
 │   │   ├── Block_Actions.js                ← Move up/down, duplicate, delete block controls
-│   │   ├── Block_Block.js                  ← Outer block wrapper and drag handles
+│   │   ├── Block_Block.js                  ← Callout block (look from L_Callouts/: soft bg, accent bar, symbol, "Theorem 1 (Title)")
 │   │   ├── Block_Dispatcher.js             ← Routes block data to specific type renderer
 │   │   ├── Block_Item.js                   ← Block item model and boundary manager
 │   │   ├── Block_Textarea.js               ← Auto-resizing textarea with keyboard navigation
@@ -86,7 +86,8 @@ Comprehensive modular documentation of the Local_HUB Notes engine. Includes card
 │       ├── 04_Macros_Modal.js              ← Global-only LaTeX equation macros & TikZ preamble modal
 │       ├── 05_Citation_Style.js            ← Citation format switcher (Numeric/Author-Year)
 │       ├── 06_Equation_Numbering.js        ← Equation numbering style selector (1 / a / i)
-│       └── 07_Figure_Numbering.js          ← Figure numbering style + caption visibility (1/A/a/I/i)
+│       ├── 07_Figure_Numbering.js          ← Figure numbering style + caption visibility (1/A/a/I/i)
+│       └── 08_Callout_Numbering.js         ← Callout numbering: None / Shared / Per type / Per section × 1/A/a/I/i
 │
 ├── C_Graph_View/                           ← Interactive 2D knowledge graph
 │   ├── Graph_Data.js                       ← Graph model builder: group→note membership + shared-tag links (tags invisible)
@@ -153,6 +154,12 @@ Comprehensive modular documentation of the Local_HUB Notes engine. Includes card
 │   ├── 02_Reference_Settings.js            ← Vault defaults (vaultMeta.referenceSettings) + per-note overrides / edits (note.references)
 │   └── 03_References_Section.js            ← The section UI: list, PDF ▾, DOI/URL, Edit/Reset, ⚙ settings, "Go to reference"
 │
+├── L_Callouts/                             ← Callout types, look, numbering and the Callout styles page
+│   ├── 01_Callout_Types.js                 ← 13 built-in types + custom ones; light/dark colours, symbol, numbered (vaultMeta.calloutStyles)
+│   ├── 02_Callout_Numbering.js             ← Per-note counting / format (note.calloutNumbering) → "Theorem 2.1"
+│   ├── 03_Callout_Render.js                ← The callout box HTML + CSS variables (theme switch without redraw)
+│   └── 04_Callout_Styles_Page.js           ← "Callout styles" settings page (colours with live preview, symbols, custom types)
+│
 └── Writing_Engine/                         ← Core text, math, TikZ, and formatting compilers
     ├── Asset_Store.js                      ← Image store: each image once by content hash, blocks hold asset:<hash>, files get only referenced images
     ├── Asset_Migrate.js                    ← Moves older files' inline data-URL images into the asset store (idempotent, on load)
@@ -191,29 +198,29 @@ Comprehensive modular documentation of the Local_HUB Notes engine. Includes card
 | `DEFAULT_GLOBAL_MACROS` | 7 - 49 | Default LaTeX macros dictionary containing predefined equation shortcuts (`\mb`, `\cancelto`, `\comment`, `\R`, `\C`, `\N`, `\Z`) and TikZ styles/libraries. |
 | `NotesState` | 52 - 52 | Central in-memory reactive state object holding vault metadata, global macros, table templates, tikz templates, saved TikZ fonts (`tikzFonts`: family → woff2 data URI, shared by every saved diagram), bibliography entries, citation style, folders, tags, and notes; hydrated from `window.NotesState` when a prior shell already loaded one and re-synced to `window` on init. Images are NOT part of it (asset store); a non-enumerable `toJSON` (`InstallAssetSerializer`) makes every `JSON.stringify(NotesState)` add `assets` = the images still referenced. |
 | `mergeOrderedLists(existing, derived)` | 72 - 76 | Merges a manually curated list (drag-reordered folders/tags — the ordering source of truth) with freshly derived values; existing entries keep their positions, only NEW values are appended. |
-| `sanitizeNote(n, idx = 0)` | 79 - 132 | Validates note object schema, fills missing fallback properties (id, slug, title, folder, tags, blocks, macros, autoNumbering), normalizes heading `level` to `'h1'|'h2'|'h3'` (numbers from outside edits / older files), normalizes the Obsidian-style typed `properties` list (legacy `description` migrates in as a `Description` text property), passes through per-note numbering configs (`equationNumbering`, `figureNumbering`, `showFigureCaptions` — objects or legacy strings), prevents data corruption, and runs the orientation-container migration. |
-| `migrateOrientationContainers(note)` | 138 - 171 | One-time legacy migration: hoists Multi-Column `cols[]` embedded children to top-level blocks (inserted right after the container; empty padding text blocks are dropped) and rewrites them as non-destructive `members`/`rows` references. |
-| `LoadNotesState(forceReload = false)` | 260 - 323 | Reuses in-memory state when not stale to eliminate multi-MB JSON re-parsing on route changes (Object.assign-ing `window.NotesState` data in when it diverged), then reads and parses notes directly from the DOM script vault (#NotesData), purges legacy fixed-key caches, offers this file's path-scoped sessionStorage recovery snapshot (never auto-applied — Restore/Discard banner via `OfferRecoverySnapshot`), and calls `CaptureNotesBaseline(NotesState)` on first load. Also loads `tikzFonts` and runs `mergeNoteMacrosIntoGlobal()` before the baseline is captured. |
-| `mergeNoteMacrosIntoGlobal(state)` | 328 - 346 | Macros are global-only: appends every line of older files' per-note macros (`note.macros.equation` / `.tikz`) that the global set does not already contain (under a `% --- merged from note: <title> ---` marker), then clears the note's copy. Idempotent across reloads. |
-| `normalizeNotesPayload(parsed)` | 175 - 191 | The ONE data format for both storage modes (embedded `#NotesData` and the external data file): normalizes a parsed vault object (defaults for every field, `sanitizeNote` on every note, `assets` map passed through); `null` for non-objects. Used by `LoadNotesState` and `ApplyNotesPayload`. |
-| `assignNotesPayload(payload)` | 194 - 213 | Writes a normalized payload into the live `NotesState` (derives folders/tags when missing), loads `payload.assets` into the asset store (as already-saved), migrates inline data-URL images to `asset:` refs (`MigrateInlineImages`), re-installs the asset serializer and runs `mergeNoteMacrosIntoGlobal`. |
-| `absorbStrayAssets(state)` | 237 - 246 | A payload copied straight into `NotesState` (JSON Import, older code) may carry `assets` or inline images: moves them into the asset store. Called on every `LoadNotesState` reuse and before every persist; also runs `normalizeLiveBlocks`. |
-| `normalizeLiveBlocks(state)` | 249 - 257 | Cheap idempotent pass for blocks edited from outside (`TeXidianAPI`, skills, older files): legacy `cols` containers → `members`/`rows` (`migrateOrientationContainers`), numeric heading levels → `'hN'`. Also run synchronously by `SaveNotesState`, so the next render already sees the fixed shape. |
-| `ApplyNotesPayload(parsed)` | 220 - 231 | Replaces the whole vault with a payload read from the data file: assign, mirror into the DOM `#NotesData`, clear block undo history and re-capture the baseline (unsaved count → 0). Returns `false` for a non-vault object. |
-| `baselineLibraryMap` / `libraryFingerprints(state)` / `countLibraryChanges()` | 369 - 391 | Library-level unsaved changes: one per BibTeX entry added/changed/removed (incl. PDF links), plus citation style and `vaultMeta.paperFolders`. Before, library edits did not count as unsaved at all. |
-| `noteSettingsFingerprint(note)` | 394 - 396 | `note.references` as JSON: per-note References settings / edits count as one change of that note (`settingsFp` in the note baseline). `libraryFingerprints` also tracks `vaultMeta.referenceSettings`. |
-| `getBlockFingerprint(block)` | 398 - 408 | Stable JSON fingerprint of a block for baseline diffing; strips transient `_isEditing`/`_temp` fields and falls back to a string key when the block is not JSON-serializable. |
-| `CaptureNotesBaseline(state = NotesState)` | 410 - 451 | Captures initial/committed baseline snapshot of all note blocks (fingerprints via `getBlockFingerprint`) and metadata (title, folder, tags, description, order) for idempotent change diffing; mirrors the maps into `window.__NOTES_BASELINE_*`, resets unsaved status and badge count to 0. |
-| `CalculateNotesBlockChanges()` | 453 - 531 | Computes exact count of modified, added, deleted blocks across all notes, plus metadata changes (including deleted notes), comparing current state against the captured baseline snapshot. | Adds `countLibraryChanges()` to the metadata changes.
-| `GetNotesUnsavedChangesCount()` | 533 - 536 | Returns the exact number of unsaved block/metadata changes across all notes. |
-| `HasUnsavedNotesChanges()` | 538 - 542 | Returns boolean whether any uncommitted block or metadata changes exist. |
-| `SetNotesUnsavedChanges(dirty = true)` | 544 - 568 | Computes block diff and syncs unsaved state and count with `window.MarkUnsavedChanges(isDirty, overallCount)` (aggregated across all tabs via `window.HasUnsavedChanges`/`window.GetUnsavedChangesCount` when present) and global window flags. |
-| `persistNotesToStorageImmediate()` | 570 - 601 | Cancels any pending debounce, absorbs stray images into the asset store, serializes `NotesState` WITHOUT images into the live DOM `<script id="NotesData">` vault, then refreshes this file's path-scoped crash-recovery snapshots in sessionStorage: `NotesData` (note text only, small) and — only when an image was added — `NotesAssets` (images added this session). A refused write shows a one-time warning toast (`warnRecoveryFailed`) instead of failing silently; localStorage is deliberately never written. |
-| `warnRecoveryFailed()` | 605 - 611 | Once per session: "Crash recovery is off for this session …" via `window.ShowStructureToast` (console fallback). |
-| `RestoreNotesFromSnapshot(snapData)` | 617 - 639 | Applies a user-approved recovery snapshot (Restore banner): loads the `NotesAssets` snapshot into the asset store, sanitizes snapshot notes into `NotesState` (migrating inline images from older snapshots), persists to the DOM vault, re-renders via `initNotesApp()`. The baseline is deliberately NOT recaptured so restored edits keep counting as unsaved until the next SAVE. |
-| `flushNotesSave()` | 642 - 644 | Immediately flushes any pending debounced state writes to DOM #NotesData. |
-| `SaveNotesState(newState = null, { immediate = false } = {})` | 671 - 699 | A replacement state gets the asset serializer; outside edits are normalised (`normalizeLiveBlocks`). Re-derives active folder/tag lists through `mergeOrderedLists` (append-only, so drag order and intentionally-empty folders survive saves), updates unsaved change diff count, and persists the active working buffer to the DOM vault with debouncing (~280ms) or immediately. |
-| `ClearNotesLocalCache()` | 702 - 721 | Clears pending debounce, the legacy localStorage recovery cache, and this file's recovery snapshots (`NotesData` + `NotesAssets`) after save/export, marks session images as saved (`MarkAssetsSaved`), re-captures the baseline to reset change tracking to 0, and clears all per-block undo/redo history via `clearAllBlockHistory()`. |
+| `sanitizeNote(n, idx = 0)` | 79 - 134 | Validates note object schema, fills missing fallback properties (id, slug, title, folder, tags, blocks, macros, autoNumbering), normalizes heading `level` to `'h1'|'h2'|'h3'` (numbers from outside edits / older files), normalizes the Obsidian-style typed `properties` list (legacy `description` migrates in as a `Description` text property), passes through per-note numbering configs (`equationNumbering`, `figureNumbering`, `showFigureCaptions` — objects or legacy strings), prevents data corruption, and runs the orientation-container migration. |
+| `migrateOrientationContainers(note)` | 140 - 173 | One-time legacy migration: hoists Multi-Column `cols[]` embedded children to top-level blocks (inserted right after the container; empty padding text blocks are dropped) and rewrites them as non-destructive `members`/`rows` references. |
+| `LoadNotesState(forceReload = false)` | 262 - 325 | Reuses in-memory state when not stale to eliminate multi-MB JSON re-parsing on route changes (Object.assign-ing `window.NotesState` data in when it diverged), then reads and parses notes directly from the DOM script vault (#NotesData), purges legacy fixed-key caches, offers this file's path-scoped sessionStorage recovery snapshot (never auto-applied — Restore/Discard banner via `OfferRecoverySnapshot`), and calls `CaptureNotesBaseline(NotesState)` on first load. Also loads `tikzFonts` and runs `mergeNoteMacrosIntoGlobal()` before the baseline is captured. |
+| `mergeNoteMacrosIntoGlobal(state)` | 330 - 348 | Macros are global-only: appends every line of older files' per-note macros (`note.macros.equation` / `.tikz`) that the global set does not already contain (under a `% --- merged from note: <title> ---` marker), then clears the note's copy. Idempotent across reloads. |
+| `normalizeNotesPayload(parsed)` | 177 - 193 | The ONE data format for both storage modes (embedded `#NotesData` and the external data file): normalizes a parsed vault object (defaults for every field, `sanitizeNote` on every note, `assets` map passed through); `null` for non-objects. Used by `LoadNotesState` and `ApplyNotesPayload`. |
+| `assignNotesPayload(payload)` | 196 - 215 | Writes a normalized payload into the live `NotesState` (derives folders/tags when missing), loads `payload.assets` into the asset store (as already-saved), migrates inline data-URL images to `asset:` refs (`MigrateInlineImages`), re-installs the asset serializer and runs `mergeNoteMacrosIntoGlobal`. |
+| `absorbStrayAssets(state)` | 239 - 248 | A payload copied straight into `NotesState` (JSON Import, older code) may carry `assets` or inline images: moves them into the asset store. Called on every `LoadNotesState` reuse and before every persist; also runs `normalizeLiveBlocks`. |
+| `normalizeLiveBlocks(state)` | 251 - 259 | Cheap idempotent pass for blocks edited from outside (`TeXidianAPI`, skills, older files): legacy `cols` containers → `members`/`rows` (`migrateOrientationContainers`), numeric heading levels → `'hN'`. Also run synchronously by `SaveNotesState`, so the next render already sees the fixed shape. |
+| `ApplyNotesPayload(parsed)` | 222 - 233 | Replaces the whole vault with a payload read from the data file: assign, mirror into the DOM `#NotesData`, clear block undo history and re-capture the baseline (unsaved count → 0). Returns `false` for a non-vault object. |
+| `baselineLibraryMap` / `libraryFingerprints(state)` / `countLibraryChanges()` | 371 - 394 | Library-level unsaved changes: one per BibTeX entry added/changed/removed (incl. PDF links), plus citation style and `vaultMeta.paperFolders`. Before, library edits did not count as unsaved at all. |
+| `noteSettingsFingerprint(note)` *(also `note.calloutNumbering`; `libraryFingerprints` also tracks `vaultMeta.calloutStyles`)* | 374 - 399 | `note.references` as JSON: per-note References settings / edits count as one change of that note (`settingsFp` in the note baseline). `libraryFingerprints` also tracks `vaultMeta.referenceSettings`. |
+| `getBlockFingerprint(block)` | 401 - 411 | Stable JSON fingerprint of a block for baseline diffing; strips transient `_isEditing`/`_temp` fields and falls back to a string key when the block is not JSON-serializable. |
+| `CaptureNotesBaseline(state = NotesState)` | 413 - 454 | Captures initial/committed baseline snapshot of all note blocks (fingerprints via `getBlockFingerprint`) and metadata (title, folder, tags, description, order) for idempotent change diffing; mirrors the maps into `window.__NOTES_BASELINE_*`, resets unsaved status and badge count to 0. |
+| `CalculateNotesBlockChanges()` | 456 - 534 | Computes exact count of modified, added, deleted blocks across all notes, plus metadata changes (including deleted notes), comparing current state against the captured baseline snapshot. | Adds `countLibraryChanges()` to the metadata changes.
+| `GetNotesUnsavedChangesCount()` | 536 - 539 | Returns the exact number of unsaved block/metadata changes across all notes. |
+| `HasUnsavedNotesChanges()` | 541 - 545 | Returns boolean whether any uncommitted block or metadata changes exist. |
+| `SetNotesUnsavedChanges(dirty = true)` | 547 - 571 | Computes block diff and syncs unsaved state and count with `window.MarkUnsavedChanges(isDirty, overallCount)` (aggregated across all tabs via `window.HasUnsavedChanges`/`window.GetUnsavedChangesCount` when present) and global window flags. |
+| `persistNotesToStorageImmediate()` | 573 - 604 | Cancels any pending debounce, absorbs stray images into the asset store, serializes `NotesState` WITHOUT images into the live DOM `<script id="NotesData">` vault, then refreshes this file's path-scoped crash-recovery snapshots in sessionStorage: `NotesData` (note text only, small) and — only when an image was added — `NotesAssets` (images added this session). A refused write shows a one-time warning toast (`warnRecoveryFailed`) instead of failing silently; localStorage is deliberately never written. |
+| `warnRecoveryFailed()` | 608 - 614 | Once per session: "Crash recovery is off for this session …" via `window.ShowStructureToast` (console fallback). |
+| `RestoreNotesFromSnapshot(snapData)` | 620 - 642 | Applies a user-approved recovery snapshot (Restore banner): loads the `NotesAssets` snapshot into the asset store, sanitizes snapshot notes into `NotesState` (migrating inline images from older snapshots), persists to the DOM vault, re-renders via `initNotesApp()`. The baseline is deliberately NOT recaptured so restored edits keep counting as unsaved until the next SAVE. |
+| `flushNotesSave()` | 645 - 647 | Immediately flushes any pending debounced state writes to DOM #NotesData. |
+| `SaveNotesState(newState = null, { immediate = false } = {})` | 674 - 702 | A replacement state gets the asset serializer; outside edits are normalised (`normalizeLiveBlocks`). Re-derives active folder/tag lists through `mergeOrderedLists` (append-only, so drag order and intentionally-empty folders survive saves), updates unsaved change diff count, and persists the active working buffer to the DOM vault with debouncing (~280ms) or immediately. |
+| `ClearNotesLocalCache()` | 705 - 724 | Clears pending debounce, the legacy localStorage recovery cache, and this file's recovery snapshots (`NotesData` + `NotesAssets`) after save/export, marks session images as saved (`MarkAssetsSaved`), re-captures the baseline to reset change tracking to 0, and clears all per-block undo/redo history via `clearAllBlockHistory()`. |
 
 Module-level side effects: exports `window.SaveNotesState` / `flushNotesSave` / `ClearNotesLocalCache` / `CaptureNotesBaseline` / `CalculateNotesBlockChanges` / `GetNotesUnsavedChangesCount` / `HasUnsavedNotesChanges` / `SetNotesUnsavedChanges` for flat-bundle/standalone use, installs a one-shot `beforeunload` guard that prompts when `hasUnsavedNotesChanges` (or any tab's unsaved flag) is set, and runs `NotesState = LoadNotesState()` on import.
 
@@ -289,9 +296,9 @@ Module-level side effects: exports `window.SaveNotesState` / `flushNotesSave` / 
 | `clearAllTabLocalCaches()` | 105 - 142 | Clears every `*_Local_Cache` localStorage key (plus ProffTrack/RD/Papers keys), resets `window.__NOTES_UNSAVED__`/`__HAS_UNSAVED_CHANGES__`/`__NOTES_UNSAVED_COUNT__`, calls `window.ClearNotesLocalCache()`, and resets the unsaved badge via `MarkUnsavedChanges(false, 0)`. |
 | `bundleTabFile(filePath)` | 146 - 170 | Fetches one modular JS file (resolved against the project root via `import.meta.url`), strips `import`/`export` statements, and returns a commented flat code chunk; missing files are skipped with a warning. |
 | `bundleTabGroup(files)` | 172 - 176 | Sequentially concatenates `bundleTabFile` output for a file list. |
-| `sharedComponentFiles` / `tabHandlerFiles` / `tabModuleFiles` | 178 - 315 | The tab bundler's three registration arrays: 8 shared `00_Components` files, the 3 `Tab_Notes` handler adapters, and the full ordered ordered Notes module graph (dependency-ordered: state → utils → engines → block infra → block renderers → text submodules → editor chrome → card view → graph → header → Notes.js). New Notes modules MUST be added here. `Writing_Engine/Asset_Store.js` and `Asset_Migrate.js` come BEFORE `00_State.js` (it uses them at load); `G_Automation/` and `H_Google_Drive/` come after `D_Data_File/03_Data_File_Mode.js` and before `04_Data_File_UI.js`; `I_PDF_Export/` and `J_Paper_PDFs/` come before `01_Header.js`. |
-| `SaveNotesStandalone(options = {})` | 325 - 475 | Bundles the Notes page into a self-contained, standalone single-file HTML document: clones the document, syncs vaults via `syncTabStatesToDOM`, and (when not already standalone) flattens shared components + handlers + tab modules into one inline module that defines `LoadThisPage()` (boots `initNotesApp` + all three tab overrides) and a `handlePageRoute()` hash router, replacing the `#localhub-router` boot script. Inside an already-standalone file it just re-emits itself with fresh vault data. Cleans injected dev/live-reload and TikZ engine tags, empties runtime containers, downloads via blob, clears local caches, and flashes the Save button green for 2s. Before download it strips dev scripts and runtime TikZ elements (`#tikzjax-js`, `#tikzjax-css`, `#tikz-engine-host`, `#tikz-saved-fonts` — saved fonts already live in `#NotesData`). Options: `appOnly` (#NotesData becomes an empty vault marked `vaultMeta.appOnly` + `dataFileName` — the notes live in the data file), `payload` (embed this vault instead of the live one — share/export), `fileName`, `markSaved` (only a full embedded save clears the unsaved state). A full save drops a stale `appOnly` marker. Transient UI (`.df-overlay`, `.df-toast`, `.df-menu`) is stripped from the clone. |
-| `InitTabSaveOverride()` | 479 - 533 | Swaps the shared Save-button binding (which would build the all-in-one app) for the per-tab `SaveNotesStandalone` by cloning the button, and provides a standalone implementation of `window.MarkUnsavedChanges(dirty, count)` driving the `.save-badge` unsaved-changes pill (restoring any count present on mount). The Save click goes to `window.HandleNotesSave` (data-file mode decides: overwrite the data file, ask to reconnect, or fall back to `SaveNotesStandalone`); it also exposes `window.SaveNotesStandalone` and calls `window.MountDataFileUI()` after every header mount. |
+| `sharedComponentFiles` / `tabHandlerFiles` / `tabModuleFiles` | 178 - 320 | The tab bundler's three registration arrays: 8 shared `00_Components` files, the 3 `Tab_Notes` handler adapters, and the full ordered ordered Notes module graph (dependency-ordered: state → utils → engines → block infra → block renderers → text submodules → editor chrome → card view → graph → header → Notes.js). New Notes modules MUST be added here. `Writing_Engine/Asset_Store.js` and `Asset_Migrate.js` come BEFORE `00_State.js` (it uses them at load); `G_Automation/` and `H_Google_Drive/` come after `D_Data_File/03_Data_File_Mode.js` and before `04_Data_File_UI.js`; `I_PDF_Export/` and `J_Paper_PDFs/` come before `01_Header.js`. |
+| `SaveNotesStandalone(options = {})` | 330 - 480 | Bundles the Notes page into a self-contained, standalone single-file HTML document: clones the document, syncs vaults via `syncTabStatesToDOM`, and (when not already standalone) flattens shared components + handlers + tab modules into one inline module that defines `LoadThisPage()` (boots `initNotesApp` + all three tab overrides) and a `handlePageRoute()` hash router, replacing the `#localhub-router` boot script. Inside an already-standalone file it just re-emits itself with fresh vault data. Cleans injected dev/live-reload and TikZ engine tags, empties runtime containers, downloads via blob, clears local caches, and flashes the Save button green for 2s. Before download it strips dev scripts and runtime TikZ elements (`#tikzjax-js`, `#tikzjax-css`, `#tikz-engine-host`, `#tikz-saved-fonts` — saved fonts already live in `#NotesData`). Options: `appOnly` (#NotesData becomes an empty vault marked `vaultMeta.appOnly` + `dataFileName` — the notes live in the data file), `payload` (embed this vault instead of the live one — share/export), `fileName`, `markSaved` (only a full embedded save clears the unsaved state). A full save drops a stale `appOnly` marker. Transient UI (`.df-overlay`, `.df-toast`, `.df-menu`) is stripped from the clone. |
+| `InitTabSaveOverride()` | 484 - 538 | Swaps the shared Save-button binding (which would build the all-in-one app) for the per-tab `SaveNotesStandalone` by cloning the button, and provides a standalone implementation of `window.MarkUnsavedChanges(dirty, count)` driving the `.save-badge` unsaved-changes pill (restoring any count present on mount). The Save click goes to `window.HandleNotesSave` (data-file mode decides: overwrite the data file, ask to reconnect, or fall back to `SaveNotesStandalone`); it also exposes `window.SaveNotesStandalone` and calls `window.MountDataFileUI()` after every header mount. |
 
 **Tab_Notes/Tab_Logo_Handler.js**
 
@@ -1049,11 +1056,11 @@ The "image folder": one folder the user connects once from the storage-chip menu
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `TEXIDIAN_API_VERSION` | 26 - 26 | `3` (v2: BibTeX ↔ PDF calls; v3: References). |
-| `bibEntryByKey(key)` / `linkApiPdf(key, driveFileId)` / `findApiPdfCandidates(key)` | 29 - 55 | Library entry by key (case-insensitive); link a Drive file (name + folder from `GetDriveFileInfo`, refused when trashed); local + Drive suggestions with notes on what was not searched. |
-| `listApiNotes()` | 58 - 60 | `[{ id, title, folder, blocks }]` (block count only). |
-| `readClipboardImage()` | 63 - 71 | First image on the system clipboard (`navigator.clipboard.read`), readable errors. |
-| `TeXidianAPI` | 73 - 128 | Frozen object: `version`, `listNotes`, `getNote`, `blockTypes`, `createNewBlock`, `createBlockWithMembers`, `insertBlock(note, blockOrArray, at, { render })`, `addBlock(note, type, options, at)`, `rerender`, `imageInboxStatus`, `listInboxImages`, `addImageFromInbox(note, fileName, opts)`, `addImageFromClipboard(note, opts)`, `addImageFromDataUrl(note, dataUrl, opts)`; v2: `listBib()`, `getBibPdf(key)`, `linkPdf(key, driveFileId)`, `unlinkPdf(key)`, `findPdfCandidates(key)`, `openBibPdf(key, view?)` (view `'beside' | 'window' | 'tab' | 'download'` → in-app viewer); v3: `getReferences(note)`, `getReferenceSettings(note?)`, `setReferenceSettings(patch, note?)`, `editReference(note, key, text|null)`. |
+| `TEXIDIAN_API_VERSION` | 28 - 28 | `4` (v2: BibTeX ↔ PDF calls; v3: References; v4: callouts). |
+| `bibEntryByKey(key)` / `linkApiPdf(key, driveFileId)` / `findApiPdfCandidates(key)` | 31 - 57 | Library entry by key (case-insensitive); link a Drive file (name + folder from `GetDriveFileInfo`, refused when trashed); local + Drive suggestions with notes on what was not searched. |
+| `listApiNotes()` | 60 - 62 | `[{ id, title, folder, blocks }]` (block count only). |
+| `readClipboardImage()` | 65 - 73 | First image on the system clipboard (`navigator.clipboard.read`), readable errors. |
+| `TeXidianAPI` | 75 - 142 | Frozen object: `version`, `listNotes`, `getNote`, `blockTypes`, `createNewBlock`, `createBlockWithMembers`, `insertBlock(note, blockOrArray, at, { render })`, `addBlock(note, type, options, at)`, `rerender`, `imageInboxStatus`, `listInboxImages`, `addImageFromInbox(note, fileName, opts)`, `addImageFromClipboard(note, opts)`, `addImageFromDataUrl(note, dataUrl, opts)`; v2: `listBib()`, `getBibPdf(key)`, `linkPdf(key, driveFileId)`, `unlinkPdf(key)`, `findPdfCandidates(key)`, `openBibPdf(key, view?)` (view `'beside' | 'window' | 'tab' | 'download'` → in-app viewer); v3: `getReferences(note)`, `getReferenceSettings(note?)`, `setReferenceSettings(patch, note?)`, `editReference(note, key, text|null)`; v4: `calloutTypes()`, `setCalloutStyle(name, patch)`, `addCalloutType(name, from)`, `removeCalloutType(name)`, `getCalloutNumbering(note)`, `setCalloutNumbering(note, patch)`. |
 
 Module side effect: `window.TeXidianAPI = TeXidianAPI` (imported for side effects by `Notes.js`).
 
@@ -1360,7 +1367,7 @@ Each BibTeX entry can point to its paper PDF. **Open order** (the main button's 
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `PDF_PANEL_WIDTH_KEY` / `pdfBlobCache` / styles | 24 - 25 | Remembered panel width; loaded PDFs by cite key (one download per session); the injected styles. |
+| `PDF_PANEL_WIDTH_KEY` / `pdfBlobCache` / styles | 24 - 57 | Remembered panel width; loaded PDFs by cite key (one download per session); the injected styles. |
 | `entryLabel(entry)` | 59 - 62 | "Surname Year" for the panel header. |
 | `CanViewEntryPdf(entry, { localFolderConnected })` | 65 - 69 | True when a PDF can be shown here: a Drive link (Drive active, not missing) or a local-folder file. |
 | `LoadEntryPdf(entry)` | 75 - 98 | `{ url, name, kind: 'drive' \| 'local' }` — Drive first, then the local folder; throws a readable error. |
@@ -1436,6 +1443,71 @@ The **References** section at the end of every note that cites library entries. 
 | `refsClosePanel()` / `refsPanelOutside(e)` / `OpenReferenceSettings(anchor, container, scope)` | 246 - 314 | ⚙ panel (z 150): scope **All notes (default)** / **This note** (overridden fields marked •, "Use the defaults"); Show, Heading, Style (the vault citation style), Order, Font size, Spacing, DOI / URL / PDF buttons. Changes apply live. |
 | `GoToReference(key)` | 319 - 327 | Scrolls to the reference and flashes it. |
 | cite-popup extension / `refsTypingTimer` | 329 - 362 | "Go to reference" in the citation card when the note shows that reference; live refresh while typing. |
+
+## L_Callouts
+
+Callouts (block `type: 'block'`, legacy `'theorem'`; fields `env`, `title`, `content` unchanged). **Look:** soft background, optional thin accent bar on the left, the type's SVG symbol, bold **"Theorem 1 (Title)"**; no card border. Content keeps inline math, markdown and `$\cite{}$`. Proof: "Proof." and ∎ at the end. **Types:** Theorem, Lemma, Corollary, Proposition, Definition, Example, Remark (numbered by default), Note, Proof, Tip, Warning, Important, Info (not numbered) + custom types. **Data** (unsaved until Save): vault `vaultMeta.calloutStyles = { accentBar?: false, types: { Name: { light?: { bg?, accent? }, dark?: {…}, icon?, numbered? } }, custom: [{ name, light, dark, icon, numbered }] }` (built-ins store only differences); per note `note.calloutNumbering = { counting, format }` (absent = Shared / 1). Colours are CSS variables on each box, so a theme switch needs no redraw; the PDF export uses the light colours.
+
+**01_Callout_Types.js**
+
+| Import Location | Functions Imported | used in Functions |
+| :--- | :--- | :--- |
+| `../00_State.js` | `NotesState`, `SaveNotesState` | `coSaved()`, `coWrite()` |
+| `../04_Icons.js` | `CALLOUT_ICON_NAMES` | `coCleanLook()` |
+
+| Functions | Line Range | Description |
+| :--- | :--- | :--- |
+| `coLook(…)` / `BUILTIN_CALLOUT_TYPES` | 17 - 34 | The 13 built-in types: light bg / accent, dark bg / accent, symbol, numbered. Accents pass 4.5:1 on their background in both modes. |
+| `CO_HEX` / `coClone` / `coSaved()` / `coCleanLook(look, base)` | 36 - 53 | Validation (#rrggbb, known symbol, boolean) over a base look. |
+| `CleanCalloutTypeName(name)` | 56 - 59 | Letters, digits, spaces, `-`, `_`; ≤ 32 characters. |
+| `GetCalloutTypes()` / `GetCalloutType(name)` | 65 - 86 | All types in menu order (`{ name, light, dark, icon, numbered, custom, changed }`); unknown names → the Note look (`unknown: true`). |
+| `GetCalloutAccentBar()` / `coWrite(mutator)` / `SetCalloutAccentBar(on)` | 89 - 107 | Accent bar setting; one writer that tidies empty parts and calls `SaveNotesState`. |
+| `SetCalloutTypeStyle(name, patch)` / `ResetCalloutTypeStyle(name)` | 113 - 146 | Change / reset a type (built-ins store only the differences). |
+| `AddCustomCalloutType(name, from)` / `RemoveCustomCalloutType(name)` | 149 - 162 | Custom types (start from another type's look). Removing one leaves its callouts' text and shows them with the Note look. |
+
+**02_Callout_Numbering.js**
+
+| Import Location | Functions Imported | used in Functions |
+| :--- | :--- | :--- |
+| `../00_State.js` | `SaveNotesState` | `SetCalloutNumbering()` |
+| `./01_Callout_Types.js` | `GetCalloutType` | `ComputeCalloutNumbers()` |
+
+| Functions | Line Range | Description |
+| :--- | :--- | :--- |
+| `CALLOUT_NUMBERING_DEFAULT` / `CO_COUNTINGS` / `CO_FORMATS` / `activeCalloutNumbers` | 16 - 20 | Shared / numeric; allowed values; the map of the note on screen. |
+| `GetCalloutNumbering(note)` / `SetCalloutNumbering(note, patch)` | 22 - 40 | `{ counting: 'none' \| 'shared' \| 'type' \| 'section', format: 'numeric' \| 'alphabetic' \| 'alphabetic_small' \| 'roman' \| 'roman_small' }`; the default is stored as no field. |
+| `coRoman(n)` / `coAlpha(n)` / `FormatCalloutNumber(n, format)` | 42 - 61 | 3 → 3 / C / c / III / iii. |
+| `coIsCallout(b)` / `ComputeCalloutNumbers(blocks, cfg)` | 63 - 97 | blockId → label in reading order, numbered types only; Per section restarts at each top-level heading and prefixes its number (`2.1`). |
+| `SetActiveCalloutNumbers(map)` / `GetCalloutNumberLabel(blockId)` | 100 - 107 | Set by the editor on each render; read by `Block_Block.js`. |
+
+**03_Callout_Render.js** — injects `#tix-callout-styles` (`.tix-callout`, `.has-bar`, `.is-light` / `.is-dark` forced previews, `[data-theme="light"]` and `#tix-print-root` use the light variables).
+
+| Import Location | Functions Imported | used in Functions |
+| :--- | :--- | :--- |
+| `../02_Utils.js` | `escapeHtml` | head / box |
+| `../04_Icons.js` | `Icon` | `CalloutHeadHTML()` |
+| `./01_Callout_Types.js` | `GetCalloutType`, `GetCalloutAccentBar` | all |
+
+| Functions | Line Range | Description |
+| :--- | :--- | :--- |
+| `CalloutStyleVars(type)` | 39 - 42 | `--co-bg-l / --co-ac-l / --co-bg-d / --co-ac-d` inline variables. |
+| `CalloutHeadHTML({ env, title, label })` | 48 - 56 | Symbol + "Theorem 1" + " (Title)"; `env` is a name or a type object. |
+| `CalloutBoxHTML({ env, title, label, contentHtml, extraClass, forceMode, type })` | 63 - 70 | The whole box (`data-callout-type`); `type` draws a type object directly (styles page preview); Proof adds ∎. |
+
+**04_Callout_Styles_Page.js** — injects `#callout-styles-page-styles`; `window.OpenCalloutStylesPage`. Opened from a callout's palette button and Numbering → Callout → "Callout styles…".
+
+| Import Location | Functions Imported | used in Functions |
+| :--- | :--- | :--- |
+| `../02_Utils.js` | `escapeHtml` | page HTML |
+| `../04_Icons.js` | `Icon`, `CALLOUT_ICON_NAMES` | page HTML, symbol grid |
+| `./01_Callout_Types.js` | getters / setters | page actions |
+| `./03_Callout_Render.js` | `CalloutBoxHTML` | light + dark previews |
+
+| Functions | Line Range | Description |
+| :--- | :--- | :--- |
+| `csNotify()` | 79 - 81 | Fires `tix-callout-styles-changed` on `document` (the open note redraws). |
+| `csLum(hex)` / `CalloutContrast(a, b)` | 84 - 91 | WCAG contrast; the page shows the accent-on-background ratio and warns under 3:1. |
+| `CS_SAMPLE` / `OpenCalloutStylesPage(selected)` | 93 - 181 | Modal (z 200): type list (custom / changed tags, "New type" field), light + dark previews, colour pickers per mode, symbol grid, Numbered, Reset to default / Delete type, Accent bar toggle; Esc / Done closes. Changes apply live. |
 
 ## A_Notes_Card_View
 **01_Navbar.js**
@@ -1621,12 +1693,13 @@ The **References** section at the end of every note that cites library entries. 
 | `./03_Floating_ToolBar/04_Macros_Modal.js` | `OpenMacrosModal` | `CreateFloatingToolbar()` |
 | `../03_Library.js` | `OpenLibraryModal` | `CreateFloatingToolbar()` |
 | `./03_Floating_ToolBar/05_Citation_Style.js` | `GetCitationStyleHTML`, `InitCitationStyleLogic` | `CreateFloatingToolbar()` |
+| `./03_Floating_ToolBar/08_Callout_Numbering.js` | `GetCalloutNumberingOptionsHTML`, `InitCalloutNumberingOptions` | `CreateFloatingToolbar()` (Numbering popup → Callout; option `onCalloutNumberingChange`; panel 300 px wide) |
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `ensureToolbarStyles()` | 27 - 101 | Injects (id-guarded) the toolbar's shared stylesheet: `.nft-icon-btn` icon buttons with per-accent hovers, dividers, font/size popup menus, the Numbering popup panel + `\cite{}`/`\Fig{}` chips + option sections, and display-specific media queries (tablet ≤768px: 30px buttons, tighter gaps; phone ≤520px: 28px buttons, dividers hidden). |
-| `CreateFloatingToolbar(options)` | 103 - 325 | Creates the bottom floating dock toolbar as pure SVG icon buttons (no text labels) in fixed order: Back to Notes (dock cleanup + `#Notes` route) → Sidebar toggle → Reading Mode → Macros → Font Family → Font Size → BibTeX Library → Numbering. The Numbering button opens a popup panel ABOVE the bar with three chips — `\cite{}` (citation style options), `\Fig{}` (figure style + captions options) and `\eqref{}` (3-level equation numbering format pickers + composite preview) — each expanding its own option section (mutually exclusive). `onEqStyleChange` drives the equation format (bumps the KaTeX cache + full re-render). All change callbacks trigger the editor's re-render. | Includes the **Export as PDF** button (`.btn-pdf-export`, after Library) → `window.OpenPdfExportDialog(note.id)` (global, to avoid an import cycle with the PDF layout, which draws the note with the editor).
-| `CreateInsertToolbar` | 328 - 328 | Backward-compatibility alias of `CreateFloatingToolbar`. |
+| `ensureToolbarStyles()` | 28 - 104 | Injects (id-guarded) the toolbar's shared stylesheet: `.nft-icon-btn` icon buttons with per-accent hovers, dividers, font/size popup menus, the Numbering popup panel + `\cite{}`/`\Fig{}` chips + option sections, and display-specific media queries (tablet ≤768px: 30px buttons, tighter gaps; phone ≤520px: 28px buttons, dividers hidden). |
+| `CreateFloatingToolbar(options)` | 106 - 337 | Creates the bottom floating dock toolbar as pure SVG icon buttons (no text labels) in fixed order: Back to Notes (dock cleanup + `#Notes` route) → Sidebar toggle → Reading Mode → Macros → Font Family → Font Size → BibTeX Library → Numbering. The Numbering button opens a popup panel ABOVE the bar with three chips — `\cite{}` (citation style options), `\Fig{}` (figure style + captions options) and `\eqref{}` (3-level equation numbering format pickers + composite preview) — each expanding its own option section (mutually exclusive). `onEqStyleChange` drives the equation format (bumps the KaTeX cache + full re-render). All change callbacks trigger the editor's re-render. | Includes the **Export as PDF** button (`.btn-pdf-export`, after Library) → `window.OpenPdfExportDialog(note.id)` (global, to avoid an import cycle with the PDF layout, which draws the note with the editor).
+| `CreateInsertToolbar` | 340 - 340 | Backward-compatibility alias of `CreateFloatingToolbar`. |
 
 **03_Study_View.js**
 
@@ -1659,8 +1732,9 @@ The **References** section at the end of every note that cites library entries. 
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `drawReferences()` *(inside `RenderLaTeXEditor`)* | 501 - 515 | Draws the References section into `refsContainer` (`[data-refs-container]`, after the blocks) on every `renderBlocks()`; in-text citation numbers come from `ComputeNoteCitationMap(note)` (the list's order). Callbacks: numbers changed → bust the KaTeX cache + redraw; style changed from ⚙ → same as `onCiteStyleChange`; typing → refresh the active citation map. |
-| `RenderLaTeXEditor(container, noteId, isEditMode = true)` | 31 - 827 | Master LaTeX editor module connecting sidebar outline, document header, reactive block deck, zero-lag in-place block activation/closing, isolated divider insertion, font customizer, and study mode rendering. Computes and distributes figure + equation + citation numbering maps (`computeEquationNumbers` per `note.equationNumbering`, `computeCitationNumbers` for first-appearance `\cite` numbers; activates them via `setActive*` on Math_Renderer), implements the legacy Wrap-Beside pairing pass (a `wrap: true` figure with Fit ≤ 60% consumes the next text/tikz/image block into a side-by-side `.notes-wrap-row`; the toggle UI was removed from TikZ/Image blocks — new layouts use the Multi-Column orientation container, but legacy `wrap: true` notes still render), uses parent-based single-block replacement for nested rows, and drives orientation containers — docked member blocks are skipped from the reading/study flow (`collectDockedIds()`), badged "⧉ docked" in edit view, and undocked automatically when deleted. The floating toolbar's citation-style/library callback (`onCiteStyleChange`) and equation-format callback bump the KaTeX macro version (`bumpKatexMacroVersion`) before re-rendering so in-math badges re-resolve. Click-to-edit captures the click point, computes the raw-text caret offset (`getRawOffsetFromPoint`), and after the in-place edit re-render restores the caret + scroll (`placeCaretAtRawOffset`) so editing continues exactly where clicked. Multi-block selection: in edit mode the blocks container gets `AttachBlockSelection`, every `renderBlocks()` ends with `RefreshBlockSelectionMarks`, and the editor registers `SetBlockEditorContext({ note, container, isEditMode, getActiveIndex, rerender })` (rerender resets the active block); teardown calls `ClearBlockEditorContext`. |
+| callout numbers / styles *(inside `RenderLaTeXEditor`)* | 730 - 732 | Each render sets `SetActiveCalloutNumbers(ComputeCalloutNumbers(blocks, GetCalloutNumbering(note)))` next to the figure / citation maps; the `tix-callout-styles-changed` event (Callout styles page) redraws the note (listener removed in `__editorCleanup`); `onCalloutNumberingChange` from the toolbar redraws. |
+| `drawReferences()` *(inside `RenderLaTeXEditor`)* | 503 - 517 | Draws the References section into `refsContainer` (`[data-refs-container]`, after the blocks) on every `renderBlocks()`; in-text citation numbers come from `ComputeNoteCitationMap(note)` (the list's order). Callbacks: numbers changed → bust the KaTeX cache + redraw; style changed from ⚙ → same as `onCiteStyleChange`; typing → refresh the active citation map. |
+| `RenderLaTeXEditor(container, noteId, isEditMode = true)` | 32 - 839 | Master LaTeX editor module connecting sidebar outline, document header, reactive block deck, zero-lag in-place block activation/closing, isolated divider insertion, font customizer, and study mode rendering. Computes and distributes figure + equation + citation numbering maps (`computeEquationNumbers` per `note.equationNumbering`, `computeCitationNumbers` for first-appearance `\cite` numbers; activates them via `setActive*` on Math_Renderer), implements the legacy Wrap-Beside pairing pass (a `wrap: true` figure with Fit ≤ 60% consumes the next text/tikz/image block into a side-by-side `.notes-wrap-row`; the toggle UI was removed from TikZ/Image blocks — new layouts use the Multi-Column orientation container, but legacy `wrap: true` notes still render), uses parent-based single-block replacement for nested rows, and drives orientation containers — docked member blocks are skipped from the reading/study flow (`collectDockedIds()`), badged "⧉ docked" in edit view, and undocked automatically when deleted. The floating toolbar's citation-style/library callback (`onCiteStyleChange`) and equation-format callback bump the KaTeX macro version (`bumpKatexMacroVersion`) before re-rendering so in-math badges re-resolve. Click-to-edit captures the click point, computes the raw-text caret offset (`getRawOffsetFromPoint`), and after the in-place edit re-render restores the caret + scroll (`placeCaretAtRawOffset`) so editing continues exactly where clicked. Multi-block selection: in edit mode the blocks container gets `AttachBlockSelection`, every `renderBlocks()` ends with `RefreshBlockSelectionMarks`, and the editor registers `SetBlockEditorContext({ note, container, isEditMode, getActiveIndex, rerender })` (rerender resets the active block); teardown calls `ClearBlockEditorContext`. |
 
 Inside `RenderLaTeXEditor`: `insertBlock(type, level, targetIndex)` (the "Add Block" picker) inserts `createBlockWithMembers(type)` with `insertBlocksAt`, so a new Columns block arrives with its two docked text blocks; `handlePickBlock()` (legacy column picker, currently unreachable — nothing calls `onStartPicking`) docks by adding the id to `members`/`rows`, never to `cols`.
 
@@ -1687,11 +1761,17 @@ Inside `RenderLaTeXEditor`: `insertBlock(type, level, targetIndex)` (the "Add Bl
 | `../../02_Utils.js` | `escapeHtml` | `renderBlockBlock()` |
 | `./Block_Actions.js` | `getBlockActionsHTML`, `initBlockActions` | `renderBlockBlock()` |
 | `../../Writing_Engine/Block_History.js` | `attachBlockHistory` | `renderBlockBlock()` |
+| `../../L_Callouts/01_Callout_Types.js` | `GetCalloutTypes` | `calloutTypeOptions()` |
+| `../../L_Callouts/02_Callout_Numbering.js` | `GetCalloutNumberLabel` | `renderBlockBlock()` |
+| `../../L_Callouts/03_Callout_Render.js` | `CalloutBoxHTML` | `renderBlockBlock()` (view + live preview) |
+| `../../L_Callouts/04_Callout_Styles_Page.js` | `OpenCalloutStylesPage` | the palette button in the edit row |
+| `../../04_Icons.js` | `Icon` | the palette button |
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `BLOCK_THEME_STYLES` | 16 - 28 | Theme styling dictionary mapping callout environment types (Theorem, Definition, Proof, Lemma, Corollary, Proposition, Example, Remark, Note, Warning, Info) to CSS borders, badges, and colors. |
-| `renderBlockBlock(block, isEditing = false, onUpdate = null, allNotes = [], options = {})` | 30 - 205 | Renders callout/theorem blocks in view mode or interactive edit mode with live preview, environment selector, title input, resizable textarea, highlight synchronization, persistent per-block undo/redo history on content and title inputs (survives Done/reopen cycles), and Orientation container support — reading view renders docked member rows via `renderOrientationMemberRows`, edit mode offers a Configure Layout bar opening the Orientation Manager and a "Reset Widths" button to equalize column widths per row. |
+| `BLOCK_THEME_STYLES` | 24 - 36 | **Legacy** Tailwind class sets from before `L_Callouts/` (no longer used for drawing; kept as an export). |
+| `calloutTypeOptions(env)` | 39 - 43 | `<option>`s for every type (built-in + custom); a stored unknown type stays selectable. |
+| `renderBlockBlock(block, isEditing = false, onUpdate = null, allNotes = [], options = {})` | 45 - 187 | **Look (Dec 2026):** `CalloutBoxHTML` — soft background, thin accent bar, SVG symbol, bold "Theorem 1 (Title)" with the number from `GetCalloutNumberLabel(block.id)`; Proof reads "Proof." and ends with ∎. Edit row: type menu + palette button (Callout styles page). Block fields unchanged. Renders callout/theorem blocks in view mode or interactive edit mode with live preview, environment selector, title input, resizable textarea, highlight synchronization, persistent per-block undo/redo history on content and title inputs (survives Done/reopen cycles), and Orientation container support — reading view renders docked member rows via `renderOrientationMemberRows`, edit mode offers a Configure Layout bar opening the Orientation Manager and a "Reset Widths" button to equalize column widths per row. |
 
 **Block_Dispatcher.js**
 
@@ -2245,6 +2325,19 @@ Delegated document-level `mouseover`/`click` listeners (registered once, marker-
 | `ensureFigOptionStyles()` | 22 - 41 | Injects (id-guarded) CSS for the figure numbering option buttons. |
 | `GetFigureNumberingOptionsHTML(note = null)` | 44 - 59 | Renders the five figure numbering style options (`FIG_STYLE_LABELS`) + "Show captions" checkbox row — mounted inside the toolbar Numbering popup's `\Fig{}` section. |
 | `InitFigureNumberingOptions(note, sectionEl, onChange = null)` | 62 - 82 | Binds option clicks (persisting `note.figureNumbering`) and the captions checkbox (persisting `note.showFigureCaptions`), firing the re-render callback. |
+
+**08_Callout_Numbering.js** — the Callout section of the Numbering popup (4th chip "Callout").
+
+| Import Location | Functions Imported | used in Functions |
+| :--- | :--- | :--- |
+| `../../L_Callouts/02_Callout_Numbering.js` | `GetCalloutNumbering`, `SetCalloutNumbering` | both |
+| `../../L_Callouts/04_Callout_Styles_Page.js` | `OpenCalloutStylesPage` | "Callout styles…" button |
+
+| Functions | Line Range | Description |
+| :--- | :--- | :--- |
+| `ensureCalloutNumberingStyles()` | 12 - 35 | Injects (id-guarded) `#callout-numbering-opts-styles`. |
+| `CO_COUNT_OPTS` / `CO_FORMAT_OPTS` / `GetCalloutNumberingOptionsHTML(note)` | 37 - 53 | Counting: None · Shared counter · Per type · Per section; Format: 1 · A · a · I · i; "Callout styles… (colours, symbols, which types are numbered)". |
+| `InitCalloutNumberingOptions(note, sectionEl, onChange)` | 55 - 72 | Writes `note.calloutNumbering` (unsaved) and calls `onChange` (the editor redraws). |
 
 ## C_Graph_View
 

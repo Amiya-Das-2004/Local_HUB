@@ -386,6 +386,7 @@ export async function SaveAndDownloadApp() {
       '03_Notes/B_Editor_View/03_Floating_ToolBar/05_Citation_Style.js',
       '03_Notes/B_Editor_View/03_Floating_ToolBar/06_Equation_Numbering.js',
       '03_Notes/B_Editor_View/03_Floating_ToolBar/07_Figure_Numbering.js',
+      '03_Notes/B_Editor_View/03_Floating_ToolBar/08_Callout_Numbering.js',
       '03_Notes/B_Editor_View/02_Floating_Toolbar.js',
       '03_Notes/B_Editor_View/03_Study_View.js',
       '03_Notes/B_Editor_View/04_LaTeX_Editor.js',
@@ -443,6 +444,10 @@ export async function SaveAndDownloadApp() {
       '03_Notes/K_References/01_Reference_Format.js',
       '03_Notes/K_References/02_Reference_Settings.js',
       '03_Notes/K_References/03_References_Section.js',
+      '03_Notes/L_Callouts/01_Callout_Types.js',
+      '03_Notes/L_Callouts/02_Callout_Numbering.js',
+      '03_Notes/L_Callouts/03_Callout_Render.js',
+      '03_Notes/L_Callouts/04_Callout_Styles_Page.js',
       '03_Notes/01_Header.js',
       '03_Notes/Notes.js'
     ];

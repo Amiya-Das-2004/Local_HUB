@@ -23,6 +23,7 @@ import { OpenLibraryModal } from '../03_Library.js';
 import { GetCiteStyleOptionsHTML, InitCiteStyleOptions } from './03_Floating_ToolBar/05_Citation_Style.js';
 import { GetEqNumberingOptionsHTML, InitEqNumberingOptions } from './03_Floating_ToolBar/06_Equation_Numbering.js';
 import { GetFigureNumberingOptionsHTML, InitFigureNumberingOptions } from './03_Floating_ToolBar/07_Figure_Numbering.js';
+import { GetCalloutNumberingOptionsHTML, InitCalloutNumberingOptions } from './03_Floating_ToolBar/08_Callout_Numbering.js';
 
 function ensureToolbarStyles() {
   if (typeof document === 'undefined' || document.getElementById('notes-floating-toolbar-styles')) return;
@@ -55,7 +56,7 @@ function ensureToolbarStyles() {
     .nft-numbering-wrap { position: relative; }
     .nft-numbering-panel {
       position: absolute; bottom: calc(100% + 12px); right: -6px;
-      width: 238px; max-width: calc(100vw - 20px); padding: 8px;
+      width: 300px; max-width: calc(100vw - 20px); padding: 8px;
       border-radius: 14px; border: 1px solid var(--border, #2a2e40);
       background: var(--card, #1c1f2e); box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
       z-index: 95; display: none;
@@ -71,6 +72,8 @@ function ensureToolbarStyles() {
     .nft-num-chip-cite:hover, .nft-num-chip-cite.active { color: #facc15; border-color: rgba(250, 204, 21, 0.5); background: rgba(250, 204, 21, 0.1); }
     .nft-num-chip-fig:hover, .nft-num-chip-fig.active { color: #fbbf24; border-color: rgba(251, 191, 36, 0.5); background: rgba(251, 191, 36, 0.1); }
     .nft-num-chip-eq:hover, .nft-num-chip-eq.active { color: #34d399; border-color: rgba(52, 211, 153, 0.5); background: rgba(52, 211, 153, 0.1); }
+    .nft-num-chip-callout { font-family: Inter, system-ui, sans-serif; }
+    .nft-num-chip-callout:hover, .nft-num-chip-callout.active { color: #a78bfa; border-color: rgba(167, 139, 250, 0.5); background: rgba(167, 139, 250, 0.1); }
     .nft-num-section { display: none; margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--border, #2a2e40); }
     .nft-num-section.open { display: block; }
 
@@ -111,7 +114,8 @@ export function CreateFloatingToolbar({
   onMacrosChange = null,
   onCiteStyleChange = null,
   onEqStyleChange = null, // reserved — equation numbering UI intentionally omitted for now
-  onFigStyleChange = null
+  onFigStyleChange = null,
+  onCalloutNumberingChange = null
 } = {}) {
   ensureToolbarStyles();
 
@@ -203,6 +207,7 @@ export function CreateFloatingToolbar({
           <button type="button" class="nft-num-chip nft-num-chip-cite" title="Citation numbering style (\\cite{key} badges)">\\cite{}</button>
           <button type="button" class="nft-num-chip nft-num-chip-fig" title="Figure numbering style (\\fig{tag} badges & captions)">\\Fig{}</button>
           <button type="button" class="nft-num-chip nft-num-chip-eq" title="Equation numbering style (\\label{} numbering + \\eqref{}/\\ref{} references)">\\eqref{}</button>
+          <button type="button" class="nft-num-chip nft-num-chip-callout" title="Callout numbering (Theorem 1, Lemma 2 …)">Callout</button>
         </div>
         <div class="nft-num-section nft-num-section-cite">
           ${GetCiteStyleOptionsHTML()}
@@ -212,6 +217,9 @@ export function CreateFloatingToolbar({
         </div>
         <div class="nft-num-section nft-num-section-eq">
           ${GetEqNumberingOptionsHTML(note)}
+        </div>
+        <div class="nft-num-section nft-num-section-callout">
+          ${GetCalloutNumberingOptionsHTML(note)}
         </div>
       </div>
     </div>
@@ -276,12 +284,14 @@ export function CreateFloatingToolbar({
       const chipCite = numWrap.querySelector('.nft-num-chip-cite');
       const chipFig = numWrap.querySelector('.nft-num-chip-fig');
       const chipEq = numWrap.querySelector('.nft-num-chip-eq');
+      const chipCallout = numWrap.querySelector('.nft-num-chip-callout');
       const secCite = numWrap.querySelector('.nft-num-section-cite');
       const secFig = numWrap.querySelector('.nft-num-section-fig');
       const secEq = numWrap.querySelector('.nft-num-section-eq');
+      const secCallout = numWrap.querySelector('.nft-num-section-callout');
 
       const setSection = (which) => {
-        [['cite', secCite, chipCite], ['fig', secFig, chipFig], ['eq', secEq, chipEq]].forEach(([name, sec, chip]) => {
+        [['cite', secCite, chipCite], ['fig', secFig, chipFig], ['eq', secEq, chipEq], ['callout', secCallout, chipCallout]].forEach(([name, sec, chip]) => {
           sec.classList.toggle('open', which === name);
           chip.classList.toggle('active', which === name);
         });
@@ -304,6 +314,7 @@ export function CreateFloatingToolbar({
       bindChip(chipCite, 'cite');
       bindChip(chipFig, 'fig');
       bindChip(chipEq, 'eq');
+      bindChip(chipCallout, 'callout');
 
       numPanel.addEventListener('click', (e) => e.stopPropagation());
 
@@ -318,6 +329,7 @@ export function CreateFloatingToolbar({
       InitCiteStyleOptions(secCite, onCiteStyleChange);
       InitFigureNumberingOptions(note, secFig, onFigStyleChange);
       InitEqNumberingOptions(note, secEq, onEqStyleChange);
+      InitCalloutNumberingOptions(note, secCallout, onCalloutNumberingChange);
     }
   }, 0);
 

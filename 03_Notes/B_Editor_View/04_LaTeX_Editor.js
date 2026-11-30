@@ -27,6 +27,7 @@ import { AttachBlockSelection, SetBlockEditorContext, ClearBlockEditorContext, R
 import '../E_Note_Ops/09_Block_Selection_Bar.js';
 import { Icon } from '../04_Icons.js';
 import { RenderNoteReferences, ComputeNoteCitationMap } from '../K_References/03_References_Section.js';
+import { ComputeCalloutNumbers, GetCalloutNumbering, SetActiveCalloutNumbers } from '../L_Callouts/02_Callout_Numbering.js';
 
 export function RenderLaTeXEditor(container, noteId, isEditMode = true) {
   if (!container) return;
@@ -411,6 +412,7 @@ export function RenderLaTeXEditor(container, noteId, isEditMode = true) {
     activeEqMap = eqResult.eqMap;
     setActiveEquationTagMap(eqResult.tagMap);
     setActiveCitationMap(ComputeNoteCitationMap(note));
+    SetActiveCalloutNumbers(ComputeCalloutNumbers(blocks, GetCalloutNumbering(note)));
 
     const newBlockEl = createConfiguredBlockItem(block, idx, isEditing, prefixMap, figureMap);
     // Parent-based replace: the element may live inside a wrap-row container, not directly in blocksContainer
@@ -536,6 +538,7 @@ export function RenderLaTeXEditor(container, noteId, isEditMode = true) {
     activeEqMap = eqResult.eqMap;
     setActiveEquationTagMap(eqResult.tagMap);
     setActiveCitationMap(ComputeNoteCitationMap(note));
+    SetActiveCalloutNumbers(ComputeCalloutNumbers(blocks, GetCalloutNumbering(note)));
     drawReferences();
 
     // Render Picking Banner if active
@@ -717,8 +720,16 @@ export function RenderLaTeXEditor(container, noteId, isEditMode = true) {
       bumpKatexMacroVersion();
       SaveNotesState();
       renderBlocks();
+    },
+    onCalloutNumberingChange: () => {
+      // Callout counting / format changed (L_Callouts/02) — saved on the note, redraw the numbers
+      renderBlocks();
     }
   });
+
+  // Callout styles page changed a type's colours / symbol / numbering → redraw this note
+  const onCalloutStylesChanged = () => { if (document.body.contains(blocksContainer)) renderBlocks(); };
+  document.addEventListener('tix-callout-styles-changed', onCalloutStylesChanged);
 
   // Wiki-link deep link: #Notes?id=...&goto=<blockId|index> scrolls to that block once.
   try {
@@ -802,6 +813,7 @@ export function RenderLaTeXEditor(container, noteId, isEditMode = true) {
     }
     document.removeEventListener('click', onDocClick);
     document.removeEventListener('keydown', onDocKeyDown);
+    document.removeEventListener('tix-callout-styles-changed', onCalloutStylesChanged);
     ClearBlockEditorContext(note.id);
     if (container.__themeObserver) {
       container.__themeObserver.disconnect();

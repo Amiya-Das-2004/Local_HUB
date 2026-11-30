@@ -121,6 +121,8 @@ function sanitizeNote(n, idx = 0) {
     ...(n.showFigureCaptions !== undefined ? { showFigureCaptions: n.showFigureCaptions } : {}),
     // Automatic References (K_References/): per-note settings overrides + edited reference texts
     ...(n.references && typeof n.references === 'object' ? { references: n.references } : {}),
+    // Callout numbering (L_Callouts/02): { counting, format }
+    ...(n.calloutNumbering && typeof n.calloutNumbering === 'object' ? { calloutNumbering: n.calloutNumbering } : {}),
     logo: n.logo || null,
     macros: (n.macros && typeof n.macros === 'object') ? {
       equation: n.macros.equation || '',
@@ -379,6 +381,7 @@ function libraryFingerprints(state) {
   try { map.set('paperFolders', JSON.stringify((state && state.vaultMeta && state.vaultMeta.paperFolders) || [])); } catch (_) {}
   // Vault-wide display settings kept in vaultMeta (References defaults; callout styles)
   try { map.set('referenceSettings', JSON.stringify((state && state.vaultMeta && state.vaultMeta.referenceSettings) || null)); } catch (_) {}
+  try { map.set('calloutStyles', JSON.stringify((state && state.vaultMeta && state.vaultMeta.calloutStyles) || null)); } catch (_) {}
   return map;
 }
 
@@ -390,9 +393,9 @@ function countLibraryChanges() {
   return n;
 }
 
-// Note-level settings that are not blocks (References overrides / edits) — one change per note.
+// Note-level settings that are not blocks (References overrides / edits, callout numbering) — one change per note.
 function noteSettingsFingerprint(note) {
-  try { return JSON.stringify(note && note.references ? note.references : null); } catch (_) { return ''; }
+  try { return JSON.stringify([note && note.references ? note.references : null, note && note.calloutNumbering ? note.calloutNumbering : null]); } catch (_) { return ''; }
 }
 
 function getBlockFingerprint(block) {

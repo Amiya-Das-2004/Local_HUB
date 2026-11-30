@@ -1,7 +1,9 @@
 /**
- * 03_Notes/05_Blocks/Block_Block.js
- * Callout & Semantic Block component (Theorem, Definition, Proof, Lemma, Corollary, Example, Remark, Note, Warning, Info).
- * Renamed from Theorem to Block.
+ * 03_Notes/B_Editor_View/01_Blocks/Block_Block.js
+ * Callout block (Theorem, Lemma, Corollary, Proposition, Definition, Example, Remark, Note, Proof,
+ * Tip, Warning, Important, Info and custom types). The look — soft background, accent bar, SVG
+ * symbol, "Theorem 1 (Title)" — comes from L_Callouts/ (types, numbering, Callout styles page).
+ * Block fields are unchanged: { type: 'block', env, title, content, members?, rows?, rowRatios? }.
  */
 
 import { formatRichTextWithMath } from '../../Writing_Engine/Math_Renderer.js';
@@ -12,7 +14,13 @@ import { getBlockActionsHTML, initBlockActions } from './Block_Actions.js';
 import { attachBlockHistory } from '../../Writing_Engine/Block_History.js';
 import { normalizeOrientationRows } from '../../Writing_Engine/Block_Engine.js';
 import { OpenOrientationModal, renderOrientationMemberRows } from './Orientation_Modal.js';
+import { GetCalloutTypes } from '../../L_Callouts/01_Callout_Types.js';
+import { GetCalloutNumberLabel } from '../../L_Callouts/02_Callout_Numbering.js';
+import { CalloutBoxHTML } from '../../L_Callouts/03_Callout_Render.js';
+import { OpenCalloutStylesPage } from '../../L_Callouts/04_Callout_Styles_Page.js';
+import { Icon } from '../../04_Icons.js';
 
+// Legacy Tailwind class sets (before L_Callouts/); kept for anything outside that still imports them.
 export const BLOCK_THEME_STYLES = {
   Theorem: { border: 'border-purple-500/60', bg: 'bg-purple-500/5', title: 'text-purple-400', badge: 'bg-purple-500/20 text-purple-300' },
   Definition: { border: 'border-blue-500/60', bg: 'bg-blue-500/5', title: 'text-blue-400', badge: 'bg-blue-500/20 text-blue-300' },
@@ -27,6 +35,13 @@ export const BLOCK_THEME_STYLES = {
   Info: { border: 'border-teal-500/60', bg: 'bg-teal-500/5', title: 'text-teal-400', badge: 'bg-teal-500/20 text-teal-300' }
 };
 
+// <option>s: every callout type (built-in + custom); an unknown stored type stays selectable.
+function calloutTypeOptions(env) {
+  const names = GetCalloutTypes().map(t => t.name);
+  if (env && !names.includes(env)) names.push(env);
+  return names.map(n => `<option value="${escapeHtml(n)}"${n === env ? ' selected' : ''}>${escapeHtml(n)}</option>`).join('');
+}
+
 export function renderBlockBlock(block, isEditing = false, onUpdate = null, allNotes = [], { onDone = null, onMoveUp = null, onMoveDown = null, onDelete = null, index = 0, totalBlocks = 1, note = null, figureMap = null, eqMap = null, prefixMap = null, isDocked = false } = {}) {
   const container = document.createElement('div');
   container.className = 'w-full my-1.5';
@@ -34,7 +49,7 @@ export function renderBlockBlock(block, isEditing = false, onUpdate = null, allN
   const env = block.env || block.blockType || 'Theorem';
   const title = block.title || '';
   const content = block.content || '';
-  const style = BLOCK_THEME_STYLES[env] || BLOCK_THEME_STYLES.Theorem;
+  const label = GetCalloutNumberLabel(block.id);
 
   const renderContentHtml = (raw) => {
     if (!raw || !raw.trim()) return '<div class="italic text-[var(--text-dim)] text-xs">Empty block content.</div>';
@@ -45,16 +60,8 @@ export function renderBlockBlock(block, isEditing = false, onUpdate = null, allN
   // 1. View Mode
   if (!isEditing) {
     const wrap = document.createElement('div');
-    wrap.className = `p-3.5 rounded-xl border ${style.border} ${style.bg} select-text shadow-xs`;
-    wrap.innerHTML = `
-      <div class="flex items-center gap-2 mb-1.5">
-        <span class="px-2 py-0.5 rounded text-[10.5px] font-bold tracking-wide uppercase ${style.badge}">${escapeHtml(env)}</span>
-        ${title ? `<span class="font-bold text-sm ${style.title}">${escapeHtml(title)}</span>` : ''}
-      </div>
-      <div class="leading-snug text-[var(--text)]">
-        ${renderContentHtml(content)}
-      </div>
-    `;
+    wrap.className = 'select-text';
+    wrap.innerHTML = CalloutBoxHTML({ env, title, label, contentHtml: renderContentHtml(content) });
     container.appendChild(wrap);
 
     // Orientation members (reading/study view): referenced blocks rendered inside the callout
@@ -76,19 +83,10 @@ export function renderBlockBlock(block, isEditing = false, onUpdate = null, allN
     <div class="flex items-center justify-between gap-1.5 w-full pb-1.5 border-b border-[var(--border)] select-none flex-wrap">
       <!-- Top Left: Block Type Dropdown + Title -->
       <div class="flex items-center gap-1.5 flex-1 min-w-0 flex-wrap">
-        <select class="notes-ghost-btn text-xs h-7 px-1.5 py-0 env-select font-bold flex-shrink-0" title="Block Type">
-          <option value="Theorem" ${env === 'Theorem' ? 'selected' : ''}>Theorem</option>
-          <option value="Definition" ${env === 'Definition' ? 'selected' : ''}>Definition</option>
-          <option value="Proof" ${env === 'Proof' ? 'selected' : ''}>Proof</option>
-          <option value="Lemma" ${env === 'Lemma' ? 'selected' : ''}>Lemma</option>
-          <option value="Corollary" ${env === 'Corollary' ? 'selected' : ''}>Corollary</option>
-          <option value="Proposition" ${env === 'Proposition' ? 'selected' : ''}>Proposition</option>
-          <option value="Example" ${env === 'Example' ? 'selected' : ''}>Example</option>
-          <option value="Remark" ${env === 'Remark' ? 'selected' : ''}>Remark</option>
-          <option value="Note" ${env === 'Note' ? 'selected' : ''}>Note</option>
-          <option value="Warning" ${env === 'Warning' ? 'selected' : ''}>Warning</option>
-          <option value="Info" ${env === 'Info' ? 'selected' : ''}>Info</option>
+        <select class="notes-ghost-btn text-xs h-7 px-1.5 py-0 env-select font-bold flex-shrink-0" title="Callout type">
+          ${calloutTypeOptions(env)}
         </select>
+        <button type="button" class="btn-callout-styles notes-ghost-btn h-7 w-7 p-0 flex items-center justify-center flex-shrink-0" title="Callout styles — colours, symbols, numbering, custom types">${Icon('palette', { size: 14 })}</button>
         <input type="text" class="title-input notes-search-input text-xs font-semibold h-7 px-2 py-0 rounded-lg flex-1 min-w-[100px] text-[var(--text)]" spellcheck="false" autocomplete="off" placeholder="Title (optional, e.g. Pythagorean Theorem)..." value="${escapeHtml(title)}" />
       </div>
 
@@ -97,15 +95,7 @@ export function renderBlockBlock(block, isEditing = false, onUpdate = null, allN
     </div>
 
     <!-- Middle: Live Block Preview -->
-    <div class="preview-pane w-full p-3 rounded-xl border ${style.border} ${style.bg} min-h-[44px]">
-      <div class="flex items-center gap-2 mb-1.5">
-        <span class="badge-display px-2 py-0.5 rounded text-[10.5px] font-bold tracking-wide uppercase ${style.badge}">${escapeHtml(env)}</span>
-        <span class="title-display font-bold text-sm ${style.title}">${escapeHtml(title)}</span>
-      </div>
-      <div class="content-display leading-snug text-[var(--text)]">
-        ${renderContentHtml(content)}
-      </div>
-    </div>
+    <div class="preview-pane w-full min-h-[44px]">${CalloutBoxHTML({ env, title, label, contentHtml: renderContentHtml(content) })}</div>
 
     <!-- Bottom: Resizable Content Textarea -->
     <div class="w-full">
@@ -126,22 +116,13 @@ export function renderBlockBlock(block, isEditing = false, onUpdate = null, allN
   const titleInput = editWrap.querySelector('.title-input');
   const textarea = editWrap.querySelector('.content-input');
   const preview = editWrap.querySelector('.preview-pane');
-  const badgeDisplay = editWrap.querySelector('.badge-display');
-  const titleDisplay = editWrap.querySelector('.title-display');
-  const contentDisplay = editWrap.querySelector('.content-display');
 
   const update = () => {
     const curEnv = envSelect.value;
     const curTitle = titleInput.value.trim();
     const curContent = textarea.value;
-    const curStyle = BLOCK_THEME_STYLES[curEnv] || BLOCK_THEME_STYLES.Theorem;
-
-    preview.className = `preview-pane w-full p-3 rounded-xl border ${curStyle.border} ${curStyle.bg} min-h-[44px]`;
-    badgeDisplay.className = `badge-display px-2 py-0.5 rounded text-[10.5px] font-bold tracking-wide uppercase ${curStyle.badge}`;
-    badgeDisplay.textContent = curEnv;
-    titleDisplay.className = `title-display font-bold text-sm ${curStyle.title}`;
-    titleDisplay.textContent = curTitle;
-    contentDisplay.innerHTML = renderContentHtml(curContent);
+    // Numbers follow the type (a Proof has none); the full redraw on Done renumbers the note
+    preview.innerHTML = CalloutBoxHTML({ env: curEnv, title: curTitle, label: curEnv === env ? label : '', contentHtml: renderContentHtml(curContent) });
 
     if (onUpdate) {
       onUpdate({ env: curEnv, blockType: curEnv, title: curTitle, content: curContent });
@@ -149,6 +130,7 @@ export function renderBlockBlock(block, isEditing = false, onUpdate = null, allN
   };
 
   envSelect.addEventListener('change', update);
+  editWrap.querySelector('.btn-callout-styles').addEventListener('click', (e) => { e.stopPropagation(); OpenCalloutStylesPage(envSelect.value); });
   titleInput.addEventListener('input', update);
   textarea.addEventListener('input', update);
 

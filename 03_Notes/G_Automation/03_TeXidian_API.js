@@ -21,9 +21,11 @@ import { GetLocalPaperFolderState } from '../J_Paper_PDFs/02_Paper_Folders.js';
 import { OpenEntryPaper } from '../J_Paper_PDFs/05_PDF_Open.js';
 import { OpenPdfViewer } from '../J_Paper_PDFs/08_PDF_Viewer.js';
 import { GetNoteReferences } from '../K_References/03_References_Section.js';
+import { GetCalloutTypes, SetCalloutTypeStyle, AddCustomCalloutType, RemoveCustomCalloutType } from '../L_Callouts/01_Callout_Types.js';
+import { GetCalloutNumbering, SetCalloutNumbering } from '../L_Callouts/02_Callout_Numbering.js';
 import { GetGlobalReferenceSettings, SetGlobalReferenceSettings, GetNoteReferenceSettings, SetNoteReferenceOverrides, SetReferenceEdit, ResetReferenceEdit } from '../K_References/02_Reference_Settings.js';
 
-export const TEXIDIAN_API_VERSION = 3;
+export const TEXIDIAN_API_VERSION = 4;
 
 // ---- BibTeX entries ↔ PDFs (J_Paper_PDFs/) ------------------------------------
 function bibEntryByKey(key) {
@@ -124,7 +126,19 @@ export const TeXidianAPI = Object.freeze({
   /** Patch the vault defaults, or (with a note) that note's overrides (null removes an override). */
   setReferenceSettings: (patch, noteRef) => (noteRef === undefined || noteRef === null ? SetGlobalReferenceSettings(patch) : SetNoteReferenceOverrides(ResolveApiNote(noteRef), patch)),
   /** Per-note text of one reference (*italic* markup); text null → back to the generated text. */
-  editReference: (noteRef, key, text) => { const n = ResolveApiNote(noteRef); if (text === null || text === undefined) ResetReferenceEdit(n, key); else SetReferenceEdit(n, key, text); return GetNoteReferences(n).find(r => r.key.toLowerCase() === String(key).toLowerCase()) || null; }
+  editReference: (noteRef, key, text) => { const n = ResolveApiNote(noteRef); if (text === null || text === undefined) ResetReferenceEdit(n, key); else SetReferenceEdit(n, key, text); return GetNoteReferences(n).find(r => r.key.toLowerCase() === String(key).toLowerCase()) || null; },
+
+  // ---- callouts (version 4) — vault-wide styles + per-note numbering; unsaved until Save, rerender() to redraw
+  /** [{ name, icon, numbered, custom, light: { bg, accent }, dark: { bg, accent } }] — valid values for a callout's `env`. */
+  calloutTypes: () => GetCalloutTypes().map(t => ({ name: t.name, icon: t.icon, numbered: t.numbered, custom: t.custom, light: { ...t.light }, dark: { ...t.dark } })),
+  /** setCalloutStyle('Theorem', { light: { bg: '#f4f0ff', accent: '#6d28d9' }, dark: {…}, icon: 'sigma', numbered: true }) */
+  setCalloutStyle: (name, patch) => SetCalloutTypeStyle(name, patch),
+  /** New custom type, starting from another type's look (default Note). */
+  addCalloutType: (name, from = 'Note') => AddCustomCalloutType(name, from).name,
+  removeCalloutType: (name) => RemoveCustomCalloutType(name),
+  /** { counting: 'none'|'shared'|'type'|'section', format: 'numeric'|'alphabetic'|'alphabetic_small'|'roman'|'roman_small' } */
+  getCalloutNumbering: (noteRef) => GetCalloutNumbering(ResolveApiNote(noteRef)),
+  setCalloutNumbering: (noteRef, patch) => SetCalloutNumbering(ResolveApiNote(noteRef), patch)
 });
 
 if (typeof window !== 'undefined') window.TeXidianAPI = TeXidianAPI;

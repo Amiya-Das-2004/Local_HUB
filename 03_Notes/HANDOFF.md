@@ -87,8 +87,12 @@ single-HTML, Overleaf + Obsidian style notes app.
   follow the list and count citations in callouts/captions/tables; unknown keys show `[?]`. Typing
   `\cite{key}` collapses into `$\cite{key}$`; bare `\cite{}` renders as a badge. Saved fields:
   `vaultMeta.referenceSettings`, `note.references` (passed through `sanitizeNote`, counted as unsaved).
-  TeXidianAPI version 3. `update_ranges.py` resets hand-written ranges of rows whose first name is a
-  `let`/`const` (e.g. the K_References/03 styles row) — re-check those after running it.
+  TeXidianAPI version 3.
+- **Callouts (Dec 2026, part 4, `L_Callouts/`):** new look (soft background, thin accent bar, SVG symbol,
+  "Theorem 1 (Title)", Proof with ∎), 13 types (+ Tip, Important) and custom types, a "Callout styles" page
+  (light/dark colours with live preview and contrast check, symbol, numbered, reset, accent bar), and a Callout
+  section in the Numbering popup (None / Shared / Per type / Per section × 1 A a I i). Saved fields:
+  `vaultMeta.calloutStyles`, `note.calloutNumbering`. Block data unchanged. TeXidianAPI version 4.
 - **Columns:** new Columns blocks use `members`/`rows` (+ docked text blocks); legacy `cols` from
   outside edits is converted immediately; numeric heading levels are normalised.
 - **B1–B2 (`F_Share/`):** share one note as a read-only HTML; export everything as one HTML.
@@ -114,7 +118,8 @@ single-HTML, Overleaf + Obsidian style notes app.
   (the Library-under-search-bar bug only showed with v3).
 - `Notes.md` line ranges can be re-checked with a small script: find each table row's function
   (`function|const|let|class NAME`) in the file, count braces to its end; rows naming several
-  functions span all of them.
+  functions span all of them. Skip hand-checked rows (a `… / styles` row covering an injected style
+  block, code `*(inside …)*` another function, module side effects): a brace count gets those wrong.
 - The sandbox can't reach CDNs, so route Tailwind, KaTeX and `@drgrice1/tikzjax` (from `npm pack`)
   to local copies.
 - Fake File System Access API: handles with `getFile`, `createWritable`, `queryPermission`,

@@ -2500,6 +2500,7 @@ async function SaveAndDownloadApp() {
       '03_Notes/B_Editor_View/03_Floating_ToolBar/05_Citation_Style.js',
       '03_Notes/B_Editor_View/03_Floating_ToolBar/06_Equation_Numbering.js',
       '03_Notes/B_Editor_View/03_Floating_ToolBar/07_Figure_Numbering.js',
+      '03_Notes/B_Editor_View/03_Floating_ToolBar/08_Callout_Numbering.js',
       '03_Notes/B_Editor_View/02_Floating_Toolbar.js',
       '03_Notes/B_Editor_View/03_Study_View.js',
       '03_Notes/B_Editor_View/04_LaTeX_Editor.js',
@@ -2557,6 +2558,10 @@ async function SaveAndDownloadApp() {
       '03_Notes/K_References/01_Reference_Format.js',
       '03_Notes/K_References/02_Reference_Settings.js',
       '03_Notes/K_References/03_References_Section.js',
+      '03_Notes/L_Callouts/01_Callout_Types.js',
+      '03_Notes/L_Callouts/02_Callout_Numbering.js',
+      '03_Notes/L_Callouts/03_Callout_Render.js',
+      '03_Notes/L_Callouts/04_Callout_Styles_Page.js',
       '03_Notes/01_Header.js',
       '03_Notes/Notes.js'
     ];
@@ -3982,6 +3987,7 @@ const tabModuleFiles = [
   '03_Notes/B_Editor_View/03_Floating_ToolBar/05_Citation_Style.js',
   '03_Notes/B_Editor_View/03_Floating_ToolBar/06_Equation_Numbering.js',
       '03_Notes/B_Editor_View/03_Floating_ToolBar/07_Figure_Numbering.js',
+  '03_Notes/B_Editor_View/03_Floating_ToolBar/08_Callout_Numbering.js',
   '03_Notes/B_Editor_View/02_Floating_Toolbar.js',
   '03_Notes/B_Editor_View/03_Study_View.js',
   '03_Notes/B_Editor_View/04_LaTeX_Editor.js',
@@ -4039,6 +4045,10 @@ const tabModuleFiles = [
   '03_Notes/K_References/01_Reference_Format.js',
   '03_Notes/K_References/02_Reference_Settings.js',
   '03_Notes/K_References/03_References_Section.js',
+  '03_Notes/L_Callouts/01_Callout_Types.js',
+  '03_Notes/L_Callouts/02_Callout_Numbering.js',
+  '03_Notes/L_Callouts/03_Callout_Render.js',
+  '03_Notes/L_Callouts/04_Callout_Styles_Page.js',
   '03_Notes/01_Header.js',
   '03_Notes/Notes.js'
 ];
@@ -4683,6 +4693,8 @@ function sanitizeNote(n, idx = 0) {
     ...(n.showFigureCaptions !== undefined ? { showFigureCaptions: n.showFigureCaptions } : {}),
     // Automatic References (K_References/): per-note settings overrides + edited reference texts
     ...(n.references && typeof n.references === 'object' ? { references: n.references } : {}),
+    // Callout numbering (L_Callouts/02): { counting, format }
+    ...(n.calloutNumbering && typeof n.calloutNumbering === 'object' ? { calloutNumbering: n.calloutNumbering } : {}),
     logo: n.logo || null,
     macros: (n.macros && typeof n.macros === 'object') ? {
       equation: n.macros.equation || '',
@@ -4941,6 +4953,7 @@ function libraryFingerprints(state) {
   try { map.set('paperFolders', JSON.stringify((state && state.vaultMeta && state.vaultMeta.paperFolders) || [])); } catch (_) {}
   // Vault-wide display settings kept in vaultMeta (References defaults; callout styles)
   try { map.set('referenceSettings', JSON.stringify((state && state.vaultMeta && state.vaultMeta.referenceSettings) || null)); } catch (_) {}
+  try { map.set('calloutStyles', JSON.stringify((state && state.vaultMeta && state.vaultMeta.calloutStyles) || null)); } catch (_) {}
   return map;
 }
 
@@ -4952,9 +4965,9 @@ function countLibraryChanges() {
   return n;
 }
 
-// Note-level settings that are not blocks (References overrides / edits) — one change per note.
+// Note-level settings that are not blocks (References overrides / edits, callout numbering) — one change per note.
 function noteSettingsFingerprint(note) {
-  try { return JSON.stringify(note && note.references ? note.references : null); } catch (_) { return ''; }
+  try { return JSON.stringify([note && note.references ? note.references : null, note && note.calloutNumbering ? note.calloutNumbering : null]); } catch (_) { return ''; }
 }
 
 function getBlockFingerprint(block) {
@@ -6665,7 +6678,7 @@ const BLOCK_DEFINITIONS = [
     shortLabel: '★',
     badge: 'Theorem',
     icon: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
-    description: 'Theorem, Definition, Proof, Warning, or Note box',
+    description: 'Theorem, Lemma, Definition, Proof, Tip, Warning … (Callout styles for colours and custom types)',
     createDefault: (opts = {}) => ({
       type: 'block',
       env: opts.env || 'Theorem',
@@ -21903,10 +21916,26 @@ function renderCodeBlock(
 
 /* --- 03_Notes/B_Editor_View/01_Blocks/Block_Block.js --- */
 /**
- * 03_Notes/05_Blocks/Block_Block.js
- * Callout & Semantic Block component (Theorem, Definition, Proof, Lemma, Corollary, Example, Remark, Note, Warning, Info).
- * Renamed from Theorem to Block.
+ * 03_Notes/B_Editor_View/01_Blocks/Block_Block.js
+ * Callout block (Theorem, Lemma, Corollary, Proposition, Definition, Example, Remark, Note, Proof,
+ * Tip, Warning, Important, Info and custom types). The look — soft background, accent bar, SVG
+ * symbol, "Theorem 1 (Title)" — comes from L_Callouts/ (types, numbering, Callout styles page).
+ * Block fields are unchanged: { type: 'block', env, title, content, members?, rows?, rowRatios? }.
  */
+
+
+
+
+
+
+
+
+
+
+
+
+
+// Legacy Tailwind class sets (before L_Callouts/); kept for anything outside that still imports them.
 const BLOCK_THEME_STYLES = {
   Theorem: { border: 'border-purple-500/60', bg: 'bg-purple-500/5', title: 'text-purple-400', badge: 'bg-purple-500/20 text-purple-300' },
   Definition: { border: 'border-blue-500/60', bg: 'bg-blue-500/5', title: 'text-blue-400', badge: 'bg-blue-500/20 text-blue-300' },
@@ -21920,6 +21949,13 @@ const BLOCK_THEME_STYLES = {
   Warning: { border: 'border-rose-500/60', bg: 'bg-rose-500/5', title: 'text-rose-400', badge: 'bg-rose-500/20 text-rose-300' },
   Info: { border: 'border-teal-500/60', bg: 'bg-teal-500/5', title: 'text-teal-400', badge: 'bg-teal-500/20 text-teal-300' }
 };
+
+// <option>s: every callout type (built-in + custom); an unknown stored type stays selectable.
+function calloutTypeOptions(env) {
+  const names = GetCalloutTypes().map(t => t.name);
+  if (env && !names.includes(env)) names.push(env);
+  return names.map(n => `<option value="${escapeHtml(n)}"${n === env ? ' selected' : ''}>${escapeHtml(n)}</option>`).join('');
+}
 function renderBlockBlock(block, isEditing = false, onUpdate = null, allNotes = [], { onDone = null, onMoveUp = null, onMoveDown = null, onDelete = null, index = 0, totalBlocks = 1, note = null, figureMap = null, eqMap = null, prefixMap = null, isDocked = false } = {}) {
   const container = document.createElement('div');
   container.className = 'w-full my-1.5';
@@ -21927,7 +21963,7 @@ function renderBlockBlock(block, isEditing = false, onUpdate = null, allNotes = 
   const env = block.env || block.blockType || 'Theorem';
   const title = block.title || '';
   const content = block.content || '';
-  const style = BLOCK_THEME_STYLES[env] || BLOCK_THEME_STYLES.Theorem;
+  const label = GetCalloutNumberLabel(block.id);
 
   const renderContentHtml = (raw) => {
     if (!raw || !raw.trim()) return '<div class="italic text-[var(--text-dim)] text-xs">Empty block content.</div>';
@@ -21938,16 +21974,8 @@ function renderBlockBlock(block, isEditing = false, onUpdate = null, allNotes = 
   // 1. View Mode
   if (!isEditing) {
     const wrap = document.createElement('div');
-    wrap.className = `p-3.5 rounded-xl border ${style.border} ${style.bg} select-text shadow-xs`;
-    wrap.innerHTML = `
-      <div class="flex items-center gap-2 mb-1.5">
-        <span class="px-2 py-0.5 rounded text-[10.5px] font-bold tracking-wide uppercase ${style.badge}">${escapeHtml(env)}</span>
-        ${title ? `<span class="font-bold text-sm ${style.title}">${escapeHtml(title)}</span>` : ''}
-      </div>
-      <div class="leading-snug text-[var(--text)]">
-        ${renderContentHtml(content)}
-      </div>
-    `;
+    wrap.className = 'select-text';
+    wrap.innerHTML = CalloutBoxHTML({ env, title, label, contentHtml: renderContentHtml(content) });
     container.appendChild(wrap);
 
     // Orientation members (reading/study view): referenced blocks rendered inside the callout
@@ -21969,19 +21997,10 @@ function renderBlockBlock(block, isEditing = false, onUpdate = null, allNotes = 
     <div class="flex items-center justify-between gap-1.5 w-full pb-1.5 border-b border-[var(--border)] select-none flex-wrap">
       <!-- Top Left: Block Type Dropdown + Title -->
       <div class="flex items-center gap-1.5 flex-1 min-w-0 flex-wrap">
-        <select class="notes-ghost-btn text-xs h-7 px-1.5 py-0 env-select font-bold flex-shrink-0" title="Block Type">
-          <option value="Theorem" ${env === 'Theorem' ? 'selected' : ''}>Theorem</option>
-          <option value="Definition" ${env === 'Definition' ? 'selected' : ''}>Definition</option>
-          <option value="Proof" ${env === 'Proof' ? 'selected' : ''}>Proof</option>
-          <option value="Lemma" ${env === 'Lemma' ? 'selected' : ''}>Lemma</option>
-          <option value="Corollary" ${env === 'Corollary' ? 'selected' : ''}>Corollary</option>
-          <option value="Proposition" ${env === 'Proposition' ? 'selected' : ''}>Proposition</option>
-          <option value="Example" ${env === 'Example' ? 'selected' : ''}>Example</option>
-          <option value="Remark" ${env === 'Remark' ? 'selected' : ''}>Remark</option>
-          <option value="Note" ${env === 'Note' ? 'selected' : ''}>Note</option>
-          <option value="Warning" ${env === 'Warning' ? 'selected' : ''}>Warning</option>
-          <option value="Info" ${env === 'Info' ? 'selected' : ''}>Info</option>
+        <select class="notes-ghost-btn text-xs h-7 px-1.5 py-0 env-select font-bold flex-shrink-0" title="Callout type">
+          ${calloutTypeOptions(env)}
         </select>
+        <button type="button" class="btn-callout-styles notes-ghost-btn h-7 w-7 p-0 flex items-center justify-center flex-shrink-0" title="Callout styles — colours, symbols, numbering, custom types">${Icon('palette', { size: 14 })}</button>
         <input type="text" class="title-input notes-search-input text-xs font-semibold h-7 px-2 py-0 rounded-lg flex-1 min-w-[100px] text-[var(--text)]" spellcheck="false" autocomplete="off" placeholder="Title (optional, e.g. Pythagorean Theorem)..." value="${escapeHtml(title)}" />
       </div>
 
@@ -21990,15 +22009,7 @@ function renderBlockBlock(block, isEditing = false, onUpdate = null, allNotes = 
     </div>
 
     <!-- Middle: Live Block Preview -->
-    <div class="preview-pane w-full p-3 rounded-xl border ${style.border} ${style.bg} min-h-[44px]">
-      <div class="flex items-center gap-2 mb-1.5">
-        <span class="badge-display px-2 py-0.5 rounded text-[10.5px] font-bold tracking-wide uppercase ${style.badge}">${escapeHtml(env)}</span>
-        <span class="title-display font-bold text-sm ${style.title}">${escapeHtml(title)}</span>
-      </div>
-      <div class="content-display leading-snug text-[var(--text)]">
-        ${renderContentHtml(content)}
-      </div>
-    </div>
+    <div class="preview-pane w-full min-h-[44px]">${CalloutBoxHTML({ env, title, label, contentHtml: renderContentHtml(content) })}</div>
 
     <!-- Bottom: Resizable Content Textarea -->
     <div class="w-full">
@@ -22019,22 +22030,13 @@ function renderBlockBlock(block, isEditing = false, onUpdate = null, allNotes = 
   const titleInput = editWrap.querySelector('.title-input');
   const textarea = editWrap.querySelector('.content-input');
   const preview = editWrap.querySelector('.preview-pane');
-  const badgeDisplay = editWrap.querySelector('.badge-display');
-  const titleDisplay = editWrap.querySelector('.title-display');
-  const contentDisplay = editWrap.querySelector('.content-display');
 
   const update = () => {
     const curEnv = envSelect.value;
     const curTitle = titleInput.value.trim();
     const curContent = textarea.value;
-    const curStyle = BLOCK_THEME_STYLES[curEnv] || BLOCK_THEME_STYLES.Theorem;
-
-    preview.className = `preview-pane w-full p-3 rounded-xl border ${curStyle.border} ${curStyle.bg} min-h-[44px]`;
-    badgeDisplay.className = `badge-display px-2 py-0.5 rounded text-[10.5px] font-bold tracking-wide uppercase ${curStyle.badge}`;
-    badgeDisplay.textContent = curEnv;
-    titleDisplay.className = `title-display font-bold text-sm ${curStyle.title}`;
-    titleDisplay.textContent = curTitle;
-    contentDisplay.innerHTML = renderContentHtml(curContent);
+    // Numbers follow the type (a Proof has none); the full redraw on Done renumbers the note
+    preview.innerHTML = CalloutBoxHTML({ env: curEnv, title: curTitle, label: curEnv === env ? label : '', contentHtml: renderContentHtml(curContent) });
 
     if (onUpdate) {
       onUpdate({ env: curEnv, blockType: curEnv, title: curTitle, content: curContent });
@@ -22042,6 +22044,7 @@ function renderBlockBlock(block, isEditing = false, onUpdate = null, allNotes = 
   };
 
   envSelect.addEventListener('change', update);
+  editWrap.querySelector('.btn-callout-styles').addEventListener('click', (e) => { e.stopPropagation(); OpenCalloutStylesPage(envSelect.value); });
   titleInput.addEventListener('input', update);
   textarea.addEventListener('input', update);
 
@@ -24268,6 +24271,77 @@ function InitFigureNumberingOptions(note, sectionEl, onChange = null) {
 }
 
 
+/* --- 03_Notes/B_Editor_View/03_Floating_ToolBar/08_Callout_Numbering.js --- */
+/**
+ * 03_Notes/B_Editor_View/03_Floating_ToolBar/08_Callout_Numbering.js
+ * The Callout section of the toolbar's Numbering popup (next to \cite{}, \Fig{}, \eqref{}):
+ * how callouts are counted (None / Shared / Per type / Per section) and the number format
+ * (1 / A / a / I / i), per note in note.calloutNumbering (L_Callouts/02_Callout_Numbering.js),
+ * plus a link to the Callout styles page (which types are numbered, colours, symbols).
+ */
+
+
+function ensureCalloutNumberingStyles() {
+  if (typeof document === 'undefined' || document.getElementById('callout-numbering-opts-styles')) return;
+  const styleEl = document.createElement('style');
+  styleEl.id = 'callout-numbering-opts-styles';
+  styleEl.textContent = `
+    .co-num-label { padding: 6px 10px 2px; font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-dim, #6b7088); }
+    .co-num-option {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      width: 100%; padding: 6px 10px; font-size: 11px; border-radius: 8px;
+      border: none; background: transparent; color: var(--text, #e8eaf2);
+      cursor: pointer; text-align: left; transition: background 0.15s; font-family: inherit;
+    }
+    .co-num-option:hover { background: var(--surface-hover, rgba(255,255,255,0.06)); }
+    .co-num-option.active { background: rgba(139, 109, 255, 0.16); }
+    .co-num-option .opt-style { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #a78bfa; }
+    [data-theme="light"] .co-num-option .opt-style { color: #6d28d9; }
+    .co-num-formats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 2px 6px 6px; }
+    .co-num-formats .co-num-option { justify-content: center; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; padding: 6px 0; }
+    .co-num-styles { width: 100%; margin-top: 2px; padding: 7px 10px; border: none; border-top: 1px solid var(--border, #2a2e40); background: transparent;
+      color: var(--text-secondary, #a0a4b8); font-family: inherit; font-size: 11px; font-weight: 600; text-align: left; cursor: pointer; border-radius: 0 0 8px 8px; }
+    .co-num-styles:hover { color: var(--text, #e8eaf2); background: var(--surface-hover, rgba(255,255,255,0.06)); }
+  `;
+  document.head.appendChild(styleEl);
+}
+
+const CO_COUNT_OPTS = [
+  ['none', 'None', 'Theorem'],
+  ['shared', 'Shared counter', 'Thm 1, Lemma 2'],
+  ['type', 'Per type', 'Thm 1, Lemma 1'],
+  ['section', 'Per section', 'Theorem 2.1']
+];
+const CO_FORMAT_OPTS = [['numeric', '1'], ['alphabetic', 'A'], ['alphabetic_small', 'a'], ['roman', 'I'], ['roman_small', 'i']];
+function GetCalloutNumberingOptionsHTML(note = null) {
+  ensureCalloutNumberingStyles();
+  const cur = GetCalloutNumbering(note);
+  return `<div class="co-num-label">Counting</div>
+    ${CO_COUNT_OPTS.map(([v, label, ex]) => `<button type="button" class="co-num-option${cur.counting === v ? ' active' : ''}" data-counting="${v}"><span>${label}</span><span class="opt-style">${ex}</span></button>`).join('')}
+    <div class="co-num-label">Format</div>
+    <div class="co-num-formats">${CO_FORMAT_OPTS.map(([v, s]) => `<button type="button" class="co-num-option${cur.format === v ? ' active' : ''}" data-format="${v}" title="${v.replace('_', ' ')}">${s}</button>`).join('')}</div>
+    <button type="button" class="co-num-styles" data-co-styles>Callout styles… (colours, symbols, which types are numbered)</button>`;
+}
+function InitCalloutNumberingOptions(note, sectionEl, onChange = null) {
+  if (!sectionEl) return;
+  const sync = () => {
+    const cur = GetCalloutNumbering(note);
+    sectionEl.querySelectorAll('[data-counting]').forEach(b => b.classList.toggle('active', b.getAttribute('data-counting') === cur.counting));
+    sectionEl.querySelectorAll('[data-format]').forEach(b => b.classList.toggle('active', b.getAttribute('data-format') === cur.format));
+  };
+  sectionEl.querySelectorAll('[data-counting]').forEach(b => b.addEventListener('click', () => {
+    SetCalloutNumbering(note, { counting: b.getAttribute('data-counting') }); sync();
+    if (typeof onChange === 'function') onChange();
+  }));
+  sectionEl.querySelectorAll('[data-format]').forEach(b => b.addEventListener('click', () => {
+    SetCalloutNumbering(note, { format: b.getAttribute('data-format') }); sync();
+    if (typeof onChange === 'function') onChange();
+  }));
+  const st = sectionEl.querySelector('[data-co-styles]');
+  if (st) st.addEventListener('click', (e) => { e.stopPropagation(); OpenCalloutStylesPage(); });
+}
+
+
 /* --- 03_Notes/B_Editor_View/02_Floating_Toolbar.js --- */
 /**
  * 03_Notes/B_Editor_View/02_Floating_Toolbar.js
@@ -24284,6 +24358,7 @@ function InitFigureNumberingOptions(note, sectionEl, onChange = null) {
  *    captions) and \eqref{} (3-level equation numbering format: group N, part N.x,
  *    row N.x.y) option sections.
  */
+
 
 
 
@@ -24324,7 +24399,7 @@ function ensureToolbarStyles() {
     .nft-numbering-wrap { position: relative; }
     .nft-numbering-panel {
       position: absolute; bottom: calc(100% + 12px); right: -6px;
-      width: 238px; max-width: calc(100vw - 20px); padding: 8px;
+      width: 300px; max-width: calc(100vw - 20px); padding: 8px;
       border-radius: 14px; border: 1px solid var(--border, #2a2e40);
       background: var(--card, #1c1f2e); box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
       z-index: 95; display: none;
@@ -24340,6 +24415,8 @@ function ensureToolbarStyles() {
     .nft-num-chip-cite:hover, .nft-num-chip-cite.active { color: #facc15; border-color: rgba(250, 204, 21, 0.5); background: rgba(250, 204, 21, 0.1); }
     .nft-num-chip-fig:hover, .nft-num-chip-fig.active { color: #fbbf24; border-color: rgba(251, 191, 36, 0.5); background: rgba(251, 191, 36, 0.1); }
     .nft-num-chip-eq:hover, .nft-num-chip-eq.active { color: #34d399; border-color: rgba(52, 211, 153, 0.5); background: rgba(52, 211, 153, 0.1); }
+    .nft-num-chip-callout { font-family: Inter, system-ui, sans-serif; }
+    .nft-num-chip-callout:hover, .nft-num-chip-callout.active { color: #a78bfa; border-color: rgba(167, 139, 250, 0.5); background: rgba(167, 139, 250, 0.1); }
     .nft-num-section { display: none; margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--border, #2a2e40); }
     .nft-num-section.open { display: block; }
 
@@ -24379,7 +24456,8 @@ function CreateFloatingToolbar({
   onMacrosChange = null,
   onCiteStyleChange = null,
   onEqStyleChange = null, // reserved — equation numbering UI intentionally omitted for now
-  onFigStyleChange = null
+  onFigStyleChange = null,
+  onCalloutNumberingChange = null
 } = {}) {
   ensureToolbarStyles();
 
@@ -24471,6 +24549,7 @@ function CreateFloatingToolbar({
           <button type="button" class="nft-num-chip nft-num-chip-cite" title="Citation numbering style (\\cite{key} badges)">\\cite{}</button>
           <button type="button" class="nft-num-chip nft-num-chip-fig" title="Figure numbering style (\\fig{tag} badges & captions)">\\Fig{}</button>
           <button type="button" class="nft-num-chip nft-num-chip-eq" title="Equation numbering style (\\label{} numbering + \\eqref{}/\\ref{} references)">\\eqref{}</button>
+          <button type="button" class="nft-num-chip nft-num-chip-callout" title="Callout numbering (Theorem 1, Lemma 2 …)">Callout</button>
         </div>
         <div class="nft-num-section nft-num-section-cite">
           ${GetCiteStyleOptionsHTML()}
@@ -24480,6 +24559,9 @@ function CreateFloatingToolbar({
         </div>
         <div class="nft-num-section nft-num-section-eq">
           ${GetEqNumberingOptionsHTML(note)}
+        </div>
+        <div class="nft-num-section nft-num-section-callout">
+          ${GetCalloutNumberingOptionsHTML(note)}
         </div>
       </div>
     </div>
@@ -24544,12 +24626,14 @@ function CreateFloatingToolbar({
       const chipCite = numWrap.querySelector('.nft-num-chip-cite');
       const chipFig = numWrap.querySelector('.nft-num-chip-fig');
       const chipEq = numWrap.querySelector('.nft-num-chip-eq');
+      const chipCallout = numWrap.querySelector('.nft-num-chip-callout');
       const secCite = numWrap.querySelector('.nft-num-section-cite');
       const secFig = numWrap.querySelector('.nft-num-section-fig');
       const secEq = numWrap.querySelector('.nft-num-section-eq');
+      const secCallout = numWrap.querySelector('.nft-num-section-callout');
 
       const setSection = (which) => {
-        [['cite', secCite, chipCite], ['fig', secFig, chipFig], ['eq', secEq, chipEq]].forEach(([name, sec, chip]) => {
+        [['cite', secCite, chipCite], ['fig', secFig, chipFig], ['eq', secEq, chipEq], ['callout', secCallout, chipCallout]].forEach(([name, sec, chip]) => {
           sec.classList.toggle('open', which === name);
           chip.classList.toggle('active', which === name);
         });
@@ -24572,6 +24656,7 @@ function CreateFloatingToolbar({
       bindChip(chipCite, 'cite');
       bindChip(chipFig, 'fig');
       bindChip(chipEq, 'eq');
+      bindChip(chipCallout, 'callout');
 
       numPanel.addEventListener('click', (e) => e.stopPropagation());
 
@@ -24586,6 +24671,7 @@ function CreateFloatingToolbar({
       InitCiteStyleOptions(secCite, onCiteStyleChange);
       InitFigureNumberingOptions(note, secFig, onFigStyleChange);
       InitEqNumberingOptions(note, secEq, onEqStyleChange);
+      InitCalloutNumberingOptions(note, secCallout, onCalloutNumberingChange);
     }
   }, 0);
 
@@ -25006,6 +25092,7 @@ function RenderLaTeXEditor(container, noteId, isEditMode = true) {
     activeEqMap = eqResult.eqMap;
     setActiveEquationTagMap(eqResult.tagMap);
     setActiveCitationMap(ComputeNoteCitationMap(note));
+    SetActiveCalloutNumbers(ComputeCalloutNumbers(blocks, GetCalloutNumbering(note)));
 
     const newBlockEl = createConfiguredBlockItem(block, idx, isEditing, prefixMap, figureMap);
     // Parent-based replace: the element may live inside a wrap-row container, not directly in blocksContainer
@@ -25131,6 +25218,7 @@ function RenderLaTeXEditor(container, noteId, isEditMode = true) {
     activeEqMap = eqResult.eqMap;
     setActiveEquationTagMap(eqResult.tagMap);
     setActiveCitationMap(ComputeNoteCitationMap(note));
+    SetActiveCalloutNumbers(ComputeCalloutNumbers(blocks, GetCalloutNumbering(note)));
     drawReferences();
 
     // Render Picking Banner if active
@@ -25312,8 +25400,16 @@ function RenderLaTeXEditor(container, noteId, isEditMode = true) {
       bumpKatexMacroVersion();
       SaveNotesState();
       renderBlocks();
+    },
+    onCalloutNumberingChange: () => {
+      // Callout counting / format changed (L_Callouts/02) — saved on the note, redraw the numbers
+      renderBlocks();
     }
   });
+
+  // Callout styles page changed a type's colours / symbol / numbering → redraw this note
+  const onCalloutStylesChanged = () => { if (document.body.contains(blocksContainer)) renderBlocks(); };
+  document.addEventListener('tix-callout-styles-changed', onCalloutStylesChanged);
 
   // Wiki-link deep link: #Notes?id=...&goto=<blockId|index> scrolls to that block once.
   try {
@@ -25397,6 +25493,7 @@ function RenderLaTeXEditor(container, noteId, isEditMode = true) {
     }
     document.removeEventListener('click', onDocClick);
     document.removeEventListener('keydown', onDocKeyDown);
+    document.removeEventListener('tix-callout-styles-changed', onCalloutStylesChanged);
     ClearBlockEditorContext(note.id);
     if (container.__themeObserver) {
       container.__themeObserver.disconnect();
@@ -31965,7 +32062,7 @@ async function AddImageBlock(noteRef, source, opts = {}) {
  * window.SaveNotesState, window.initNotesApp, window.GetNotesUnsavedChangesCount.
  * Reference for skill authors: 03_Notes/G_Automation/TeXidian_API.md
  */
-const TEXIDIAN_API_VERSION = 3;
+const TEXIDIAN_API_VERSION = 4;
 
 // ---- BibTeX entries ↔ PDFs (J_Paper_PDFs/) ------------------------------------
 function bibEntryByKey(key) {
@@ -32065,7 +32162,19 @@ const TeXidianAPI = Object.freeze({
   /** Patch the vault defaults, or (with a note) that note's overrides (null removes an override). */
   setReferenceSettings: (patch, noteRef) => (noteRef === undefined || noteRef === null ? SetGlobalReferenceSettings(patch) : SetNoteReferenceOverrides(ResolveApiNote(noteRef), patch)),
   /** Per-note text of one reference (*italic* markup); text null → back to the generated text. */
-  editReference: (noteRef, key, text) => { const n = ResolveApiNote(noteRef); if (text === null || text === undefined) ResetReferenceEdit(n, key); else SetReferenceEdit(n, key, text); return GetNoteReferences(n).find(r => r.key.toLowerCase() === String(key).toLowerCase()) || null; }
+  editReference: (noteRef, key, text) => { const n = ResolveApiNote(noteRef); if (text === null || text === undefined) ResetReferenceEdit(n, key); else SetReferenceEdit(n, key, text); return GetNoteReferences(n).find(r => r.key.toLowerCase() === String(key).toLowerCase()) || null; },
+
+  // ---- callouts (version 4) — vault-wide styles + per-note numbering; unsaved until Save, rerender() to redraw
+  /** [{ name, icon, numbered, custom, light: { bg, accent }, dark: { bg, accent } }] — valid values for a callout's `env`. */
+  calloutTypes: () => GetCalloutTypes().map(t => ({ name: t.name, icon: t.icon, numbered: t.numbered, custom: t.custom, light: { ...t.light }, dark: { ...t.dark } })),
+  /** setCalloutStyle('Theorem', { light: { bg: '#f4f0ff', accent: '#6d28d9' }, dark: {…}, icon: 'sigma', numbered: true }) */
+  setCalloutStyle: (name, patch) => SetCalloutTypeStyle(name, patch),
+  /** New custom type, starting from another type's look (default Note). */
+  addCalloutType: (name, from = 'Note') => AddCustomCalloutType(name, from).name,
+  removeCalloutType: (name) => RemoveCustomCalloutType(name),
+  /** { counting: 'none'|'shared'|'type'|'section', format: 'numeric'|'alphabetic'|'alphabetic_small'|'roman'|'roman_small' } */
+  getCalloutNumbering: (noteRef) => GetCalloutNumbering(ResolveApiNote(noteRef)),
+  setCalloutNumbering: (noteRef, patch) => SetCalloutNumbering(ResolveApiNote(noteRef), patch)
 });
 
 if (typeof window !== 'undefined') window.TeXidianAPI = TeXidianAPI;
@@ -35704,6 +35813,525 @@ if (typeof document !== 'undefined' && !window.__TIX_REFS_LIVE__) {
   }, true);
 }
 
+
+
+/* --- 03_Notes/L_Callouts/01_Callout_Types.js --- */
+/**
+ * 03_Notes/L_Callouts/01_Callout_Types.js
+ * Callout types (Theorem, Lemma, …, custom ones) and how each looks: background and accent colour
+ * for light and dark mode, an SVG symbol (04_Icons.js CALLOUT_ICON_NAMES) and whether it is numbered.
+ *
+ * Saved vault-wide in NotesState.vaultMeta.calloutStyles (the notes file / Diary.json), only what
+ * differs from the built-in defaults:
+ *   { accentBar: false?, types: { Theorem: { light: { bg, accent }, dark: {…}, icon, numbered } },
+ *     custom: [{ name, light: { bg, accent }, dark: { bg, accent }, icon, numbered }] }
+ * Every change goes through SaveNotesState (unsaved until Save). Blocks keep `env` = the type name;
+ * an unknown name (e.g. a custom type that was removed) is drawn with the Note look.
+ */
+
+
+const coLook = (lbg, lac, dbg, dac, icon, numbered) => ({ light: { bg: lbg, accent: lac }, dark: { bg: dbg, accent: dac }, icon, numbered });
+
+/** Built-in types in menu order. */
+const BUILTIN_CALLOUT_TYPES = Object.freeze({
+  Theorem: coLook('#f4f0ff', '#6d28d9', '#262039', '#a78bfa', 'sigma', true),
+  Lemma: coLook('#eef0ff', '#4338ca', '#20223d', '#818cf8', 'layers', true),
+  Corollary: coLook('#fdf0f6', '#be185d', '#2f1e2b', '#f472b6', 'branch', true),
+  Proposition: coLook('#ebf8fb', '#0e7490', '#182c33', '#22d3ee', 'target', true),
+  Definition: coLook('#edf4ff', '#1d4ed8', '#1b2538', '#60a5fa', 'book-open', true),
+  Example: coLook('#ecf8f2', '#047857', '#192d27', '#34d399', 'flask', true),
+  Remark: coLook('#fdf6e7', '#a16207', '#2e2819', '#fbbf24', 'message', true),
+  Note: coLook('#ecf6fd', '#0369a1', '#1a2a36', '#38bdf8', 'pin', false),
+  Proof: coLook('#f3f4f6', '#4b5563', '#22252f', '#9ca3af', 'square-check', false),
+  Tip: coLook('#effaf0', '#15803d', '#1c2d20', '#4ade80', 'lightbulb', false),
+  Warning: coLook('#fdf0f1', '#be123c', '#301d23', '#fb7185', 'alert-triangle', false),
+  Important: coLook('#fff3ea', '#c2410c', '#33231a', '#fb923c', 'alert-octagon', false),
+  Info: coLook('#ebf8f6', '#0f766e', '#182d2b', '#2dd4bf', 'info', false)
+});
+
+const CO_HEX = /^#[0-9a-fA-F]{6}$/;
+const coClone = (o) => JSON.parse(JSON.stringify(o));
+
+function coSaved() {
+  const s = NotesState.vaultMeta && NotesState.vaultMeta.calloutStyles;
+  return (s && typeof s === 'object') ? s : {};
+}
+
+function coCleanLook(look, base) {
+  const out = coClone(base);
+  if (!look || typeof look !== 'object') return out;
+  ['light', 'dark'].forEach(m => {
+    if (look[m] && typeof look[m] === 'object') ['bg', 'accent'].forEach(k => { if (CO_HEX.test(look[m][k] || '')) out[m][k] = look[m][k].toLowerCase(); });
+  });
+  if (CALLOUT_ICON_NAMES.includes(look.icon)) out.icon = look.icon;
+  if (typeof look.numbered === 'boolean') out.numbered = look.numbered;
+  return out;
+}
+
+/** A clean type name: letters, digits, spaces, - and _; 1–32 characters. */
+function CleanCalloutTypeName(name) {
+  const n = String(name || '').replace(/[^\p{L}\p{N} _-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 32);
+  return n;
+}
+
+/**
+ * All types in menu order: built-ins (with saved changes) then custom ones.
+ * @returns {Array<{ name, light: {bg, accent}, dark: {bg, accent}, icon, numbered, custom, changed }>}
+ */
+function GetCalloutTypes() {
+  const saved = coSaved();
+  const over = saved.types || {};
+  const list = Object.keys(BUILTIN_CALLOUT_TYPES).map(name => {
+    const look = coCleanLook(over[name], BUILTIN_CALLOUT_TYPES[name]);
+    return { name, ...look, custom: false, changed: Boolean(over[name]) };
+  });
+  (Array.isArray(saved.custom) ? saved.custom : []).forEach(c => {
+    const name = CleanCalloutTypeName(c && c.name);
+    if (!name || list.some(t => t.name.toLowerCase() === name.toLowerCase())) return;
+    list.push({ name, ...coCleanLook(c, BUILTIN_CALLOUT_TYPES.Note), custom: true, changed: false });
+  });
+  return list;
+}
+
+/** The look of one type (case-insensitive); unknown names get the Note look with their own name. */
+function GetCalloutType(name) {
+  const n = String(name || 'Theorem');
+  const all = GetCalloutTypes();
+  return all.find(t => t.name === n) || all.find(t => t.name.toLowerCase() === n.toLowerCase())
+    || { name: n, ...coClone(BUILTIN_CALLOUT_TYPES.Note), custom: false, changed: false, unknown: true };
+}
+
+/** Thin coloured bar on the left of every callout (default on). */
+function GetCalloutAccentBar() {
+  return coSaved().accentBar !== false;
+}
+
+function coWrite(mutator) {
+  if (!NotesState.vaultMeta || typeof NotesState.vaultMeta !== 'object') NotesState.vaultMeta = {};
+  const next = coClone(coSaved());
+  mutator(next);
+  if (next.types && !Object.keys(next.types).length) delete next.types;
+  if (Array.isArray(next.custom) && !next.custom.length) delete next.custom;
+  if (next.accentBar !== false) delete next.accentBar;
+  if (Object.keys(next).length) NotesState.vaultMeta.calloutStyles = next;
+  else delete NotesState.vaultMeta.calloutStyles;
+  SaveNotesState();
+}
+function SetCalloutAccentBar(on) {
+  coWrite(s => { s.accentBar = Boolean(on); });
+}
+
+/**
+ * Changes one type's look. patch: { light?: { bg?, accent? }, dark?: {…}, icon?, numbered? }.
+ * Built-ins store only the differences from their defaults.
+ */
+function SetCalloutTypeStyle(name, patch) {
+  const t = GetCalloutType(name);
+  if (t.unknown) throw new Error(`No callout type "${name}".`);
+  const merged = coCleanLook({
+    light: { ...t.light, ...((patch && patch.light) || {}) },
+    dark: { ...t.dark, ...((patch && patch.dark) || {}) },
+    icon: patch && patch.icon !== undefined ? patch.icon : t.icon,
+    numbered: patch && patch.numbered !== undefined ? patch.numbered : t.numbered
+  }, t);
+  coWrite(s => {
+    if (t.custom) {
+      s.custom = (s.custom || []).map(c => (CleanCalloutTypeName(c.name) === t.name ? { name: t.name, ...merged } : c));
+      return;
+    }
+    const base = BUILTIN_CALLOUT_TYPES[t.name];
+    const diff = {};
+    ['light', 'dark'].forEach(m => ['bg', 'accent'].forEach(k => {
+      if (merged[m][k] !== base[m][k]) { diff[m] = diff[m] || {}; diff[m][k] = merged[m][k]; }
+    }));
+    if (merged.icon !== base.icon) diff.icon = merged.icon;
+    if (merged.numbered !== base.numbered) diff.numbered = merged.numbered;
+    s.types = s.types || {};
+    if (Object.keys(diff).length) s.types[t.name] = diff; else delete s.types[t.name];
+  });
+  return GetCalloutType(t.name);
+}
+
+/** Built-in: back to its defaults. Custom: no-op (delete it instead). */
+function ResetCalloutTypeStyle(name) {
+  const t = GetCalloutType(name);
+  if (t.custom || t.unknown) return t;
+  coWrite(s => { if (s.types) delete s.types[t.name]; });
+  return GetCalloutType(t.name);
+}
+
+/** New custom type (starts from `from`'s look, default Note). @returns the type */
+function AddCustomCalloutType(name, from = 'Note') {
+  const n = CleanCalloutTypeName(name);
+  if (!n) throw new Error('Give the callout type a name.');
+  if (GetCalloutTypes().some(t => t.name.toLowerCase() === n.toLowerCase())) throw new Error(`"${n}" already exists.`);
+  const base = GetCalloutType(from);
+  coWrite(s => { s.custom = [...(s.custom || []), { name: n, light: { ...base.light }, dark: { ...base.dark }, icon: base.icon, numbered: base.numbered }]; });
+  return GetCalloutType(n);
+}
+
+/** Removes a custom type (callouts using it keep their text and fall back to the Note look). */
+function RemoveCustomCalloutType(name) {
+  const n = CleanCalloutTypeName(name);
+  coWrite(s => { s.custom = (s.custom || []).filter(c => CleanCalloutTypeName(c.name) !== n); });
+}
+
+
+/* --- 03_Notes/L_Callouts/02_Callout_Numbering.js --- */
+/**
+ * 03_Notes/L_Callouts/02_Callout_Numbering.js
+ * Numbers for callouts ("Theorem 1", "Lemma 2.3", "Example B"). Per note, chosen in the floating
+ * toolbar's Numbering popup (Callout section), stored in note.calloutNumbering:
+ *   counting : 'none' | 'shared' (one counter for all numbered types, like amsthm) |
+ *              'type' (each type counts on its own) | 'section' (shared, restarts at every
+ *              top-level heading: 2.1, 2.2 …)
+ *   format   : 'numeric' 1 | 'alphabetic' A | 'alphabetic_small' a | 'roman' I | 'roman_small' i
+ * Default { counting: 'shared', format: 'numeric' } (the field is absent then). Which types are
+ * numbered at all is part of each type's style (01_Callout_Types.js, Callout styles page).
+ */
+const CALLOUT_NUMBERING_DEFAULT = Object.freeze({ counting: 'shared', format: 'numeric' });
+const CO_COUNTINGS = ['none', 'shared', 'type', 'section'];
+const CO_FORMATS = ['numeric', 'alphabetic', 'alphabetic_small', 'roman', 'roman_small'];
+
+let activeCalloutNumbers = new Map();
+function GetCalloutNumbering(note) {
+  const c = (note && note.calloutNumbering) || {};
+  return {
+    counting: CO_COUNTINGS.includes(c.counting) ? c.counting : CALLOUT_NUMBERING_DEFAULT.counting,
+    format: CO_FORMATS.includes(c.format) ? c.format : CALLOUT_NUMBERING_DEFAULT.format
+  };
+}
+
+/** patch: { counting?, format? } — unsaved until Save; the default is stored as "no field". */
+function SetCalloutNumbering(note, patch = {}) {
+  if (!note) return CALLOUT_NUMBERING_DEFAULT;
+  const next = { ...GetCalloutNumbering(note) };
+  if (CO_COUNTINGS.includes(patch.counting)) next.counting = patch.counting;
+  if (CO_FORMATS.includes(patch.format)) next.format = patch.format;
+  if (next.counting === CALLOUT_NUMBERING_DEFAULT.counting && next.format === CALLOUT_NUMBERING_DEFAULT.format) delete note.calloutNumbering;
+  else note.calloutNumbering = next;
+  SaveNotesState();
+  return next;
+}
+
+function coRoman(n) {
+  const map = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
+  let out = '';
+  map.forEach(([v, s]) => { while (n >= v) { out += s; n -= v; } });
+  return out;
+}
+function coAlpha(n) {
+  let out = '';
+  while (n > 0) { n--; out = String.fromCharCode(65 + (n % 26)) + out; n = Math.floor(n / 26); }
+  return out;
+}
+
+/** 3 → '3' | 'C' | 'c' | 'III' | 'iii' */
+function FormatCalloutNumber(n, format = 'numeric') {
+  if (format === 'alphabetic') return coAlpha(n);
+  if (format === 'alphabetic_small') return coAlpha(n).toLowerCase();
+  if (format === 'roman') return coRoman(n);
+  if (format === 'roman_small') return coRoman(n).toLowerCase();
+  return String(n);
+}
+
+const coIsCallout = (b) => b && (b.type === 'block' || b.type === 'theorem');
+
+/**
+ * blockId → label for every numbered callout of the note, in reading order.
+ * @param {Array} blocks
+ * @param {{ counting, format }} cfg
+ */
+function ComputeCalloutNumbers(blocks = [], cfg = CALLOUT_NUMBERING_DEFAULT) {
+  const map = new Map();
+  if (!cfg || cfg.counting === 'none') return map;
+  let shared = 0;
+  let section = 0;
+  const perType = new Map();
+  (blocks || []).forEach(b => {
+    if (!b) return;
+    if (b.type === 'heading' && (b.level || 'h1') === 'h1') {
+      section++;
+      if (cfg.counting === 'section') shared = 0;
+      return;
+    }
+    if (!coIsCallout(b) || !b.id) return;
+    const t = GetCalloutType(b.env || b.blockType || 'Theorem');
+    if (!t.numbered) return;
+    let n;
+    if (cfg.counting === 'type') {
+      n = (perType.get(t.name) || 0) + 1;
+      perType.set(t.name, n);
+    } else {
+      n = ++shared;
+    }
+    const label = FormatCalloutNumber(n, cfg.format);
+    map.set(b.id, cfg.counting === 'section' && section > 0 ? `${section}.${label}` : label);
+  });
+  return map;
+}
+
+/** Set by the editor on each render (like the figure / citation maps). */
+function SetActiveCalloutNumbers(map) {
+  activeCalloutNumbers = map instanceof Map ? map : new Map();
+}
+
+/** The label of a callout block in the note on screen, or ''. */
+function GetCalloutNumberLabel(blockId) {
+  return (blockId && activeCalloutNumbers.get(blockId)) || '';
+}
+
+
+/* --- 03_Notes/L_Callouts/03_Callout_Render.js --- */
+/**
+ * 03_Notes/L_Callouts/03_Callout_Render.js
+ * How a callout looks: soft background, optional thin accent bar on the left, the type's SVG
+ * symbol, a bold "Theorem 1 (Title)" line, then the content (inline math, markdown, $\cite{}$ —
+ * rendered by the caller). No heavy card border. Proof reads "Proof." in italics and ends with ∎.
+ *
+ * Colours are CSS variables on the box (--co-bg-l / --co-ac-l for light, --co-bg-d / --co-ac-d for
+ * dark), so switching the theme needs no redraw; the PDF export (#tix-print-root) uses the light ones.
+ */
+
+
+
+if (typeof document !== 'undefined' && !document.getElementById('tix-callout-styles')) {
+  const style = document.createElement('style');
+  style.id = 'tix-callout-styles';
+  style.textContent = `
+    .tix-callout { --co-bg: var(--co-bg-d); --co-ac: var(--co-ac-d); position: relative; padding: .7em 1em .75em; border-radius: 10px;
+      background: var(--co-bg); color: var(--text, #e8eaf2); }
+    [data-theme="light"] .tix-callout, #tix-print-root .tix-callout, .tix-callout.is-light { --co-bg: var(--co-bg-l); --co-ac: var(--co-ac-l); }
+    .tix-callout.is-dark { --co-bg: var(--co-bg-d); --co-ac: var(--co-ac-d); color: #e8eaf2; }
+    .tix-callout.is-light { color: #1a1d2e; }
+    .tix-callout.has-bar { border-left: 3px solid var(--co-ac); border-radius: 3px 10px 10px 3px; padding-left: .95em; }
+    .tix-callout-head { display: flex; align-items: center; flex-wrap: wrap; gap: .1em .45em; margin-bottom: .3em; line-height: 1.35; }
+    .tix-callout-icon { color: var(--co-ac); display: inline-flex; flex-shrink: 0; }
+    .tix-callout-name { font-weight: 700; color: var(--co-ac); }
+    .tix-callout-title { font-weight: 700; }
+    .tix-callout.is-proof .tix-callout-name { font-style: italic; font-weight: 600; }
+    .tix-callout-body { line-height: 1.6; }
+    .tix-callout.is-proof .tix-callout-body { position: relative; padding-right: 1.4em; }
+    .tix-callout-qed { position: absolute; right: 0; bottom: 0; color: var(--co-ac); line-height: 1.6; }
+    #tix-print-root .tix-callout { break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  `;
+  document.head.appendChild(style);
+}
+
+/** Inline CSS variables for a type's colours. */
+function CalloutStyleVars(type) {
+  const t = typeof type === 'string' ? GetCalloutType(type) : type;
+  return `--co-bg-l:${t.light.bg};--co-ac-l:${t.light.accent};--co-bg-d:${t.dark.bg};--co-ac-d:${t.dark.accent}`;
+}
+
+/**
+ * The header line: symbol + "Theorem 1" + "(Title)". `env` is a type name or a type object.
+ * @param {{ env, title, label }} o
+ */
+function CalloutHeadHTML({ env, title = '', label = '' }) {
+  const t = typeof env === 'object' && env ? env : GetCalloutType(env);
+  const proof = t.name === 'Proof';
+  const name = `${escapeHtml(t.name)}${label ? ' ' + escapeHtml(label) : ''}${proof && !title ? '.' : ''}`;
+  return `<div class="tix-callout-head"><span class="tix-callout-icon">${Icon(t.icon, { size: 16, stroke: 2.1 })}</span>`
+    + `<span class="tix-callout-name">${name}</span>`
+    + (title ? ` <span class="tix-callout-title">(${escapeHtml(title)})${proof ? '.' : ''}</span>` : '')
+    + '</div>';
+}
+
+/**
+ * The whole callout box.
+ * @param {{ env, title, label, contentHtml, extraClass, forceMode: 'light'|'dark'|'' , type }} o
+ *   type: a type object to draw instead of looking `env` up (live preview on the styles page)
+ */
+function CalloutBoxHTML({ env, title = '', label = '', contentHtml = '', extraClass = '', forceMode = '', type = null }) {
+  const t = type || GetCalloutType(env);
+  const bar = GetCalloutAccentBar();
+  const cls = ['tix-callout', bar ? 'has-bar' : '', t.name === 'Proof' ? 'is-proof' : '', forceMode ? `is-${forceMode}` : '', extraClass].filter(Boolean).join(' ');
+  const head = CalloutHeadHTML({ env: t, title, label });
+  const qed = t.name === 'Proof' ? '<span class="tix-callout-qed" aria-label="end of proof">∎</span>' : '';
+  return `<div class="${cls}" data-callout-type="${escapeHtml(t.name)}" style="${CalloutStyleVars(t)}">${head}<div class="tix-callout-body">${contentHtml}${qed}</div></div>`;
+}
+
+
+/* --- 03_Notes/L_Callouts/04_Callout_Styles_Page.js --- */
+/**
+ * 03_Notes/L_Callouts/04_Callout_Styles_Page.js
+ * "Callout styles" — a settings page (modal, z 200) for every callout type:
+ *   background + accent colour for light and dark mode (live preview of both), the symbol (from
+ *   CALLOUT_ICON_NAMES), numbered on/off, reset to the default, custom types (add / delete), and
+ *   the accent bar on/off for all callouts.
+ * Changes apply at once (event `tix-callout-styles-changed` on document → the open note redraws)
+ * and are saved in vaultMeta.calloutStyles with the notes file on Save.
+ * Opened from a callout's edit row ("Styles") and from Numbering → Callout.
+ */
+
+
+
+
+if (typeof document !== 'undefined' && !document.getElementById('callout-styles-page-styles')) {
+  const style = document.createElement('style');
+  style.id = 'callout-styles-page-styles';
+  style.textContent = `
+    .cs-overlay { position: fixed; inset: 0; z-index: 200; background: rgba(5, 7, 12, .55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .cs-dialog { width: min(920px, 100%); max-height: min(720px, calc(100vh - 32px)); display: flex; flex-direction: column; border-radius: 16px;
+      border: 1px solid var(--border, #2a2e40); background: var(--card, #1c1f2e); color: var(--text, #e8eaf2); box-shadow: 0 24px 60px rgba(0,0,0,.5);
+      font: 13px Inter, system-ui, sans-serif; overflow: hidden; }
+    .cs-head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border, #2a2e40); }
+    .cs-head h2 { flex: 1; margin: 0; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .cs-x { width: 30px; height: 30px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--text-secondary, #a0a4b8); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+    .cs-x:hover { border-color: var(--border, #2a2e40); color: var(--text, #e8eaf2); }
+    .cs-main { display: grid; grid-template-columns: 210px 1fr; min-height: 0; flex: 1; }
+    .cs-list { border-right: 1px solid var(--border, #2a2e40); overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 2px; }
+    .cs-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 9px; border-radius: 9px; border: none; background: transparent; color: var(--text, #e8eaf2); cursor: pointer; text-align: left; font: inherit; }
+    .cs-item:hover { background: var(--surface-hover, rgba(255,255,255,.05)); }
+    .cs-item.active { background: rgba(139, 109, 255, .16); }
+    .cs-item .cs-dot { color: var(--co-ac); display: inline-flex; }
+    [data-theme="light"] .cs-item .cs-dot { color: var(--co-ac-l); }
+    .cs-item .cs-tag { margin-left: auto; font-size: 10px; color: var(--text-dim, #6b7088); }
+    .cs-new { display: flex; gap: 6px; padding: 8px 2px 2px; margin-top: 6px; border-top: 1px solid var(--border, #2a2e40); }
+    .cs-new input { flex: 1; min-width: 0; height: 30px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--border, #2a2e40); background: var(--surface, #181b27); color: var(--text, #e8eaf2); font: inherit; }
+    .cs-edit { overflow: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+    .cs-previews { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .cs-pv { border-radius: 12px; padding: 12px; font-family: Georgia, 'Times New Roman', serif; font-size: 14.5px; }
+    .cs-pv.light { background: #ffffff; border: 1px solid #e2e4ec; }
+    .cs-pv.dark { background: #1c1f2e; border: 1px solid #2a2e40; }
+    .cs-pv-label { font: 600 10.5px Inter, system-ui, sans-serif; letter-spacing: .04em; text-transform: uppercase; margin-bottom: 6px; }
+    .cs-pv.light .cs-pv-label { color: #6b7088; } .cs-pv.dark .cs-pv-label { color: #a0a4b8; }
+    .cs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .cs-box { border: 1px solid var(--border, #2a2e40); border-radius: 12px; padding: 10px 12px; }
+    .cs-box h3 { margin: 0 0 8px; font-size: 12px; font-weight: 700; color: var(--text-secondary, #a0a4b8); display: flex; align-items: center; gap: 6px; }
+    .cs-color { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .cs-color label { width: 82px; color: var(--text-secondary, #a0a4b8); font-size: 12px; }
+    .cs-color input[type=color] { width: 34px; height: 26px; padding: 0; border: 1px solid var(--border, #2a2e40); border-radius: 6px; background: transparent; cursor: pointer; }
+    .cs-color code { font-size: 11.5px; color: var(--text-dim, #6b7088); }
+    .cs-contrast { font-size: 11px; margin-left: auto; }
+    .cs-contrast.bad { color: #f59e0b; } .cs-contrast.good { color: var(--text-dim, #6b7088); }
+    .cs-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 4px; }
+    .cs-icon { height: 34px; border-radius: 8px; border: 1px solid var(--border, #2a2e40); background: transparent; color: var(--text-secondary, #a0a4b8); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+    .cs-icon:hover { color: var(--text, #e8eaf2); border-color: var(--text-dim, #6b7088); }
+    .cs-icon.active { color: #fff; background: var(--accent, #8b6dff); border-color: transparent; }
+    .cs-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .cs-row label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+    .cs-btn { height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border, #2a2e40); background: transparent; color: var(--text, #e8eaf2); font: 600 12px Inter, system-ui, sans-serif; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+    .cs-btn:hover:not(:disabled) { border-color: var(--accent, #8b6dff); color: var(--accent, #8b6dff); }
+    .cs-btn:disabled { opacity: .45; cursor: not-allowed; }
+    .cs-btn.primary { background: var(--accent, #8b6dff); color: #fff; border-color: transparent; }
+    .cs-btn.primary:hover { filter: brightness(1.1); color: #fff; }
+    .cs-btn.danger { color: #ef4444; border-color: rgba(239, 68, 68, .45); }
+    .cs-foot { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-top: 1px solid var(--border, #2a2e40); }
+    .cs-foot p { flex: 1; margin: 0; color: var(--text-dim, #6b7088); font-size: 11.5px; }
+    .cs-err { color: #ef4444; font-size: 11.5px; padding: 4px 2px 0; }
+    @media (max-width: 720px) { .cs-main { grid-template-columns: 1fr; } .cs-list { max-height: 150px; border-right: none; border-bottom: 1px solid var(--border, #2a2e40); }
+      .cs-previews, .cs-grid { grid-template-columns: 1fr; } }
+  `;
+  document.head.appendChild(style);
+}
+
+function csNotify() {
+  document.dispatchEvent(new CustomEvent('tix-callout-styles-changed'));
+}
+
+// WCAG contrast of two #rrggbb colours
+function csLum(hex) {
+  const v = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)));
+  return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+}
+function CalloutContrast(a, b) {
+  const [x, y] = [csLum(a), csLum(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+}
+
+const CS_SAMPLE = 'The couple-stress tensor <i>μ<sub>ij</sub></i> is symmetric when the rotations are small.';
+
+/** Opens the page; `selected` = the type to show first. */
+function OpenCalloutStylesPage(selected = 'Theorem') {
+  document.getElementById('callout-styles-overlay')?.remove();
+  const overlay = document.createElement('div');
+  overlay.className = 'cs-overlay';
+  overlay.id = 'callout-styles-overlay';
+  overlay.innerHTML = `<div class="cs-dialog" role="dialog" aria-label="Callout styles">
+    <div class="cs-head"><h2>${Icon('palette', { size: 17 })} Callout styles</h2>
+      <label class="cs-row" title="A thin bar in the accent colour on the left of every callout"><input type="checkbox" data-cs="bar"${GetCalloutAccentBar() ? ' checked' : ''}> Accent bar</label>
+      <button type="button" class="cs-x" data-cs="close" title="Close (Esc)">${Icon('x', { size: 16 })}</button></div>
+    <div class="cs-main"><div class="cs-list"></div><div class="cs-edit"></div></div>
+    <div class="cs-foot"><p>Applies to every note. Saved with your notes file when you press Save.</p><button type="button" class="cs-btn primary" data-cs="close">Done</button></div>
+  </div>`;
+  document.body.appendChild(overlay);
+  let current = GetCalloutType(selected).unknown ? 'Theorem' : GetCalloutType(selected).name;
+  const listEl = overlay.querySelector('.cs-list');
+  const editEl = overlay.querySelector('.cs-edit');
+
+  const drawList = () => {
+    listEl.innerHTML = GetCalloutTypes().map(t => `<button type="button" class="cs-item${t.name === current ? ' active' : ''}" data-type="${escapeHtml(t.name)}" style="--co-ac:${t.dark.accent};--co-ac-l:${t.light.accent}">
+      <span class="cs-dot">${Icon(t.icon, { size: 15 })}</span><span>${escapeHtml(t.name)}</span><span class="cs-tag">${t.custom ? 'custom' : (t.changed ? 'changed' : '')}</span></button>`).join('')
+      + `<div class="cs-new"><input type="text" maxlength="32" placeholder="New type, e.g. Axiom" data-cs="new-name"><button type="button" class="cs-btn" data-cs="add" title="Add a callout type">${Icon('plus', { size: 13 })}</button></div><div class="cs-err" data-cs="err"></div>`;
+    listEl.querySelectorAll('.cs-item').forEach(b => b.addEventListener('click', () => { current = b.getAttribute('data-type'); drawList(); drawEdit(); }));
+    const nameIn = listEl.querySelector('[data-cs="new-name"]');
+    const add = () => {
+      try { const t = AddCustomCalloutType(nameIn.value, current); current = t.name; csNotify(); drawList(); drawEdit(); }
+      catch (e) { listEl.querySelector('[data-cs="err"]').textContent = e.message; }
+    };
+    listEl.querySelector('[data-cs="add"]').addEventListener('click', add);
+    nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
+  };
+
+  const previews = (t) => `<div class="cs-pv light"><div class="cs-pv-label">Light</div>${CalloutBoxHTML({ type: t, label: t.numbered ? '1' : '', title: 'Couple stress', contentHtml: CS_SAMPLE, forceMode: 'light' })}</div>
+    <div class="cs-pv dark"><div class="cs-pv-label">Dark</div>${CalloutBoxHTML({ type: t, label: t.numbered ? '1' : '', title: 'Couple stress', contentHtml: CS_SAMPLE, forceMode: 'dark' })}</div>`;
+  const contrastNote = (bg, ac) => { const c = CalloutContrast(bg, ac); return `<span class="cs-contrast ${c < 3 ? 'bad' : 'good'}" title="Contrast of the accent on the background">${c.toFixed(1)}:1${c < 3 ? ' — hard to read' : ''}</span>`; };
+
+  const drawEdit = () => {
+    const t = GetCalloutType(current);
+    const colorRow = (mode, key, label) => `<div class="cs-color"><label>${label}</label><input type="color" data-mode="${mode}" data-key="${key}" value="${t[mode][key]}"><code>${t[mode][key]}</code>${key === 'accent' ? contrastNote(t[mode].bg, t[mode].accent) : ''}</div>`;
+    editEl.innerHTML = `<div class="cs-previews">${previews(t)}</div>
+      <div class="cs-grid">
+        <div class="cs-box"><h3>${Icon('sparkles', { size: 13 })} Light mode</h3>${colorRow('light', 'bg', 'Background')}${colorRow('light', 'accent', 'Accent')}</div>
+        <div class="cs-box"><h3>${Icon('sparkles', { size: 13 })} Dark mode</h3>${colorRow('dark', 'bg', 'Background')}${colorRow('dark', 'accent', 'Accent')}</div>
+      </div>
+      <div class="cs-box"><h3>Symbol</h3><div class="cs-icons">${CALLOUT_ICON_NAMES.map(n => `<button type="button" class="cs-icon${n === t.icon ? ' active' : ''}" data-icon="${n}" title="${n}" aria-label="${n}">${Icon(n, { size: 16 })}</button>`).join('')}</div></div>
+      <div class="cs-row">
+        <label><input type="checkbox" data-cs="numbered"${t.numbered ? ' checked' : ''}> Numbered (${escapeHtml(t.name)} 1, ${escapeHtml(t.name)} 2 …)</label>
+        <span style="flex:1"></span>
+        ${t.custom ? `<button type="button" class="cs-btn danger" data-cs="delete">${Icon('trash', { size: 13 })} Delete type</button>` : `<button type="button" class="cs-btn" data-cs="reset"${t.changed ? '' : ' disabled'}>${Icon('rotate-ccw', { size: 13 })} Reset to default</button>`}
+      </div>`;
+    const refreshPreview = () => { editEl.querySelector('.cs-previews').innerHTML = previews(GetCalloutType(current)); };
+    let timer = null;
+    editEl.querySelectorAll('input[type=color]').forEach(inp => {
+      inp.addEventListener('input', () => {
+        const mode = inp.getAttribute('data-mode'); const key = inp.getAttribute('data-key');
+        SetCalloutTypeStyle(current, { [mode]: { [key]: inp.value } });
+        inp.nextElementSibling.textContent = inp.value;
+        const tt = GetCalloutType(current);
+        const cn = inp.closest('.cs-box').querySelector('.cs-contrast');
+        if (cn) cn.outerHTML = contrastNote(tt[mode].bg, tt[mode].accent);
+        refreshPreview();
+        clearTimeout(timer); timer = setTimeout(() => { csNotify(); drawList(); }, 250);
+      });
+    });
+    editEl.querySelectorAll('[data-icon]').forEach(b => b.addEventListener('click', () => {
+      SetCalloutTypeStyle(current, { icon: b.getAttribute('data-icon') }); csNotify(); drawList(); drawEdit();
+    }));
+    editEl.querySelector('[data-cs="numbered"]').addEventListener('change', (e) => { SetCalloutTypeStyle(current, { numbered: e.target.checked }); csNotify(); drawList(); drawEdit(); });
+    const rs = editEl.querySelector('[data-cs="reset"]');
+    if (rs) rs.addEventListener('click', () => { ResetCalloutTypeStyle(current); csNotify(); drawList(); drawEdit(); });
+    const del = editEl.querySelector('[data-cs="delete"]');
+    if (del) del.addEventListener('click', () => {
+      if (!window.confirm(`Delete the callout type "${current}"? Callouts of this type keep their text and show with the Note look.`)) return;
+      RemoveCustomCalloutType(current); current = 'Theorem'; csNotify(); drawList(); drawEdit();
+    });
+  };
+
+  const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey, true); };
+  const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  document.addEventListener('keydown', onKey, true);
+  overlay.addEventListener('mousedown', (e) => { if (e.target === overlay) close(); });
+  overlay.querySelectorAll('[data-cs="close"]').forEach(b => b.addEventListener('click', close));
+  overlay.querySelector('[data-cs="bar"]').addEventListener('change', (e) => { SetCalloutAccentBar(e.target.checked); csNotify(); drawEdit(); });
+  drawList();
+  drawEdit();
+  return overlay;
+}
+
+if (typeof window !== 'undefined') window.OpenCalloutStylesPage = OpenCalloutStylesPage;
 
 
 /* --- 03_Notes/01_Header.js --- */
