@@ -173,6 +173,16 @@ export function CreateFloatingToolbar({
       </svg>
     </button>
 
+    <!-- 7b. Export this note as PDF (I_PDF_Export/04_PDF_Export_Dialog.js) -->
+    <button type="button" class="btn-pdf-export nft-icon-btn nft-accent-sky" title="Export this note as PDF (Overleaf fonts, A4)">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: block;">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+        <polyline points="14 2 14 8 20 8"></polyline>
+        <path d="M12 12v6"></path>
+        <path d="M9 15l3 3 3-3"></path>
+      </svg>
+    </button>
+
     <!-- Divider -->
     <div class="nft-divider"></div>
 
@@ -245,6 +255,17 @@ export function CreateFloatingToolbar({
         e.preventDefault();
         e.stopPropagation();
         OpenLibraryModal({ onUpdate: onCiteStyleChange });
+      });
+    }
+
+    // 7b. PDF export — through window.OpenPdfExportDialog (a direct import would make an
+    //     import cycle: the PDF layout itself draws the note with the editor).
+    const btnPdf = toolbar.querySelector('.btn-pdf-export');
+    if (btnPdf) {
+      btnPdf.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (note && typeof window.OpenPdfExportDialog === 'function') window.OpenPdfExportDialog(note.id);
       });
     }
 

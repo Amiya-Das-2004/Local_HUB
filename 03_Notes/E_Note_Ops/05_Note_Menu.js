@@ -1,6 +1,7 @@
 /**
  * 03_Notes/E_Note_Ops/05_Note_Menu.js
- * "⋯" menu on a note card: Duplicate note · Move to folder… · Merge into note…
+ * "⋯" menu on a note card: Duplicate note · Move to folder… · Merge into note… · Share note as
+ * HTML · Export as PDF… (I_PDF_Export/)
  * Every action is undoable (toast Undo button or Ctrl+Z outside text fields).
  */
 
@@ -9,6 +10,7 @@ import { DescribeRenames } from './01_Block_Clone.js';
 import { PickNote, PickFolder } from './04_Note_Picker.js';
 import { ShowStructureToast, RefreshAfterStructureChange } from '../Writing_Engine/Structure_History.js';
 import { ShareNoteAsHtml } from '../F_Share/03_Share_Export.js';
+import { OpenPdfExportDialog } from '../I_PDF_Export/04_PDF_Export_Dialog.js';
 
 if (typeof document !== 'undefined' && !document.getElementById('note-menu-styles')) {
   const style = document.createElement('style');
@@ -76,7 +78,8 @@ export function OpenNoteActionsMenu(anchor, note) {
     ['Duplicate note', () => RunDuplicateNote(note)],
     ['Move to folder…', () => RunMoveNoteToFolder(note)],
     ['Merge into note…', () => RunMergeNote(note)],
-    ['Share note as HTML', () => RunShareNote(note)]
+    ['Share note as HTML', () => RunShareNote(note)],
+    ['Export as PDF…', () => OpenPdfExportDialog(note.id)]
   ].forEach(([label, run]) => {
     const b = document.createElement('button');
     b.type = 'button';

@@ -130,6 +130,13 @@ Comprehensive modular documentation of the Local_HUB Notes engine. Includes card
 │   ├── 06_Drive_Picker.js                  ← Google's Drive picker: browse all folders to open a notes file / choose a folder
 │   └── Google_Drive_Setup.md               ← User guide: host locally, Google client ID, daily use
 │
+├── I_PDF_Export/                           ← One note → A4 PDF in an Overleaf look (browser "Save as PDF")
+│   ├── 01_PDF_Font_Data.js                 ← GENERATED: 5 LaTeX text fonts + LM Mono, Latin-subset WOFF2, base64 (~830 KB)
+│   ├── 02_PDF_Fonts.js                     ← The five looks (label, LaTeX line, math scale) + on-demand @font-face
+│   ├── 03_PDF_Print_Layout.js              ← Print copy of the note (reading view), A4/LaTeX CSS, keep blocks whole, print
+│   ├── 04_PDF_Export_Dialog.js             ← Export dialog: font (with samples), 10/11/12 pt, margins, title/date
+│   └── Font_Licenses.md                    ← Font sources, licences, how 01_PDF_Font_Data.js was generated
+│
 └── Writing_Engine/                         ← Core text, math, TikZ, and formatting compilers
     ├── Asset_Store.js                      ← Image store: each image once by content hash, blocks hold asset:<hash>, files get only referenced images
     ├── Asset_Migrate.js                    ← Moves older files' inline data-URL images into the asset store (idempotent, on load)
@@ -260,9 +267,9 @@ Module-level side effects: exports `window.SaveNotesState` / `flushNotesSave` / 
 | `clearAllTabLocalCaches()` | 105 - 142 | Clears every `*_Local_Cache` localStorage key (plus ProffTrack/RD/Papers keys), resets `window.__NOTES_UNSAVED__`/`__HAS_UNSAVED_CHANGES__`/`__NOTES_UNSAVED_COUNT__`, calls `window.ClearNotesLocalCache()`, and resets the unsaved badge via `MarkUnsavedChanges(false, 0)`. |
 | `bundleTabFile(filePath)` | 146 - 170 | Fetches one modular JS file (resolved against the project root via `import.meta.url`), strips `import`/`export` statements, and returns a commented flat code chunk; missing files are skipped with a warning. |
 | `bundleTabGroup(files)` | 172 - 176 | Sequentially concatenates `bundleTabFile` output for a file list. |
-| `sharedComponentFiles` / `tabHandlerFiles` / `tabModuleFiles` | 178 - 299 | The tab bundler's three registration arrays: 8 shared `00_Components` files, the 3 `Tab_Notes` handler adapters, and the full ordered ordered Notes module graph (dependency-ordered: state → utils → engines → block infra → block renderers → text submodules → editor chrome → card view → graph → header → Notes.js). New Notes modules MUST be added here. `Writing_Engine/Asset_Store.js` and `Asset_Migrate.js` come BEFORE `00_State.js` (it uses them at load); `G_Automation/` and `H_Google_Drive/` come after `D_Data_File/03_Data_File_Mode.js` and before `04_Data_File_UI.js`. |
-| `SaveNotesStandalone(options = {})` | 309 - 459 | Bundles the Notes page into a self-contained, standalone single-file HTML document: clones the document, syncs vaults via `syncTabStatesToDOM`, and (when not already standalone) flattens shared components + handlers + tab modules into one inline module that defines `LoadThisPage()` (boots `initNotesApp` + all three tab overrides) and a `handlePageRoute()` hash router, replacing the `#localhub-router` boot script. Inside an already-standalone file it just re-emits itself with fresh vault data. Cleans injected dev/live-reload and TikZ engine tags, empties runtime containers, downloads via blob, clears local caches, and flashes the Save button green for 2s. Before download it strips dev scripts and runtime TikZ elements (`#tikzjax-js`, `#tikzjax-css`, `#tikz-engine-host`, `#tikz-saved-fonts` — saved fonts already live in `#NotesData`). Options: `appOnly` (#NotesData becomes an empty vault marked `vaultMeta.appOnly` + `dataFileName` — the notes live in the data file), `payload` (embed this vault instead of the live one — share/export), `fileName`, `markSaved` (only a full embedded save clears the unsaved state). A full save drops a stale `appOnly` marker. Transient UI (`.df-overlay`, `.df-toast`, `.df-menu`) is stripped from the clone. |
-| `InitTabSaveOverride()` | 463 - 517 | Swaps the shared Save-button binding (which would build the all-in-one app) for the per-tab `SaveNotesStandalone` by cloning the button, and provides a standalone implementation of `window.MarkUnsavedChanges(dirty, count)` driving the `.save-badge` unsaved-changes pill (restoring any count present on mount). The Save click goes to `window.HandleNotesSave` (data-file mode decides: overwrite the data file, ask to reconnect, or fall back to `SaveNotesStandalone`); it also exposes `window.SaveNotesStandalone` and calls `window.MountDataFileUI()` after every header mount. |
+| `sharedComponentFiles` / `tabHandlerFiles` / `tabModuleFiles` | 178 - 303 | The tab bundler's three registration arrays: 8 shared `00_Components` files, the 3 `Tab_Notes` handler adapters, and the full ordered ordered Notes module graph (dependency-ordered: state → utils → engines → block infra → block renderers → text submodules → editor chrome → card view → graph → header → Notes.js). New Notes modules MUST be added here. `Writing_Engine/Asset_Store.js` and `Asset_Migrate.js` come BEFORE `00_State.js` (it uses them at load); `G_Automation/` and `H_Google_Drive/` come after `D_Data_File/03_Data_File_Mode.js` and before `04_Data_File_UI.js`; `I_PDF_Export/` comes before `01_Header.js`. |
+| `SaveNotesStandalone(options = {})` | 313 - 463 | Bundles the Notes page into a self-contained, standalone single-file HTML document: clones the document, syncs vaults via `syncTabStatesToDOM`, and (when not already standalone) flattens shared components + handlers + tab modules into one inline module that defines `LoadThisPage()` (boots `initNotesApp` + all three tab overrides) and a `handlePageRoute()` hash router, replacing the `#localhub-router` boot script. Inside an already-standalone file it just re-emits itself with fresh vault data. Cleans injected dev/live-reload and TikZ engine tags, empties runtime containers, downloads via blob, clears local caches, and flashes the Save button green for 2s. Before download it strips dev scripts and runtime TikZ elements (`#tikzjax-js`, `#tikzjax-css`, `#tikz-engine-host`, `#tikz-saved-fonts` — saved fonts already live in `#NotesData`). Options: `appOnly` (#NotesData becomes an empty vault marked `vaultMeta.appOnly` + `dataFileName` — the notes live in the data file), `payload` (embed this vault instead of the live one — share/export), `fileName`, `markSaved` (only a full embedded save clears the unsaved state). A full save drops a stale `appOnly` marker. Transient UI (`.df-overlay`, `.df-toast`, `.df-menu`) is stripped from the clone. |
+| `InitTabSaveOverride()` | 467 - 521 | Swaps the shared Save-button binding (which would build the all-in-one app) for the per-tab `SaveNotesStandalone` by cloning the button, and provides a standalone implementation of `window.MarkUnsavedChanges(dirty, count)` driving the `.save-badge` unsaved-changes pill (restoring any count present on mount). The Save click goes to `window.HandleNotesSave` (data-file mode decides: overwrite the data file, ask to reconnect, or fall back to `SaveNotesStandalone`); it also exposes `window.SaveNotesStandalone` and calls `window.MountDataFileUI()` after every header mount. |
 
 **Tab_Notes/Tab_Logo_Handler.js**
 
@@ -299,11 +306,12 @@ Module-level side effects: exports `window.SaveNotesState` / `flushNotesSave` / 
 | `./F_Share/02_Shared_View.js` | *(side-effect import)* | Read-only route guard for shared-note HTML files (must load before the first route renders). |
 | `./E_Note_Ops/10_Rendered_Copy.js` | *(side-effect import)* | Document `copy` handler: selected rendered note text is copied as markdown/LaTeX source (reading mode and inactive blocks). |
 | `./G_Automation/03_TeXidian_API.js` | *(side-effect import)* | Installs `window.TeXidianAPI` (automation API). |
+| `./I_PDF_Export/04_PDF_Export_Dialog.js` | *(side-effect import)* | Installs `window.OpenPdfExportDialog` (toolbar PDF button). |
 | `./B_Editor_View/01_Blocks/Text_Block/Wiki_Link_Popup.js` | *(side-effect import)* | Registers `window.openWikiNotePopup` / `window.wikiLinkTabUrl` and the delegated `a.notes-wikilink` click handler before any note renders. |
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `initNotesApp()` | 28 - 432 | Master initialization function and route dispatcher for 03_Notes: injects universal 4px opposite-theme scrollbars, heading scroll-margin/scroll-padding offsets, parses hash parameters (`?id=`, `view=graph`, `view=study`), mounts header and modals, renders responsive drawer with clamp/webkit scrollbars, removes leftover floating text docks when outside an individual note, and renders Editor (`RenderLaTeXEditor` in edit or study mode), Graph, or Card Deck view. `window.initNotesApp` is a router-going wrapper (dispatches `hashchange`): outside callers — JSON Import, recovery Restore, the study toggle, `TeXidianAPI`, the texidian-notes skill — re-render through the page router, so the page's Save binding and storage chip are set up again (calling the bare renderer dropped both). Routers call the module function directly. |
+| `initNotesApp()` | 29 - 433 | Master initialization function and route dispatcher for 03_Notes: injects universal 4px opposite-theme scrollbars, heading scroll-margin/scroll-padding offsets, parses hash parameters (`?id=`, `view=graph`, `view=study`), mounts header and modals, renders responsive drawer with clamp/webkit scrollbars, removes leftover floating text docks when outside an individual note, and renders Editor (`RenderLaTeXEditor` in edit or study mode), Graph, or Card Deck view. `window.initNotesApp` is a router-going wrapper (dispatches `hashchange`): outside callers — JSON Import, recovery Restore, the study toggle, `TeXidianAPI`, the texidian-notes skill — re-render through the page router, so the page's Save binding and storage chip are set up again (calling the bare renderer dropped both). Routers call the module function directly. |
 
 ## Writing_Engine
 **Asset_Store.js** *(pure; bundled before `00_State.js`)*
@@ -792,15 +800,16 @@ Copy, move and merge of whole notes (C1) and of blocks (C2). Every operation rec
 | `./04_Note_Picker.js` | `PickNote`, `PickFolder` | `RunMoveNoteToFolder()`, `RunMergeNote()` |
 | `../Writing_Engine/Structure_History.js` | `ShowStructureToast`, `RefreshAfterStructureChange` | all actions |
 | `../F_Share/03_Share_Export.js` | `ShareNoteAsHtml` | `RunShareNote()` |
+| `../I_PDF_Export/04_PDF_Export_Dialog.js` | `OpenPdfExportDialog` | `OpenNoteActionsMenu()` |
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `closeNoteMenu()` / `onNoteMenuOutside(e)` | 26 - 32 | Closes the menu (also on outside click). |
-| `RunDuplicateNote(note)` | 34 - 39 | Duplicate + toast with Undo. |
-| `RunMoveNoteToFolder(note)` | 41 - 48 | Folder picker → move + toast. |
-| `RunMergeNote(note)` | 50 - 58 | Note picker (with "delete source") → merge; toast lists clash renames (warning style). |
-| `RunShareNote(note)` | 60 - 67 | "Share note as HTML" → downloads a read-only one-note HTML. |
-| `OpenNoteActionsMenu(anchor, note)` | 70 - 93 | Opens the "⋯" menu next to the card button: Duplicate note · Move to folder… · Merge into note… · Share note as HTML. |
+| `closeNoteMenu()` / `onNoteMenuOutside(e)` | 28 - 34 | Closes the menu (also on outside click). |
+| `RunDuplicateNote(note)` | 36 - 41 | Duplicate + toast with Undo. |
+| `RunMoveNoteToFolder(note)` | 43 - 50 | Folder picker → move + toast. |
+| `RunMergeNote(note)` | 52 - 60 | Note picker (with "delete source") → merge; toast lists clash renames (warning style). |
+| `RunShareNote(note)` | 62 - 69 | "Share note as HTML" → downloads a read-only one-note HTML. |
+| `OpenNoteActionsMenu(anchor, note)` | 72 - 96 | Opens the "⋯" menu next to the card button: Duplicate note · Move to folder… · Merge into note… · Share note as HTML. | Items: Duplicate · Move to folder… · Merge into note… · Share note as HTML · **Export as PDF…** (`OpenPdfExportDialog`).
 
 **06_Block_Selection.js**
 
@@ -1113,6 +1122,61 @@ Google's own Drive picker (loaded on demand from `apis.google.com/js/api.js`). P
 | `LoadDrivePicker()` | 21 - 37 | Loads `gapi` and its `picker` module once. |
 | `PickFromDrive(mode)` | 44 - 76 | `'file'`: folders + JSON files; `'folder'`: folders, folder selectable. Sets OAuth token, API key, app id (project number) and origin; resolves `{ id, name }` or `null` when cancelled. |
 
+## I_PDF_Export
+
+Each note can be exported as its own PDF (A4) in an Overleaf look: **Export as PDF…** in the note card's "⋯" menu, or the PDF button in the note's bottom toolbar. The dialog offers the five LaTeX text fonts (embedded, offline), 10/11/12 pt, LaTeX-article or narrow margins, and a `\maketitle`-style title block. The note is drawn by the normal reading view into a hidden print copy, styled black-on-white, and printed with the browser's "Save as PDF" (real, selectable text). Equations, tables, figures, TikZ, code and callouts are never split across pages; headings never end a page. Math always uses KaTeX's Computer Modern–style font.
+
+**01_PDF_Font_Data.js** — GENERATED (see `Font_Licenses.md`): `PDF_FONT_DATA = { lmodern, termes, pagella, libertinus, charter: { regular, bold, italic, bolditalic }, lmmono: { regular } }`, base64 Latin-subset WOFF2 (≈ 830 KB). Sources: Latin Modern 2.005 and TeX Gyre Termes/Pagella (Debian `fonts-lmodern` / `fonts-texgyre`, GUST Font License), Libertinus Serif (Fontsource, OFL 1.1), Bitstream Charter (`charter-webfont`, Bitstream licence).
+
+**02_PDF_Fonts.js**
+
+| Import Location | Functions Imported | used in Functions |
+| :--- | :--- | :--- |
+| `./01_PDF_Font_Data.js` | `PDF_FONT_DATA` | `EnsurePdfFont()` |
+
+| Functions | Line Range | Description |
+| :--- | :--- | :--- |
+| `PDF_FONTS` | 12 - 18 | `{ key, label, family, latex, feel, mathScale }` for Default LaTeX (`\usepackage{lmodern}`), Times (`newtxtext,newtxmath`), Palatino (`newpxtext,newpxmath`), Libertinus (`libertinus`), Charter (`[charter]{mathdesign}`); `mathScale` sizes KaTeX math to each text font. |
+| `PDF_MONO_FAMILY` | 21 - 21 | Latin Modern Mono, used for code in every look. |
+| `GetPdfFont(key)` | 23 - 25 | Font by key (default Latin Modern). |
+| `PDF_FONT_FACES` | 27 - 32 | regular / bold / italic / bold italic → weight + style. |
+| `EnsurePdfFont(key)` | 35 - 60 | Registers the four `@font-face` rules (data URLs) and LM Mono once, waits until the browser has them. |
+
+**03_PDF_Print_Layout.js**
+
+| Import Location | Functions Imported | used in Functions |
+| :--- | :--- | :--- |
+| `../00_State.js` | `NotesState` | `PrepareNotePdf()`, `PrintNotePdf()` |
+| `../B_Editor_View/04_LaTeX_Editor.js` | `RenderLaTeXEditor` | `PrepareNotePdf()` |
+| `./02_PDF_Fonts.js` | `EnsurePdfFont`, `PDF_MONO_FAMILY` | `PrepareNotePdf()`, `pdfPrintCss()` |
+| `../02_Utils.js` | `escapeHtml` | `PrepareNotePdf()` |
+
+| Functions | Line Range | Description |
+| :--- | :--- | :--- |
+| `PDF_MARGINS` / `PDF_A4_WIDTH_MM` | 18 - 22 | `latex` (≈ article class, a4paper: 35/41/38 mm) and `narrow` (20 mm); A4 width. |
+| `latexToday()` | 24 - 26 | Date like LaTeX's `\today` ("November 30, 2026"). |
+| `pdfPrintCss(font, { sizePt, margins })` | 28 - 85 | `@page` A4 + margins + page number; only `#tix-print-root` printed; black on white; chosen font everywhere except math/code/SVG; justified, hyphenated paragraphs; LaTeX heading sizes; per-type looks via `data-pdf-type` (equations unboxed, code light grey in LM Mono, plain table headers); keep-whole and keep-with-next rules. |
+| `PrepareNotePdf(noteId, opts)` | 92 - 128 | Builds the print copy: stylesheet, title block (title, author unless "User", date), `RenderLaTeXEditor(…, false)` into a hidden root, removes the sidebar/toolbar/doc header copies, tags blocks with `data-pdf-type`, loads every image eagerly and waits for fonts. Returns `CleanupNotePdf`. |
+| `CleanupNotePdf()` | 131 - 140 | Removes the print copy (running its editor cleanup) and stylesheet. |
+| `PrintNotePdf(noteId, opts)` | 146 - 161 | Prepare → document title = note title (the PDF's default file name) → `window.print()`; on `afterprint`: restore title, clean up, redraw the page (`window.initNotesApp`). |
+
+**04_PDF_Export_Dialog.js**
+
+| Import Location | Functions Imported | used in Functions |
+| :--- | :--- | :--- |
+| `../00_State.js` | `NotesState` | `OpenPdfExportDialog()` |
+| `../02_Utils.js` | `escapeHtml` | `OpenPdfExportDialog()` |
+| `./02_PDF_Fonts.js` | `PDF_FONTS`, `EnsurePdfFont` | `OpenPdfExportDialog()` |
+| `./03_PDF_Print_Layout.js` | `PDF_MARGINS`, `PrintNotePdf` | `OpenPdfExportDialog()` |
+
+| Functions | Line Range | Description |
+| :--- | :--- | :--- |
+| `PDF_OPTIONS_KEY` / `PDF_DEFAULT_OPTIONS` | 15 - 16 | localStorage key; defaults Latin Modern, 11 pt, LaTeX margins, title + date. |
+| `loadPdfOptions()` / `savePdfOptions(opts)` | 51 - 57 | Last choices in this browser. |
+| `OpenPdfExportDialog(noteId)` | 60 - 139 | Font cards (sample sentence in the real font + LaTeX line + feel), size chips, margin chips, title/date checkboxes, keep-whole note and "Save as PDF / Headers and footers off" hint; Create PDF → `PrintNotePdf`. |
+
+Module side effects: injects `#pdf-export-styles`; sets `window.OpenPdfExportDialog`.
+
 ## A_Notes_Card_View
 **01_Navbar.js**
 
@@ -1298,7 +1362,7 @@ Google's own Drive picker (loaded on demand from `apis.google.com/js/api.js`). P
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
 | `ensureToolbarStyles()` | 27 - 102 | Injects (id-guarded) the toolbar's shared stylesheet: `.nft-icon-btn` icon buttons with per-accent hovers, dividers, font/size popup menus, the Numbering popup panel + `\cite{}`/`\Fig{}` chips + option sections, and display-specific media queries (tablet ≤768px: 30px buttons, tighter gaps; phone ≤520px: 28px buttons, dividers hidden). |
-| `CreateFloatingToolbar(options)` | 103 - 309 | Creates the bottom floating dock toolbar as pure SVG icon buttons (no text labels) in fixed order: Back to Notes (dock cleanup + `#Notes` route) → Sidebar toggle → Reading Mode → Macros → Font Family → Font Size → BibTeX Library → Numbering. The Numbering button opens a popup panel ABOVE the bar with three chips — `\cite{}` (citation style options), `\Fig{}` (figure style + captions options) and `\eqref{}` (3-level equation numbering format pickers + composite preview) — each expanding its own option section (mutually exclusive). `onEqStyleChange` drives the equation format (bumps the KaTeX cache + full re-render). All change callbacks trigger the editor's re-render. |
+| `CreateFloatingToolbar(options)` | 103 - 325 | Creates the bottom floating dock toolbar as pure SVG icon buttons (no text labels) in fixed order: Back to Notes (dock cleanup + `#Notes` route) → Sidebar toggle → Reading Mode → Macros → Font Family → Font Size → BibTeX Library → Numbering. The Numbering button opens a popup panel ABOVE the bar with three chips — `\cite{}` (citation style options), `\Fig{}` (figure style + captions options) and `\eqref{}` (3-level equation numbering format pickers + composite preview) — each expanding its own option section (mutually exclusive). `onEqStyleChange` drives the equation format (bumps the KaTeX cache + full re-render). All change callbacks trigger the editor's re-render. | Includes the **Export as PDF** button (`.btn-pdf-export`, after Library) → `window.OpenPdfExportDialog(note.id)` (global, to avoid an import cycle with the PDF layout, which draws the note with the editor).
 | `CreateInsertToolbar` | 310 - 311 | Backward-compatibility alias of `CreateFloatingToolbar`. |
 
 **03_Study_View.js**

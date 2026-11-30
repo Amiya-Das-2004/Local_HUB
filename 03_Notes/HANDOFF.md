@@ -60,6 +60,11 @@ single-HTML, Overleaf + Obsidian style notes app.
   into data-file mode (`RegisterDataFileSource`, `AttachDataFileHandle`). Google's Drive picker (`06_Drive_Picker.js`, needs API key + project number) browses folders
   to open a notes file or choose the folder for a new one. Images from Drive: not yet.
   Tested only against a fake Google (no network to Google in the sandbox).
+- **PDF export (`I_PDF_Export/`):** each note → A4 PDF via the browser's "Save as PDF", from the note card
+  "⋯" menu or the toolbar PDF button; five embedded LaTeX fonts (Latin Modern, TeX Gyre Termes /
+  Pagella, Libertinus, Charter; licences in `I_PDF_Export/Font_Licenses.md`), 10/11/12 pt, LaTeX or
+  narrow margins, title block, blocks kept whole. Fonts add ~830 KB to the HTML (owner's choice).
+  Test with Playwright's `page.pdf()` after `PrepareNotePdf()` (stub `window.print`).
 - **Columns:** new Columns blocks use `members`/`rows` (+ docked text blocks); legacy `cols` from
   outside edits is converted immediately; numeric heading levels are normalised.
 - **B1–B2 (`F_Share/`):** share one note as a read-only HTML; export everything as one HTML.

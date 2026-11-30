@@ -21,6 +21,7 @@ import './B_Editor_View/01_Blocks/Text_Block/Wiki_Link_Popup.js';
 import './F_Share/02_Shared_View.js';
 import './E_Note_Ops/10_Rendered_Copy.js'; // copying rendered text gives its markdown/LaTeX source
 import './G_Automation/03_TeXidian_API.js'; // window.TeXidianAPI (automation: blocks, images from the image folder/clipboard)
+import './I_PDF_Export/04_PDF_Export_Dialog.js'; // window.OpenPdfExportDialog — per-note PDF export (toolbar button, note menu)
 import { InitScrollbar } from '../00_Components/03_Scrollbar.js';
 
 let isGlobalEditMode = true;

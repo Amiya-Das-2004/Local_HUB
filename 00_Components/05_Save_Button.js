@@ -427,6 +427,10 @@ export async function SaveAndDownloadApp() {
       '03_Notes/H_Google_Drive/06_Drive_Picker.js',
       '03_Notes/H_Google_Drive/05_Drive_UI.js',
       '03_Notes/D_Data_File/04_Data_File_UI.js',
+      '03_Notes/I_PDF_Export/01_PDF_Font_Data.js',
+      '03_Notes/I_PDF_Export/02_PDF_Fonts.js',
+      '03_Notes/I_PDF_Export/03_PDF_Print_Layout.js',
+      '03_Notes/I_PDF_Export/04_PDF_Export_Dialog.js',
       '03_Notes/01_Header.js',
       '03_Notes/Notes.js'
     ];
