@@ -13,6 +13,7 @@ Comprehensive modular documentation of the Local_HUB Notes engine. Includes card
 ├── 01_Header.js                            ← Header shell with title, navigation, import/export, and save triggers
 ├── 02_Utils.js                             ← String escapes, task toggling, raw descriptions, folder extractors
 ├── 03_Library.js                           ← BibTeX bibliography manager, modal dialog, and citation styler
+├── 04_Icons.js                             ← Inline SVG icons for the whole UI (no emoji) + the callout symbol set
 ├── Notes.js                                ← Master lifecycle orchestrator for card/editor/graph views
 ├── Notes.md                                ← This architecture & API reference
 ├── Notes_Issues_And_Fixes.md               ← Known issues (single-file storage limits) and the planned in-file fixes
@@ -181,8 +182,8 @@ Comprehensive modular documentation of the Local_HUB Notes engine. Includes card
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `DEFAULT_GLOBAL_MACROS` | 6 - 47 | Default LaTeX macros dictionary containing predefined equation shortcuts (`\mb`, `\cancelto`, `\comment`, `\R`, `\C`, `\N`, `\Z`) and TikZ styles/libraries. |
-| `NotesState` | 52 - 69 | Central in-memory reactive state object holding vault metadata, global macros, table templates, tikz templates, saved TikZ fonts (`tikzFonts`: family → woff2 data URI, shared by every saved diagram), bibliography entries, citation style, folders, tags, and notes; hydrated from `window.NotesState` when a prior shell already loaded one and re-synced to `window` on init. Images are NOT part of it (asset store); a non-enumerable `toJSON` (`InstallAssetSerializer`) makes every `JSON.stringify(NotesState)` add `assets` = the images still referenced. |
+| `DEFAULT_GLOBAL_MACROS` | 7 - 49 | Default LaTeX macros dictionary containing predefined equation shortcuts (`\mb`, `\cancelto`, `\comment`, `\R`, `\C`, `\N`, `\Z`) and TikZ styles/libraries. |
+| `NotesState` | 52 - 52 | Central in-memory reactive state object holding vault metadata, global macros, table templates, tikz templates, saved TikZ fonts (`tikzFonts`: family → woff2 data URI, shared by every saved diagram), bibliography entries, citation style, folders, tags, and notes; hydrated from `window.NotesState` when a prior shell already loaded one and re-synced to `window` on init. Images are NOT part of it (asset store); a non-enumerable `toJSON` (`InstallAssetSerializer`) makes every `JSON.stringify(NotesState)` add `assets` = the images still referenced. |
 | `mergeOrderedLists(existing, derived)` | 72 - 76 | Merges a manually curated list (drag-reordered folders/tags — the ordering source of truth) with freshly derived values; existing entries keep their positions, only NEW values are appended. |
 | `sanitizeNote(n, idx = 0)` | 79 - 130 | Validates note object schema, fills missing fallback properties (id, slug, title, folder, tags, blocks, macros, autoNumbering), normalizes heading `level` to `'h1'|'h2'|'h3'` (numbers from outside edits / older files), normalizes the Obsidian-style typed `properties` list (legacy `description` migrates in as a `Description` text property), passes through per-note numbering configs (`equationNumbering`, `figureNumbering`, `showFigureCaptions` — objects or legacy strings), prevents data corruption, and runs the orientation-container migration. |
 | `migrateOrientationContainers(note)` | 136 - 169 | One-time legacy migration: hoists Multi-Column `cols[]` embedded children to top-level blocks (inserted right after the container; empty padding text blocks are dropped) and rewrites them as non-destructive `members`/`rows` references. |
@@ -249,20 +250,23 @@ Module-level side effects: exports `window.SaveNotesState` / `flushNotesSave` / 
 | :--- | :--- | :--- |
 | `./00_State.js` | `NotesState`, `SaveNotesState` | `GetLibraryEntries()`, `GetCitationStyle()`, `SetCitationStyle()`, `SaveLibraryEntry()`, `DeleteLibraryEntry()`, `ImportBibtexToLibrary()` |
 | `./02_Utils.js` | `escapeHtml` | `OpenLibraryModal()` |
+| `./04_Icons.js` | `Icon` | header, menus, empty state |
 | `./Writing_Engine/BibTeX_Parser.js` | `parseBibtex`, `formatCitationLabel`, `getAuthorSurnames`, `libraryEntryFromParsed` | `ImportBibtexToLibrary()`, `OpenLibraryModal()` |
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `GetLibraryEntries()` | 28 - 30 | Returns the reactive array of bibliography entries from `NotesState.bibliography`. |
-| `GetCitationStyle()` | 32 - 34 | Returns active citation label style (`numeric`, `authoryear`, `authortitle`) with fallback to `'numeric'`. |
-| `SetCitationStyle(style)` | 36 - 41 | Sets active citation style, persists changes to state and storage, and returns sanitized style string. |
-| `FindLibraryEntryByKey(key)` | 43 - 47 | Finds and returns a bibliography entry matching a given citation key (case-insensitive). |
-| `SaveLibraryEntry(entry)` | 53 - 76 | Inserts or updates a bibliography record, rejecting citation keys already used by another entry, and persists to vault. |
-| `UpsertLibraryEntry(entry)` | 82 - 84 | Alias of `SaveLibraryEntry()` for call sites that prefer upsert semantics. |
-| `DeleteLibraryEntry(idOrKey)` | 90 - 104 | Removes a bibliography entry matched by id OR citation key (case-insensitive) and persists changes. |
-| `ImportBibtexToLibrary(rawBibtex)` | 112 - 125 | Parses one or more BibTeX entries from raw text and upserts them into the bibliography vault; returns `{ added, skipped, entries, errors }`. |
-| `RegisterLibraryExtension(ext)` / `extHtml(fn, …args)` | 134 - 138 | Extensions add to the modal without being imported by it: `{ barHTML(ctx), entryBadgeHTML(entry), entryActionsHTML(entry), wire(ctx), onOpen(ctx) }` with `ctx = { backdrop, listEl, refresh(), commit() }` (used by `J_Paper_PDFs/07_Library_PDF_UI.js`). |
-| `OpenLibraryModal({ onUpdate = null } = {})` | 158 - 438 | Opens an Overleaf-style vault dialog (with `TYPE_BADGE` type chips and `_pendingEntries` import buffering) to search, preview, add via BibTeX, edit raw fields, delete citations, and switch active citation style with live callbacks. | Has an extension bar (`#library-ext-bar`) under the title, extension badges/buttons on each entry, and calls the extensions' `wire` after each render and `onOpen` once.
+| `GetLibraryEntries()` | 29 - 31 | Returns the reactive array of bibliography entries from `NotesState.bibliography`. |
+| `GetCitationStyle()` | 33 - 35 | Returns active citation label style (`numeric`, `authoryear`, `authortitle`) with fallback to `'numeric'`. |
+| `SetCitationStyle(style)` | 37 - 42 | Sets active citation style, persists changes to state and storage, and returns sanitized style string. |
+| `FindLibraryEntryByKey(key)` | 44 - 48 | Finds and returns a bibliography entry matching a given citation key (case-insensitive). |
+| `SaveLibraryEntry(entry)` | 54 - 77 | Inserts or updates a bibliography record, rejecting citation keys already used by another entry, and persists to vault. |
+| `UpsertLibraryEntry(entry)` | 83 - 85 | Alias of `SaveLibraryEntry()` for call sites that prefer upsert semantics. |
+| `DeleteLibraryEntry(idOrKey)` | 91 - 105 | Removes a bibliography entry matched by id OR citation key (case-insensitive) and persists changes. |
+| `ImportBibtexToLibrary(rawBibtex)` | 113 - 126 | Parses one or more BibTeX entries from raw text and upserts them into the bibliography vault; returns `{ added, skipped, entries, errors }`. |
+| `bibDisplayText(text)` | 166 - 168 | BibTeX text for display: `---` → —, `--` → –, braces and `~` removed. |
+| `closeLibraryMenu()` / `OpenLibraryMenu(anchor, items)` | 170 - 198 | Small pop-up menu (z 300) next to a button: `[{ label, icon, danger, run } \| 'sep']`; closes on outside click. Used by the ⋯ button and the PDF extension's "Add PDF". |
+| `RegisterLibraryExtension(ext)` / `extHtml(fn, …args)` | 201 - 204 | Extensions add to the modal without being imported by it: `{ barHTML(ctx), entryStatusHTML(entry), entryPrimaryHTML(entry), entryMenuItems(entry, ctx), wire(ctx), onOpen(ctx) }` with `ctx = { backdrop, listEl, refresh(), commit() }` (used by `J_Paper_PDFs/07_Library_PDF_UI.js`). |
+| `OpenLibraryModal({ onUpdate = null } = {})` | 224 - 517 | Opens an Overleaf-style vault dialog (with `TYPE_BADGE` type chips and `_pendingEntries` import buffering) to search, preview, add via BibTeX, edit raw fields, delete citations, and switch active citation style with live callbacks. | Has an extension bar (`#library-ext-bar`) under the title, extension badges/buttons on each entry, and calls the extensions' `wire` after each render and `onOpen` once. **Look (Dec 2026):** each entry is a card — key, type, PDF status chip, then one main button + ⋯ (extension items, then Copy cite `$\cite{key}$`, Edit BibTeX, Delete in red with a confirm); the title uses the full width; authors · year · journal wrap to two lines (`bibDisplayText`). Header inputs use `var(--card)` (the old `var(--background, #0d0f16)` was undefined in light mode → dark-on-dark Style menu); styles `#library-modal-styles`.
 
 ## Tab_Notes
 **Tab_Notes/Tab_Save_Handler.js**
@@ -278,9 +282,9 @@ Module-level side effects: exports `window.SaveNotesState` / `flushNotesSave` / 
 | `clearAllTabLocalCaches()` | 105 - 142 | Clears every `*_Local_Cache` localStorage key (plus ProffTrack/RD/Papers keys), resets `window.__NOTES_UNSAVED__`/`__HAS_UNSAVED_CHANGES__`/`__NOTES_UNSAVED_COUNT__`, calls `window.ClearNotesLocalCache()`, and resets the unsaved badge via `MarkUnsavedChanges(false, 0)`. |
 | `bundleTabFile(filePath)` | 146 - 170 | Fetches one modular JS file (resolved against the project root via `import.meta.url`), strips `import`/`export` statements, and returns a commented flat code chunk; missing files are skipped with a warning. |
 | `bundleTabGroup(files)` | 172 - 176 | Sequentially concatenates `bundleTabFile` output for a file list. |
-| `sharedComponentFiles` / `tabHandlerFiles` / `tabModuleFiles` | 178 - 310 | The tab bundler's three registration arrays: 8 shared `00_Components` files, the 3 `Tab_Notes` handler adapters, and the full ordered ordered Notes module graph (dependency-ordered: state → utils → engines → block infra → block renderers → text submodules → editor chrome → card view → graph → header → Notes.js). New Notes modules MUST be added here. `Writing_Engine/Asset_Store.js` and `Asset_Migrate.js` come BEFORE `00_State.js` (it uses them at load); `G_Automation/` and `H_Google_Drive/` come after `D_Data_File/03_Data_File_Mode.js` and before `04_Data_File_UI.js`; `I_PDF_Export/` and `J_Paper_PDFs/` come before `01_Header.js`. |
-| `SaveNotesStandalone(options = {})` | 320 - 470 | Bundles the Notes page into a self-contained, standalone single-file HTML document: clones the document, syncs vaults via `syncTabStatesToDOM`, and (when not already standalone) flattens shared components + handlers + tab modules into one inline module that defines `LoadThisPage()` (boots `initNotesApp` + all three tab overrides) and a `handlePageRoute()` hash router, replacing the `#localhub-router` boot script. Inside an already-standalone file it just re-emits itself with fresh vault data. Cleans injected dev/live-reload and TikZ engine tags, empties runtime containers, downloads via blob, clears local caches, and flashes the Save button green for 2s. Before download it strips dev scripts and runtime TikZ elements (`#tikzjax-js`, `#tikzjax-css`, `#tikz-engine-host`, `#tikz-saved-fonts` — saved fonts already live in `#NotesData`). Options: `appOnly` (#NotesData becomes an empty vault marked `vaultMeta.appOnly` + `dataFileName` — the notes live in the data file), `payload` (embed this vault instead of the live one — share/export), `fileName`, `markSaved` (only a full embedded save clears the unsaved state). A full save drops a stale `appOnly` marker. Transient UI (`.df-overlay`, `.df-toast`, `.df-menu`) is stripped from the clone. |
-| `InitTabSaveOverride()` | 474 - 528 | Swaps the shared Save-button binding (which would build the all-in-one app) for the per-tab `SaveNotesStandalone` by cloning the button, and provides a standalone implementation of `window.MarkUnsavedChanges(dirty, count)` driving the `.save-badge` unsaved-changes pill (restoring any count present on mount). The Save click goes to `window.HandleNotesSave` (data-file mode decides: overwrite the data file, ask to reconnect, or fall back to `SaveNotesStandalone`); it also exposes `window.SaveNotesStandalone` and calls `window.MountDataFileUI()` after every header mount. |
+| `sharedComponentFiles` / `tabHandlerFiles` / `tabModuleFiles` | 178 - 311 | The tab bundler's three registration arrays: 8 shared `00_Components` files, the 3 `Tab_Notes` handler adapters, and the full ordered ordered Notes module graph (dependency-ordered: state → utils → engines → block infra → block renderers → text submodules → editor chrome → card view → graph → header → Notes.js). New Notes modules MUST be added here. `Writing_Engine/Asset_Store.js` and `Asset_Migrate.js` come BEFORE `00_State.js` (it uses them at load); `G_Automation/` and `H_Google_Drive/` come after `D_Data_File/03_Data_File_Mode.js` and before `04_Data_File_UI.js`; `I_PDF_Export/` and `J_Paper_PDFs/` come before `01_Header.js`. |
+| `SaveNotesStandalone(options = {})` | 321 - 471 | Bundles the Notes page into a self-contained, standalone single-file HTML document: clones the document, syncs vaults via `syncTabStatesToDOM`, and (when not already standalone) flattens shared components + handlers + tab modules into one inline module that defines `LoadThisPage()` (boots `initNotesApp` + all three tab overrides) and a `handlePageRoute()` hash router, replacing the `#localhub-router` boot script. Inside an already-standalone file it just re-emits itself with fresh vault data. Cleans injected dev/live-reload and TikZ engine tags, empties runtime containers, downloads via blob, clears local caches, and flashes the Save button green for 2s. Before download it strips dev scripts and runtime TikZ elements (`#tikzjax-js`, `#tikzjax-css`, `#tikz-engine-host`, `#tikz-saved-fonts` — saved fonts already live in `#NotesData`). Options: `appOnly` (#NotesData becomes an empty vault marked `vaultMeta.appOnly` + `dataFileName` — the notes live in the data file), `payload` (embed this vault instead of the live one — share/export), `fileName`, `markSaved` (only a full embedded save clears the unsaved state). A full save drops a stale `appOnly` marker. Transient UI (`.df-overlay`, `.df-toast`, `.df-menu`) is stripped from the clone. |
+| `InitTabSaveOverride()` | 475 - 529 | Swaps the shared Save-button binding (which would build the all-in-one app) for the per-tab `SaveNotesStandalone` by cloning the button, and provides a standalone implementation of `window.MarkUnsavedChanges(dirty, count)` driving the `.save-badge` unsaved-changes pill (restoring any count present on mount). The Save click goes to `window.HandleNotesSave` (data-file mode decides: overwrite the data file, ask to reconnect, or fall back to `SaveNotesStandalone`); it also exposes `window.SaveNotesStandalone` and calls `window.MountDataFileUI()` after every header mount. |
 
 **Tab_Notes/Tab_Logo_Handler.js**
 
@@ -290,7 +294,7 @@ Module-level side effects: exports `window.SaveNotesState` / `flushNotesSave` / 
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `InitTabLogoOverride()` | 10 - 40 | In isolated tab mode, replaces the shared logo click listener (via clone) with a two-level router: inside a note editor (`?id=`) → back to the Notes deck (`#Notes`, cleaning up any floating text dock); on the deck overview → navigate to the master hub (`window.__LOCALHUB_HUB_URL__`) when available, else clear the hash. |
+| `InitTabLogoOverride()` | 10 - 39 | In isolated tab mode, replaces the shared logo click listener (via clone) with a two-level router: inside a note editor (`?id=`) → back to the Notes deck (`#Notes`, cleaning up any floating text dock); on the deck overview → navigate to the master hub (`window.__LOCALHUB_HUB_URL__`) when available, else clear the hash. |
 
 **Tab_Notes/Tab_Import_Export_Handler.js**
 
@@ -300,9 +304,9 @@ Module-level side effects: exports `window.SaveNotesState` / `flushNotesSave` / 
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `TriggerTabExport()` | 8 - 12 | Delegates to canonical `TriggerExport()`, exporting active notes library as `Notes_DATA.json`. |
-| `TriggerTabImport(onSuccess = null)` | 13 - 17 | Delegates to canonical `TriggerImport()`, safely isolating imported notes data without polluting other tab caches. |
-| `InitTabImportExportOverride()` | 18 - 41 | Re-binds header Import/Export button listeners to ensure single-tab notes handlers execute on `Notes.html`. |
+| `TriggerTabExport()` | 8 - 10 | Delegates to canonical `TriggerExport()`, exporting active notes library as `Notes_DATA.json`. |
+| `TriggerTabImport(onSuccess = null)` | 13 - 15 | Delegates to canonical `TriggerImport()`, safely isolating imported notes data without polluting other tab caches. |
+| `InitTabImportExportOverride()` | 18 - 39 | Re-binds header Import/Export button listeners to ensure single-tab notes handlers execute on `Notes.html`. |
 
 **Notes.js**
 
@@ -324,6 +328,21 @@ Module-level side effects: exports `window.SaveNotesState` / `flushNotesSave` / 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
 | `initNotesApp()` | 30 - 434 | Master initialization function and route dispatcher for 03_Notes: injects universal 4px opposite-theme scrollbars, heading scroll-margin/scroll-padding offsets, parses hash parameters (`?id=`, `view=graph`, `view=study`), mounts header and modals, renders responsive drawer with clamp/webkit scrollbars, removes leftover floating text docks when outside an individual note, and renders Editor (`RenderLaTeXEditor` in edit or study mode), Graph, or Card Deck view. `window.initNotesApp` is a router-going wrapper (dispatches `hashchange`): outside callers — JSON Import, recovery Restore, the study toggle, `TeXidianAPI`, the texidian-notes skill — re-render through the page router, so the page's Save binding and storage chip are set up again (calling the bare renderer dropped both). Routers call the module function directly. |
+
+**04_Icons.js** *(pure; bundled right after `02_Utils.js` — some modules call `Icon()` at load)*
+
+| Import Location | Functions Imported | used in Functions |
+| :--- | :--- | :--- |
+| *(None)* | — | — |
+
+| Functions | Line Range | Description |
+| :--- | :--- | :--- |
+| `ICON_PATHS` | 11 - 71 | SVG bodies (24×24, stroke = currentColor, after the Lucide set): interface icons (book, folder, search, file, cloud, laptop, link, download/upload, x, check, alert-triangle, more, external, copy, pencil, settings, panel-right, window …) and callout symbols (sigma, layers, branch, target, book-open, flask, message, pin, square-check, lightbulb, alert-octagon, info …). |
+| `CALLOUT_ICON_NAMES` | 74 - 76 | Icons offered as callout symbols. |
+| `HasIcon(name)` | 78 - 80 | Known icon name? |
+| `Icon(name, { size, cls, title, stroke })` | 83 - 83 | Inline `<svg class="tix-icon">` markup; unknown names → `help`. |
+
+**UI stacking order (z-index)** — page UI (deck search bar 60, header 70, cite card 70, note toolbar 90–95, `[[ ]]` reader 96) < **modals 200** (Library, Macros, table/TikZ save-template, Orientation, sidebar logo, note picker, storage dialogs, PDF export) < menus (`.df-menu`, `.nm-menu` 150; Library `⋯` menu 300) < **dialogs over a modal 300** (Paper folders, Upload, Find PDFs) < **toasts 400** < Google's picker. The Library used to be 50 — under the deck's search bar.
 
 ## Writing_Engine
 **Asset_Store.js** *(pure; bundled before `00_State.js`)*
@@ -373,11 +392,11 @@ Images are stored ONCE by content hash in memory, outside `NotesState`. Image bl
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `getAuthorSurnames(entry)` | 114 - 136 | Extracts an array of lowercase author/editor surnames for citation label generation and search indexing. |
-| `formatCitationLabel(entry, style = 'numeric', num = null)` | 164 - 186 | Computes the formatted citation badge text (e.g. `1`, `einstein_1935`, `(einstein)_can_quantum`) for `'numeric'`, `'authoryear'`, or `'authortitle'` styles. |
-| `parseBibtex(raw)` | 196 - 232 | Robust brace-depth parser scanning `@type{key, field = {value}, ...}` blocks, supporting `{...}`, `"..."`, numbers, `#` concatenation, and skipping `@comment`/`@string`/`@preamble`. |
-| `libraryEntryFromParsed(parsed, rawText, index = 0)` | 233 - 256 | Shapes one parsed entry into the normalized Library vault record schema; single source of truth for `bibEntryFromRaw()`, the Library modal "Add" flow, and `ImportBibtexToLibrary()`. |
-| `bibEntryFromRaw(raw)` | 257 - 262 | Parses raw BibTeX string and shapes the first entry into a normalized vault record via `libraryEntryFromParsed()`. |
+| `getAuthorSurnames(entry)` | 114 - 134 | Extracts an array of lowercase author/editor surnames for citation label generation and search indexing. |
+| `formatCitationLabel(entry, style = 'numeric', num = null)` | 164 - 185 | Computes the formatted citation badge text (e.g. `1`, `einstein_1935`, `(einstein)_can_quantum`) for `'numeric'`, `'authoryear'`, or `'authortitle'` styles. |
+| `parseBibtex(raw)` | 196 - 196 | Robust brace-depth parser scanning `@type{key, field = {value}, ...}` blocks, supporting `{...}`, `"..."`, numbers, `#` concatenation, and skipping `@comment`/`@string`/`@preamble`. |
+| `libraryEntryFromParsed(parsed, rawText, index = 0)` | 233 - 251 | Shapes one parsed entry into the normalized Library vault record schema; single source of truth for `bibEntryFromRaw()`, the Library modal "Add" flow, and `ImportBibtexToLibrary()`. |
+| `bibEntryFromRaw(raw)` | 257 - 261 | Parses raw BibTeX string and shapes the first entry into a normalized vault record via `libraryEntryFromParsed()`. |
 
 **Block_Engine.js**
 
@@ -407,16 +426,16 @@ Images are stored ONCE by content hash in memory, outside `NotesState`. Image bl
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `recordBlockSnapshot(blockId, text, cursorStart, cursorEnd, options)` | 46 - 94 | Records debounced (380ms typing) or immediate text snapshots into an isolated undo stack keyed by block ID (80-entry cap, clears redo, no-op when top text is unchanged). |
-| `undoBlockHistory(blockId, currentText)` | 95 - 127 | Performs undo by stepping back to previous snapshot, pushing current state to redo stack. |
-| `redoBlockHistory(blockId, currentText)` | 128 - 152 | Performs redo by popping from redo stack and pushing back to undo stack. |
-| `isEditableSurface(el)` | 153 - 159 | Guard used by the history attachment: only textareas/contenteditable/editing-host surfaces participate. |
-| `getCaretTextOffset(rootEl)` | 160 - 175 | Counts the pre-order text-content offset of the current selection caret inside a contenteditable surface; exported for clipboard handlers so cut/paste snapshots use the same caret space as typing. |
-| `setCaretAtTextOffset(rootEl, offset)` | 176 - 207 | Inverse mapping: walks a contenteditable surface in pre-order and places the selection at a raw text offset (used to restore carets after undo/redo). |
-| `getLiveCaret(el)` | 208 - 228 | Returns the current `{ start, end }` caret offsets of a textarea or contenteditable surface. |
-| `attachBlockHistory(element, config)` | 229 - 316 | Binds input listeners and intercepts Ctrl+Z and Ctrl+Y/Ctrl+Shift+Z on an editor/textarea/contenteditable element, restoring text and caret (via `setCaretAtTextOffset`) after each undo/redo. |
-| `clearAllBlockHistory()` | 317 - 326 | Clears all in-memory per-block history stacks upon standalone HTML file save and download. |
-| `getBlockHistory(blockId)` | 327 - 330 | Retrieves the raw history stack object for a given block ID. |
+| `recordBlockSnapshot(blockId, text, cursorStart, cursorEnd, options)` | 46 - 86 | Records debounced (380ms typing) or immediate text snapshots into an isolated undo stack keyed by block ID (80-entry cap, clears redo, no-op when top text is unchanged). |
+| `undoBlockHistory(blockId, currentText)` | 95 - 119 | Performs undo by stepping back to previous snapshot, pushing current state to redo stack. |
+| `redoBlockHistory(blockId, currentText)` | 128 - 149 | Performs redo by popping from redo stack and pushing back to undo stack. |
+| `isEditableSurface(el)` | 153 - 155 | Guard used by the history attachment: only textareas/contenteditable/editing-host surfaces participate. |
+| `getCaretTextOffset(rootEl)` | 160 - 173 | Counts the pre-order text-content offset of the current selection caret inside a contenteditable surface; exported for clipboard handlers so cut/paste snapshots use the same caret space as typing. |
+| `setCaretAtTextOffset(rootEl, offset)` | 176 - 206 | Inverse mapping: walks a contenteditable surface in pre-order and places the selection at a raw text offset (used to restore carets after undo/redo). |
+| `getLiveCaret(el)` | 208 - 216 | Returns the current `{ start, end }` caret offsets of a textarea or contenteditable surface. |
+| `attachBlockHistory(element, config)` | 229 - 311 | Binds input listeners and intercepts Ctrl+Z and Ctrl+Y/Ctrl+Shift+Z on an editor/textarea/contenteditable element, restoring text and caret (via `setCaretAtTextOffset`) after each undo/redo. |
+| `clearAllBlockHistory()` | 317 - 320 | Clears all in-memory per-block history stacks upon standalone HTML file save and download. |
+| `getBlockHistory(blockId)` | 327 - 329 | Retrieves the raw history stack object for a given block ID. |
 
 **Structure_History.js**
 
@@ -445,13 +464,13 @@ Module side effects: injects `#structure-history-styles`; sets `window.ShowStruc
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `BULLET_PRESETS` | 12 - 21 | Array of built-in bullet presets including disc, dash, arrow, star, diamond, numbered list, and task checkbox. |
-| `getCustomBullets()` | 28 - 46 | Retrieves list of user-defined custom LaTeX bullets from localStorage, initializing default mathematical seeds if empty. |
-| `saveCustomBullets(bullets)` | 47 - 57 | Persists array of unique custom LaTeX bullets into localStorage. |
-| `addCustomBullet(latexCode)` | 58 - 71 | Adds a new custom LaTeX bullet string to global storage and persists the updated array. |
-| `removeCustomBullet(latexCode)` | 72 - 79 | Deletes a custom LaTeX bullet string from global storage and persists changes. |
-| `renderBulletMarker(bulletStyle = 'disc')` | 80 - 109 | Renders HTML marker for preset symbols or compiles custom LaTeX bullet formula using KaTeX into a styled inline span. |
-| `openCustomBulletDialog(onSaved)` | 110 - 210 | Displays an interactive modal dialog allowing users to enter, live-preview, and save custom LaTeX bullet markers. |
+| `BULLET_PRESETS` | 12 - 20 | Array of built-in bullet presets including disc, dash, arrow, star, diamond, numbered list, and task checkbox. |
+| `getCustomBullets()` | 28 - 42 | Retrieves list of user-defined custom LaTeX bullets from localStorage, initializing default mathematical seeds if empty. |
+| `saveCustomBullets(bullets)` | 47 - 53 | Persists array of unique custom LaTeX bullets into localStorage. |
+| `addCustomBullet(latexCode)` | 58 - 67 | Adds a new custom LaTeX bullet string to global storage and persists the updated array. |
+| `removeCustomBullet(latexCode)` | 72 - 75 | Deletes a custom LaTeX bullet string from global storage and persists changes. |
+| `renderBulletMarker(bulletStyle = 'disc')` | 80 - 105 | Renders HTML marker for preset symbols or compiles custom LaTeX bullet formula using KaTeX into a styled inline span. |
+| `openCustomBulletDialog(onSaved)` | 110 - 209 | Displays an interactive modal dialog allowing users to enter, live-preview, and save custom LaTeX bullet markers. |
 
 **Code_Highlighter.js**
 
@@ -461,10 +480,10 @@ Module side effects: injects `#structure-history-styles`; sets `window.ShowStruc
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `syncHighlightTheme()` | 14 - 83 | Dynamically switches between Atom One Dark and Atom One Light Highlight.js stylesheets and injects theme-adaptive code block styles. |
-| `ensureHighlightJsLoaded(callback)` | 84 - 106 | Dynamically injects and loads the Highlight.js library script from CDN if not already loaded in the window environment. |
-| `highlightCode(code, language = 'javascript')` | 107 - 121 | Highlights source code string using Highlight.js for the specified language with fallback to HTML escaping. |
-| `createHighlightedCodeBlock(code, language = 'javascript', title = '')` | 122 - 184 | Creates an Obsidian-grade code block DOM container featuring dynamic theme colors (very light grey in light mode, lighter dark shade in dark mode), no header bar, and an unobtrusive darker disguised copy button on the top-right. |
+| `syncHighlightTheme()` | 14 - 74 | Dynamically switches between Atom One Dark and Atom One Light Highlight.js stylesheets and injects theme-adaptive code block styles. |
+| `ensureHighlightJsLoaded(callback)` | 84 - 105 | Dynamically injects and loads the Highlight.js library script from CDN if not already loaded in the window environment. |
+| `highlightCode(code, language = 'javascript')` | 107 - 120 | Highlights source code string using Highlight.js for the specified language with fallback to HTML escaping. |
+| `createHighlightedCodeBlock(code, language = 'javascript', title = '')` | 122 - 183 | Creates an Obsidian-grade code block DOM container featuring dynamic theme colors (very light grey in light mode, lighter dark shade in dark mode), no header bar, and an unobtrusive darker disguised copy button on the top-right. |
 
 **Highlight_Sync.js**
 
@@ -474,16 +493,16 @@ Module side effects: injects `#structure-history-styles`; sets `window.ShowStruc
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `LATEX_SYMBOL_MAP` | 19 - 46 | Comprehensive dictionary mapping Unicode mathematical symbols (Greek, calculus, operators, relations, set theory) to LaTeX macro equivalents. |
-| `REVERSE_SYMBOL_MAP` | 47 - 53 | Reverse lookup dictionary mapping LaTeX macros to their corresponding Unicode math glyphs. |
-| `getBalancedBraces(str, openIdx)` | 54 - 71 | Parses balanced curly braces { ... } starting at openIdx, tracking brace depth to extract nested arguments. |
-| `findAllFractions(rawVal)` | 72 - 92 | Finds all fraction commands (`\frac`, `\dfrac`, `\cfrac`) and extracts their numerator and denominator character ranges. |
-| `findAllSqrts(rawVal)` | 93 - 109 | Finds all square root commands (`\sqrt{...}` or `\sqrt[n]{...}`) and extracts character positions and arguments. |
-| `findAllStyledMacros(rawVal)` | 110 - 122 | Finds all styled or accented LaTeX macro units (`\mathbf`, `\vec`, `\hat`, `\mathbb`, `\dot`, `\textcolor`) and their targets. |
-| `getLeafNodes(container)` | 123 - 130 | Queries and returns all text leaf elements in document order within a rendered KaTeX or HTML preview container. |
-| `getLeafOccurrence(previewEl, targetLeaf)` | 131 - 150 | Computes the occurrence index of a double-clicked leaf node relative to all other leaves containing identical text. |
-| `findNthOccurrenceInTextarea(rawVal, targetText, occIndex)` | 151 - 198 | Locates the exact start and end string offsets for the nth occurrence of a target token in the editor textarea. |
-| `attachHighlightSync(previewEl, textareaEl)` | 199 - 413 | Attaches bidirectional occurrence-aware double-click synchronization between rendered math/text previews and raw LaTeX in textareas. |
+| `LATEX_SYMBOL_MAP` | 19 - 45 | Comprehensive dictionary mapping Unicode mathematical symbols (Greek, calculus, operators, relations, set theory) to LaTeX macro equivalents. |
+| `REVERSE_SYMBOL_MAP` | 47 - 49 | Reverse lookup dictionary mapping LaTeX macros to their corresponding Unicode math glyphs. |
+| `getBalancedBraces(str, openIdx)` | 54 - 67 | Parses balanced curly braces { ... } starting at openIdx, tracking brace depth to extract nested arguments. |
+| `findAllFractions(rawVal)` | 72 - 88 | Finds all fraction commands (`\frac`, `\dfrac`, `\cfrac`) and extracts their numerator and denominator character ranges. |
+| `findAllSqrts(rawVal)` | 93 - 95 | Finds all square root commands (`\sqrt{...}` or `\sqrt[n]{...}`) and extracts character positions and arguments. |
+| `findAllStyledMacros(rawVal)` | 110 - 112 | Finds all styled or accented LaTeX macro units (`\mathbf`, `\vec`, `\hat`, `\mathbb`, `\dot`, `\textcolor`) and their targets. |
+| `getLeafNodes(container)` | 123 - 126 | Queries and returns all text leaf elements in document order within a rendered KaTeX or HTML preview container. |
+| `getLeafOccurrence(previewEl, targetLeaf)` | 131 - 146 | Computes the occurrence index of a double-clicked leaf node relative to all other leaves containing identical text. |
+| `findNthOccurrenceInTextarea(rawVal, targetText, occIndex)` | 151 - 194 | Locates the exact start and end string offsets for the nth occurrence of a target token in the editor textarea. |
+| `attachHighlightSync(previewEl, textareaEl)` | 199 - 411 | Attaches bidirectional occurrence-aware double-click synchronization between rendered math/text previews and raw LaTeX in textareas. |
 
 **Link_Parser.js**
 
@@ -493,8 +512,8 @@ Module side effects: injects `#structure-history-styles`; sets `window.ShowStruc
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `parseWikiLinks(text = '', allNotes = [])` | 8 - 30 | Parses `[[Note Title]]` / `[[Note^blockRef]]` wiki-link syntax into `a.notes-wikilink` anchors (`href="#Notes?id=…&goto=…"`, `data-note-id`, `data-block-ref`) — plain click opens the reader popup via the delegated handler in `Wiki_Link_Popup.js`, Ctrl/middle click opens a new browser tab — or unresolved indicator spans. |
-| `extractOutgoingLinks(note)` | 32 - 45 | Scans all blocks within a note to extract a deduplicated array of outgoing [[wiki-link]] target note titles. |
+| `parseWikiLinks(text = '', allNotes = [])` | 8 - 29 | Parses `[[Note Title]]` / `[[Note^blockRef]]` wiki-link syntax into `a.notes-wikilink` anchors (`href="#Notes?id=…&goto=…"`, `data-note-id`, `data-block-ref`) — plain click opens the reader popup via the delegated handler in `Wiki_Link_Popup.js`, Ctrl/middle click opens a new browser tab — or unresolved indicator spans. |
+| `extractOutgoingLinks(note)` | 32 - 34 | Scans all blocks within a note to extract a deduplicated array of outgoing [[wiki-link]] target note titles. |
 | `buildGraphData(allNotes = [])` | 47 - 78 | Legacy [[wiki-link]]-based graph data builder; currently has no consumer (the graph view now builds its model via `C_Graph_View/Graph_Data.js → BuildGraphModel` using folders + shared tags). |
 
 **Math_Renderer.js**
@@ -517,7 +536,7 @@ Module side effects: injects `#structure-history-styles`; sets `window.ShowStruc
 | `latexTextEscape(s)` | 77 - 81 | LaTeX-escapes plain-text citation labels (`\`, `{`, `}`, `$`, `%`, `_`, `&`, `#`) so they are safe inside `\text{...}`. |
 | `ensureCiteMathStyles()` | 85 - 97 | Injects (id-guarded) the `.note-cite-math` / `.note-cite-missing` badge styles used by in-math `\cite` badges. |
 | `setActiveEquationTagMap(map)` / `getActiveEquationTagMap()` | 201 - 207 | Sets/returns the active equation tag map (normalized tag → `{ label, blockId, subIndex }`) computed by `computeEquationNumbers()`. Both `\eq{}` render paths (view + live widget) read it. |
-| `parseLatexMacrosIntoObject(macroString, targetMacros = {})` | 265 - 299 | Parses `\newcommand`, `\renewcommand`, `\def`, and `\gdef` statements from a macro string into a target KaTeX macro dictionary. |
+| `parseLatexMacrosIntoObject(macroString, targetMacros = {})` | 265 - 699 | Parses `\newcommand`, `\renewcommand`, `\def`, and `\gdef` statements from a macro string into a target KaTeX macro dictionary. |
 | `getActiveKatexMacros(_note = null)` | 307 - 313 | Merges built-in KaTeX macros with the global equation macros (macros are global-only; the parameter is kept for call-site compatibility). |
 | `ensureKatexLoaded()` | 315 - 347 | Asynchronously injects KaTeX CSS and JS from CDN and re-renders elements with pending math placeholders once loaded. |
 | `layoutCanceltoElement(el)` | 352 - 428 | Dynamically measures expression dimensions and renders continuous extended SVG arrow vector with adaptive target value positioning and compact line-height scaling. |
@@ -527,10 +546,10 @@ Module side effects: injects `#structure-history-styles`; sets `window.ShowStruc
 | `postProcessKatexHtml(html)` | 598 - 615 | Post-processes compiled KaTeX HTML: every external `<a href="http(s)…">` gains `target="_blank"`, `rel="noopener noreferrer"`, and the `note-katex-link` class (themeable dotted-underline styling). |
 | `bumpKatexMacroVersion()` | 623 - 626 | Increments the macro version and clears the KaTeX cache so renders made with stale macros are never reused; called by the editor when citation style or equation numbering format changes. |
 | `clearKatexCache()` | 628 - 630 | Clears the in-memory KaTeX compilation cache (`katexCache`). |
-| `renderKatex(tex, isDisplayMode = false, noteContext = null)` | 632 - 733 | Synchronously compiles a LaTeX formula to HTML/MathML using KaTeX, utilizing a bounded LRU cache (`katexCache`, 800 entries; cache key = theme + note context + display mode + macro version + tex). Preprocessing converts in-math `\fig{tag}` / `\eqref{name}` / `\eq{name}` / `\ref{name}` / `\cite{keys}` into real badges via trusted `\href` + `\htmlData` + `\htmlClass` (`\eqref`/`\eq` render parenthesized, `\ref` bare; `\htmlData{eq-badge=…}` anchors member-level jumps; `\cite` badges carry space-separated `data-cite-keys` since KaTeX `\htmlData` values cannot contain commas) and normalizes `\url{}` targets to `https://`. `\label{}` is always stripped before KaTeX; in DISPLAY math the first label resolves a far-right number badge wrapper (`data-eq-block-id` + `data-eq-badge`) — this is what numbers `$$...$$` equations written inside text blocks. The KaTeX `trust` callback whitelists `\htmlClass`/`\htmlData` plus `\href`/`\url` restricted to `https?://` or `#`-anchors (blocking `javascript:` URLs from imported notes). |
+| `renderKatex(tex, isDisplayMode = false, noteContext = null)` | 632 - 690 | Synchronously compiles a LaTeX formula to HTML/MathML using KaTeX, utilizing a bounded LRU cache (`katexCache`, 800 entries; cache key = theme + note context + display mode + macro version + tex). Preprocessing converts in-math `\fig{tag}` / `\eqref{name}` / `\eq{name}` / `\ref{name}` / `\cite{keys}` into real badges via trusted `\href` + `\htmlData` + `\htmlClass` (`\eqref`/`\eq` render parenthesized, `\ref` bare; `\htmlData{eq-badge=…}` anchors member-level jumps; `\cite` badges carry space-separated `data-cite-keys` since KaTeX `\htmlData` values cannot contain commas) and normalizes `\url{}` targets to `https://`. `\label{}` is always stripped before KaTeX; in DISPLAY math the first label resolves a far-right number badge wrapper (`data-eq-block-id` + `data-eq-badge`) — this is what numbers `$$...$$` equations written inside text blocks. The KaTeX `trust` callback whitelists `\htmlClass`/`\htmlData` plus `\href`/`\url` restricted to `https?://` or `#`-anchors (blocking `javascript:` URLs from imported notes). |
 | `parseAndRenderMathInText(rawText = '')` | 735 - 737 | Convenience wrapper calling formatRichTextWithMath to parse and render inline math within text. |
 | `formatRichTextWithMath(rawText = '', options = {})` | 746 - 969 | Full-featured text compiler handling display math ($$...$$), inline math ($...$), task checkboxes ([ ], [x]), bullet lists, and markdown formatting. |
-| `parseInlineMarkdownAndLatex(str)` | 971 - 995 | Parses inline formatting tokens (bold, italic, strikethrough, code) and LaTeX text styling (`\textcolor`, `\underline`, `\textbf`, `\textit`, `\cancel`). `\fig` / `\eq` / `\eqref` / `\ref` / `\cite` / `\href` / `\url` are deliberately NOT converted here — they only function inside $...$ math (renderKatex preprocessing); bare occurrences stay literal text. |
+| `parseInlineMarkdownAndLatex(str)` | 971 - 977 | Parses inline formatting tokens (bold, italic, strikethrough, code) and LaTeX text styling (`\textcolor`, `\underline`, `\textbf`, `\textit`, `\cancel`). `\fig` / `\eq` / `\eqref` / `\ref` / `\cite` / `\href` / `\url` are deliberately NOT converted here — they only function inside $...$ math (renderKatex preprocessing); bare occurrences stay literal text. |
 
 Module-level document handlers (registered once, guarded by window flags): capturing-phase click handler for KaTeX external hyperlinks (lines 100 - 114), capturing-phase click handler for figure citations `[Fig. X]` / `#fig-` anchors with scroll-to-target + highlight pulse (lines 117 - 195), and capturing-phase click handler for equation reference badges / `.eq-number-badge` with member-row jump via `data-eq-badge` (lines 211 - 259).
 
@@ -542,14 +561,14 @@ Module-level document handlers (registered once, guarded by window flags): captu
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `toRoman(num, upper)` | 10 - 27 | Converts a positive integer into Roman numeral representation (uppercase I, II, III or lowercase i, ii, iii). |
-| `toAlpha(num, upper)` | 28 - 39 | Converts an integer into alphabetic representation (uppercase A, B, C or lowercase a, b, c). |
-| `formatSingleNumber(num, style)` | 40 - 64 | Formats an integer using the chosen numbering style (numeric, roman-upper, roman-lower, alpha-upper, alpha-lower). |
-| `computeHeadingPrefixes(blocks, autoNumberingConfig)` | 65 - 148 | Calculates hierarchical section numbering prefixes (e.g. 1., 1.1., 1.1.1.) across all heading blocks based on configuration. |
+| `toRoman(num, upper)` | 10 - 26 | Converts a positive integer into Roman numeral representation (uppercase I, II, III or lowercase i, ii, iii). |
+| `toAlpha(num, upper)` | 28 - 38 | Converts an integer into alphabetic representation (uppercase A, B, C or lowercase a, b, c). |
+| `formatSingleNumber(num, style)` | 40 - 47 | Formats an integer using the chosen numbering style (numeric, roman-upper, roman-lower, alpha-upper, alpha-lower). |
+| `computeHeadingPrefixes(blocks, autoNumberingConfig)` | 65 - 136 | Calculates hierarchical section numbering prefixes (e.g. 1., 1.1., 1.1.1.) across all heading blocks based on configuration. |
 | `computeFigureNumbers(blocks, style = 'numeric', showCaptions = true)` | 149 - 231 | Calculates sequential figure numbers across Image and TikZ blocks (recursing into columns), returning a block-to-figure metadata map (numeric `figNumber`, styled `label`, caption `prefix`, `tag`, `showCaptions`) and a tag citation lookup map of formatted labels consumed by `\fig{tag}` chips (first-wins). Each entry carries `usedTags` — tags held by OTHER figure blocks — consumed by the Tag input validation in Image/TikZ blocks. Style per-note `note.figureNumbering` (numeric/alphabetic/alphabetic_small/roman/roman_small), caption visibility per-note `note.showFigureCaptions`. |
 | `normalizeEquationNumbering(style)` | 266 - 277 | Normalizes `note.equationNumbering` into `{ level1, level2, level3 }` (legacy plain strings become level1; defaults numeric / alphabetic_small / roman_small). |
-| `computeEquationNumbers(blocks, style)` | 279 - 497 | Overleaf-style, pure-`\label` equation numbering (no `\tag`/`%sub` support). An equation is numbered ONLY when it carries `\label{name}`; unlabeled equations consume no counter. Scans `equation` blocks AND text blocks' display math (each labeled `$$...$$` segment becomes a numbered equation with synthetic anchor `${blockId}__m${i}`). 3-tier hierarchy: group N → labeled part/row N.x → labeled row-in-part N.x.y, per-tier styles via `{ level1, level2, level3 }` (numeric/alphabetic/alphabetic_small/roman/roman_small — e.g. `1.1.1` or `1.a.i`). Conventions: blank lines split parts, a `\label{}` alone on its line = BLOCK/GROUP label (referenceable, badge-less), inline labels name their part — or the row when a part carries 2+ inline labels. Returns `{ eqMap, tagMap }`; tagMap (label → `{ label, blockId }`) feeds `\ref{}`/`\eqref{}`/`\eq{}` badges. |
-| `computeCitationNumbers(blocks)` | 507 - 537 | Traverses note text blocks in document order to assign sequential first-appearance numbers to `\cite{...}` keys for numeric citation formatting. |
+| `computeEquationNumbers(blocks, style)` | 279 - 297 | Overleaf-style, pure-`\label` equation numbering (no `\tag`/`%sub` support). An equation is numbered ONLY when it carries `\label{name}`; unlabeled equations consume no counter. Scans `equation` blocks AND text blocks' display math (each labeled `$$...$$` segment becomes a numbered equation with synthetic anchor `${blockId}__m${i}`). 3-tier hierarchy: group N → labeled part/row N.x → labeled row-in-part N.x.y, per-tier styles via `{ level1, level2, level3 }` (numeric/alphabetic/alphabetic_small/roman/roman_small — e.g. `1.1.1` or `1.a.i`). Conventions: blank lines split parts, a `\label{}` alone on its line = BLOCK/GROUP label (referenceable, badge-less), inline labels name their part — or the row when a part carries 2+ inline labels. Returns `{ eqMap, tagMap }`; tagMap (label → `{ label, blockId }`) feeds `\ref{}`/`\eqref{}`/`\eq{}` badges. |
+| `computeCitationNumbers(blocks)` | 507 - 524 | Traverses note text blocks in document order to assign sequential first-appearance numbers to `\cite{...}` keys for numeric citation formatting. |
 
 
 Column containers hold no blocks of their own: docked members are top-level blocks in `note.blocks`, so figure, equation and citation numbering reach them in the normal pass (the old `block.cols` loops were removed).
@@ -562,12 +581,12 @@ Column containers hold no blocks of their own: docked members are top-level bloc
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `resolveLatexColor(col)` | 17 - 64 | Resolves LaTeX color specifications (hex, named, or tint e.g. purple!15) into standard CSS color strings. |
-| `parseColSpec(rawSpec)` | 65 - 139 | Parses LaTeX tabular column alignment and vertical border specifications (e.g. {\|l\|c\|r\|}, *{3}{\|c}, \|p{120px}\|). |
-| `splitTabularRows(tabularBody)` | 140 - 196 | Splits tabular rows by double backslash (`\\`) while respecting enclosed braces and inline math delimiters. |
-| `splitRowCells(rowStr)` | 197 - 246 | Splits table row cells by ampersand (&) while respecting nested braces and inline math expressions. |
-| `parseLatexTabular(input)` | 247 - 557 | Compiles standard LaTeX `\begin{tabular}` and `\begin{table}` environments into responsive, styled HTML tables with cell formatting and math. |
-| `parseMarkdownTable(markdown)` | 558 - 598 | Fallback parser converting GitHub-flavored Markdown tables into responsive HTML tables with formatted math cells. |
+| `resolveLatexColor(col)` | 17 - 58 | Resolves LaTeX color specifications (hex, named, or tint e.g. purple!15) into standard CSS color strings. |
+| `parseColSpec(rawSpec)` | 65 - 133 | Parses LaTeX tabular column alignment and vertical border specifications (e.g. {\|l\|c\|r\|}, *{3}{\|c}, \|p{120px}\|). |
+| `splitTabularRows(tabularBody)` | 140 - 190 | Splits tabular rows by double backslash (`\\`) while respecting enclosed braces and inline math delimiters. |
+| `splitRowCells(rowStr)` | 197 - 240 | Splits table row cells by ampersand (&) while respecting nested braces and inline math expressions. |
+| `parseLatexTabular(input)` | 247 - 258 | Compiles standard LaTeX `\begin{tabular}` and `\begin{table}` environments into responsive, styled HTML tables with cell formatting and math. |
+| `parseMarkdownTable(markdown)` | 558 - 597 | Fallback parser converting GitHub-flavored Markdown tables into responsive HTML tables with formatted math cells. |
 
 **Tikz_Engine/Tikz_Source_Converter.js**
 
@@ -579,7 +598,7 @@ Column containers hold no blocks of their own: docked members are top-level bloc
 | :--- | :--- | :--- |
 | `TIKZ_AVAILABLE_PACKAGES` / `TIKZ_IGNORED_PACKAGES` | 18 - 28 | Packages shipped by the online engine (amsmath/amssymb family, array, etoolbox, expl3, hf-tikz, ifthen, pgfcalendar, pgfplots, tikz-3dplot, tikz-cd, xparse) and packages silently ignored because the engine core already loads them or they are meaningless for one SVG (tikz, xcolor, standalone, graphicx, inputenc…). |
 | `stripTexComments(src)` | 31 - 33 | Removes `%` comments (keeps `\%`). |
-| `extractTikzPreambleCommands(text, acc)` | 36 - 56 | Pulls `\documentclass`, `\usepackage[opts]{a,b}` and `\usetikzlibrary{…}` out of a text into the accumulator (available packages → `packages`, others → `unavailable`). |
+| `extractTikzPreambleCommands(text, acc)` | 36 - 37 | Pulls `\documentclass`, `\usepackage[opts]{a,b}` and `\usetikzlibrary{…}` out of a text into the accumulator (available packages → `packages`, others → `unavailable`). |
 | `convertHexColorsToTikzNames(text, colorDefs)` | 59 - 66 | Rewrites raw `#RRGGBB` / `#RGB` colours (illegal in TikZ keys) to `col_rrggbb` names with matching `\definecolor`s. |
 | `convertTikzSource(blockCode, globalPreamble)` | 73 - 122 | Builds the engine input `{ body, packages, libraries, preamble, unavailable }`: global preamble first, then — for a full Overleaf document — the block's own preamble and the `document` body; otherwise the whole block is the body (bare drawing commands are wrapped in a `tikzpicture`). Dual `#Light|#Dark` colours resolve to the light value and `themeColor`/`themeText`/`themeBg` are fixed to the light palette, because saved SVGs sit on white paper in both themes. |
 
@@ -627,7 +646,7 @@ Column containers hold no blocks of their own: docked members are top-level bloc
 | `getGlobalTikzPreamble()` | 27 - 31 | The vault-wide TikZ preamble (`NotesState.globalMacros.tikz`). |
 | `tikzHashString(str)` | 34 - 41 | FNV-1a 32-bit hex hash. |
 | `getTikzRenderKey(code)` | 44 - 46 | Hash of engine id + global TikZ preamble + trimmed code; stored as `block.svgKey` — a mismatch means the saved SVG is outdated. |
-| `healTikzCode(code)` | 52 - 66 | Auto-heals missing backslashes for common TikZ commands while strictly respecting path syntax. |
+| `healTikzCode(code)` | 52 - 52 | Auto-heals missing backslashes for common TikZ commands while strictly respecting path syntax. |
 | `prepareTikzSource(code)` | 69 - 71 | `convertTikzSource(code, getGlobalTikzPreamble())` (also used for the unavailable-package warning). |
 | `renderTikzToSvg(code)` | 77 - 83 | Converts, compiles through the engine queue, stores the needed fonts; resolves `{ svg, key, unavailable }` or rejects with the TeX error text. |
 | `mountTikzSvg(target, svg)` | 86 - 103 | Inserts a saved SVG scaled to the container width with its natural aspect ratio (max width = natural size). |
@@ -708,6 +727,7 @@ Module side effect: registers `window.InitDataFileMode`, `window.SaveNotesSmart`
 
 | Import Location | Functions Imported | used in Functions |
 | :--- | :--- | :--- |
+| `../04_Icons.js` | `Icon` | SVG icons (replaced emoji) |
 | `../02_Utils.js` | `escapeHtml` | chip, menu, dialog markup |
 | `./01_Data_Payload.js` | `HasEmbeddedNotes`, `IsAppOnlyHtml` | `buildDataFileMenuItems()`, `maybeOfferMoveToDataFile()`, `MountDataFileUI()` |
 | `../F_Share/03_Share_Export.js` | `ExportEverythingAsHtml` | `RunExportEverything()` |
@@ -717,25 +737,25 @@ Module side effect: registers `window.InitDataFileMode`, `window.SaveNotesSmart`
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `isDriveFile(state)` | 18 - 18 | The open data file is a Google Drive file (chip "☁ name", Drive wording, "Stop using this Google Drive file"). |
-| `GetDataFileSlotHTML()` | 66 - 68 | `<span id="notes-data-file-slot">` placed in the header before Save. |
-| `ShowDataFileToast(message, kind, ms)` | 70 - 77 | Bottom toast (`ok` / `error` / `info`). |
-| `runDataFileAction(fn, okMessage)` | 85 - 95 | Runs a menu action with success/error toasts (closing a picker is silent). |
-| `buildDataFileMenuItems(state, inboxState)` | 105 - 147 | Menu per status (+ Google Drive items of `GetDriveMenuItems`, then image-folder items of `GetImageInboxMenuItems`, each after a divider; items that need a local file picker are hidden when the browser has none) — unsupported (no File System Access API, e.g. Brave without the flag, Firefox, Safari): Save this HTML, Export everything, Copy the Brave setting address; connected: Save, Download app-only HTML, Open another, New empty, Export everything as one HTML, backup folder, Stop using; needs-permission: Reconnect, Open another, Stop using; embedded: Move my notes to a data file… (when the HTML carries notes), Open data file, New empty data file, Export everything as one HTML. |
-| `copyBraveFlagAddress()` | 150 - 155 | Copies `brave://flags/#file-system-access-api` (pages cannot open `brave://` links) and toasts how to use it. |
-| `dataFileMenuHead(state)` | 157 - 163 | One-sentence explanation of where the notes live (incl. the Brave flag hint when unsupported). |
-| `openDataFileMenu(chip)` / `closeDataFileMenu()` | 97 - 189 | Dropdown under the chip (async: reads the image-folder state first); closes on outside click. |
-| `renderDataFileChip(state)` | 191 - 203 | Chip: green dot + file name (connected), amber "Reconnect <name>", or grey "In this HTML". |
-| `ShowDataFileReconnect()` | 206 - 239 | Modal: "Open <name>" (one click), "Open a different file…", "Keep notes in this HTML instead" (declines: `DisconnectDataFile()` → embedded mode, Save downloads the HTML; the file is not asked for again), "Not now"; shows errors inline. |
-| `flashSaveButton(title)` | 241 - 254 | Green tick on the Save button after a data-file save. |
-| `RunExportEverything()` | 257 - 264 | Menu action: `ExportEverythingAsHtml()` with a toast. |
-| `DownloadAppOnlyHtml()` | 267 - 271 | Downloads `TeXidian.html` with NO notes inside (`SaveNotesStandalone({ appOnly: true, dataFileName, markSaved: false })`); the notes stay in the data file. |
-| `showDataFileDialog({ title, html, actions })` | 273 - 294 | Generic modal with primary/secondary actions; an action returning `false` keeps it open; errors show inline. |
-| `MoveNotesToDataFileFlow()` | 297 - 310 | Migration: writes all notes shown now (including unsaved edits) to a new data file via `CreateDataFile({ withCurrentNotes: true })`, connects to it, then offers "Download app-only HTML". |
-| `showAppOnlyWelcome(state)` | 313 - 332 | App-only HTML opened with no remembered data file: "Open your notes" (Open data file… / New empty data file… / Start without a data file); in browsers without the API it explains where the notes are and to use an "Export everything" copy. |
-| `maybeOfferMoveToDataFile(state)` | 336 - 348 | One-time, dismissible bar for HTMLs that still carry their notes (embedded mode, API available): "Move my notes to a data file" / "Not now" (remembered per HTML path in `localStorage`). |
-| `HandleNotesSave()` | 352 - 371 | Single save entry for the Save button and Ctrl+S: `SaveNotesSmart()` → toast / reconnect dialog / `window.SaveNotesStandalone()` fallback. |
-| `MountDataFileUI()` | 375 - 396 | Notes page only: renders the chip after each header mount; the first call subscribes to state, installs Ctrl+S, runs `InitDataFileMode()` and then shows the app-only welcome or the move offer. Skipped entirely in shared read-only files. |
+| `isDriveFile(state)` | 19 - 19 | The open data file is a Google Drive file (chip "☁ name", Drive wording, "Stop using this Google Drive file"). |
+| `GetDataFileSlotHTML()` | 67 - 69 | `<span id="notes-data-file-slot">` placed in the header before Save. |
+| `ShowDataFileToast(message, kind, ms)` | 71 - 78 | Bottom toast (`ok` / `error` / `info`). |
+| `runDataFileAction(fn, okMessage)` | 86 - 96 | Runs a menu action with success/error toasts (closing a picker is silent). |
+| `buildDataFileMenuItems(state, inboxState)` | 106 - 148 | Menu per status (+ Google Drive items of `GetDriveMenuItems`, then image-folder items of `GetImageInboxMenuItems`, each after a divider; items that need a local file picker are hidden when the browser has none) — unsupported (no File System Access API, e.g. Brave without the flag, Firefox, Safari): Save this HTML, Export everything, Copy the Brave setting address; connected: Save, Download app-only HTML, Open another, New empty, Export everything as one HTML, backup folder, Stop using; needs-permission: Reconnect, Open another, Stop using; embedded: Move my notes to a data file… (when the HTML carries notes), Open data file, New empty data file, Export everything as one HTML. |
+| `copyBraveFlagAddress()` | 151 - 156 | Copies `brave://flags/#file-system-access-api` (pages cannot open `brave://` links) and toasts how to use it. |
+| `dataFileMenuHead(state)` | 158 - 164 | One-sentence explanation of where the notes live (incl. the Brave flag hint when unsupported). |
+| `openDataFileMenu(chip)` / `closeDataFileMenu()` | 98 - 190 | Dropdown under the chip (async: reads the image-folder state first); closes on outside click. |
+| `renderDataFileChip(state)` | 192 - 204 | Chip: green dot + file name (connected), amber "Reconnect <name>", or grey "In this HTML". |
+| `ShowDataFileReconnect()` | 207 - 240 | Modal: "Open <name>" (one click), "Open a different file…", "Keep notes in this HTML instead" (declines: `DisconnectDataFile()` → embedded mode, Save downloads the HTML; the file is not asked for again), "Not now"; shows errors inline. |
+| `flashSaveButton(title)` | 242 - 255 | Green tick on the Save button after a data-file save. |
+| `RunExportEverything()` | 258 - 265 | Menu action: `ExportEverythingAsHtml()` with a toast. |
+| `DownloadAppOnlyHtml()` | 268 - 272 | Downloads `TeXidian.html` with NO notes inside (`SaveNotesStandalone({ appOnly: true, dataFileName, markSaved: false })`); the notes stay in the data file. |
+| `showDataFileDialog({ title, html, actions })` | 274 - 295 | Generic modal with primary/secondary actions; an action returning `false` keeps it open; errors show inline. |
+| `MoveNotesToDataFileFlow()` | 298 - 311 | Migration: writes all notes shown now (including unsaved edits) to a new data file via `CreateDataFile({ withCurrentNotes: true })`, connects to it, then offers "Download app-only HTML". |
+| `showAppOnlyWelcome(state)` | 314 - 333 | App-only HTML opened with no remembered data file: "Open your notes" (Open data file… / New empty data file… / Start without a data file); in browsers without the API it explains where the notes are and to use an "Export everything" copy. |
+| `maybeOfferMoveToDataFile(state)` | 337 - 349 | One-time, dismissible bar for HTMLs that still carry their notes (embedded mode, API available): "Move my notes to a data file" / "Not now" (remembered per HTML path in `localStorage`). |
+| `HandleNotesSave()` | 353 - 372 | Single save entry for the Save button and Ctrl+S: `SaveNotesSmart()` → toast / reconnect dialog / `window.SaveNotesStandalone()` fallback. |
+| `MountDataFileUI()` | 376 - 397 | Notes page only: renders the chip after each header mount; the first call subscribes to state, installs Ctrl+S, runs `InitDataFileMode()` and then shows the app-only welcome or the move offer. Skipped entirely in shared read-only files. |
 
 Module side effects: injects `#data-file-ui-styles`; registers `window.HandleNotesSave`, `window.MountDataFileUI`. Also sets `window.ShowDataFileToast` (used by `H_Google_Drive/05_Drive_UI.js`).
 
@@ -884,15 +904,16 @@ Copy, move and merge of whole notes (C1) and of blocks (C2). Every operation rec
 
 | Import Location | Functions Imported | used in Functions |
 | :--- | :--- | :--- |
+| `../04_Icons.js` | `Icon` | SVG icons (replaced emoji) |
 | `./06_Block_Selection.js` | `OnBlockSelectionChange`, `GetSelectedBlockIds`, `ClearBlockSelection`, `GetBlockEditorContext` | bar, key/clipboard handlers |
 | `./08_Block_Operations.js` | `CopySelectedBlocks`, `CutSelectedBlocks`, `DuplicateSelectedBlocks`, `DeleteSelectedBlocks`, `MoveSelectedBlocksToNote`, `PasteBlocksFromClipboard` | bar buttons, handlers |
 | `./07_Block_Clipboard.js` | `ClipboardTextMatchesBlocks`, `GetBlockClipboard` | paste / copy handlers |
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `renderBlockSelectionBar(ids)` | 36 - 64 | Floating bar under the header: "N selected · Copy · Cut · Duplicate · Move to note… · Delete · ✕". |
-| `isEditableElement(el)` / `editorActive()` | 66 - 76 | Guards: shortcuts act only in the edit-mode note editor and outside text fields. |
-| `onCopyOrCutSync(e, isCut)` | 110 - 117 | `copy`/`cut` events with a block selection: fills the internal clipboard synchronously and writes its text into `clipboardData`. |
+| `renderBlockSelectionBar(ids)` | 37 - 65 | Floating bar under the header: "N selected · Copy · Cut · Duplicate · Move to note… · Delete · ✕". |
+| `isEditableElement(el)` / `editorActive()` | 67 - 77 | Guards: shortcuts act only in the edit-mode note editor and outside text fields. |
+| `onCopyOrCutSync(e, isCut)` | 111 - 118 | `copy`/`cut` events with a block selection: fills the internal clipboard synchronously and writes its text into `clipboardData`. |
 
 Module side effects (once): subscribes the bar; `keydown` (Esc clears, Delete/Backspace deletes the selection outside text fields); `copy`/`cut`; `paste` — inserts blocks when the clipboard text matches, also while editing a block of the note (fields outside the note keep normal paste). Imported for side effects by `04_LaTeX_Editor.js`.
 
@@ -931,9 +952,9 @@ Copying selected RENDERED text (reading mode, or blocks not being edited) gives 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
 | `walkShareStrings(obj, fn)` | 14 - 28 | Visits every string (skips ids, SVGs, data URLs, `asset:` refs). |
-| `CollectCitedKeys(note)` | 31 - 39 | Citation keys from `\cite{a,b}` (also `\citet`/`\citep`, optional `[...]`). |
+| `CollectCitedKeys(note)` | 31 - 37 | Citation keys from `\cite{a,b}` (also `\citet`/`\citep`, optional `[...]`). |
 | `CollectNoteTikzFonts(note)` | 42 - 46 | Font families used by the note's saved TikZ SVGs. |
-| `flattenForeignWikiLinks(note)` | 49 - 58 | `[[Other note]]` / `[[Other note^ref]]` → plain "Other note"; links into the shared note stay links. |
+| `flattenForeignWikiLinks(note)` | 49 - 57 | `[[Other note]]` / `[[Other note^ref]]` → plain "Other note"; links into the shared note stay links. |
 | `BuildSharedNotePayload(noteId)` | 61 - 88 | Full vault object with ONLY that note, all global macros, only its TikZ fonts, only its images (`assets`), only cited bibliography entries, its folder/tags, `vaultMeta.shared = { readOnly: true, noteId, sharedAt }`. |
 
 **02_Shared_View.js**
@@ -1045,7 +1066,7 @@ The data file can live in Google Drive: open it from Drive, edit, Save / Ctrl+S 
 | `GetDriveClientId()` / `SetDriveClientId(id)` | 24 - 42 | Client ID from localStorage (per address), else `vaultMeta.googleClientId`; setting validates the `…apps.googleusercontent.com` shape and also writes `vaultMeta.googleClientId`. |
 | `GetDrivePickerConfig()` / `HasDrivePickerConfig()` / `SetDrivePickerConfig(apiKey, projectNumber)` | 49 - 76 | Picker settings (localStorage `tixidian-google-picker`, else `vaultMeta.googlePicker`): API key (`AIza…`) + Cloud project number (digits); setting validates both and returns an error message or `''`. |
 | `detectOs()` / `pageFileLocation()` | 78 - 93 | Windows / macOS / Linux; the page's folder and file name from its own `file://` path (`/C:/…` → `C:\…`). |
-| `GetHostLocallyCommands(port)` | 99 - 110 | `{ os, dir, file, url, command, plainCommand, spare }` — e.g. `cd "<folder>" && python3 -m http.server 8000` (Windows: `cd /d "<folder>" && py -m http.server 8000`) and `http://localhost:8000/<file>`. |
+| `GetHostLocallyCommands(port)` | 99 - 105 | `{ os, dir, file, url, command, plainCommand, spare }` — e.g. `cd "<folder>" && python3 -m http.server 8000` (Windows: `cd /d "<folder>" && py -m http.server 8000`) and `http://localhost:8000/<file>`. |
 
 **02_Drive_Auth.js**
 
@@ -1075,7 +1096,7 @@ The data file can live in Google Drive: open it from Drive, edit, Save / Ctrl+S 
 | `UpdateDriveFileText(id, text)` | 56 - 63 | Overwrites the content (`PATCH upload … uploadType=media`). |
 | `CreateDriveJsonFile(name, text, folderId)` | 66 - 77 | Multipart create in My Drive (or a folder). |
 | `CreateDriveBinaryFile(name, blob, mimeType, folderId)` | 80 - 93 | Multipart upload of a binary file (paper PDFs). |
-| `ListDriveFolderChildren(folderId, opts)` | 100 - 111 | Files and folders directly in a folder (paged); for folders the user did not pick, needs `extraScopes: [DRIVE_METADATA_SCOPE]`. |
+| `ListDriveFolderChildren(folderId, opts)` | 100 - 104 | Files and folders directly in a folder (paged); for folders the user did not pick, needs `extraScopes: [DRIVE_METADATA_SCOPE]`. |
 
 **04_Drive_Handle.js**
 
@@ -1202,8 +1223,8 @@ Each BibTeX entry can point to its paper PDF. **Open order** (📄 in the librar
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `stripTex(text)` | 14 - 22 | TeX accents/commands/braces → plain text. |
-| `PaperSurnames(entry)` | 25 - 35 | Author (or editor) surnames in order, capitalised; `Last, First` and `First Last`; `others` skipped. |
+| `stripTex(text)` | 14 - 14 | TeX accents/commands/braces → plain text. |
+| `PaperSurnames(entry)` | 25 - 25 | Author (or editor) surnames in order, capitalised; `Last, First` and `First Last`; `others` skipped. |
 | `titleWords(entry)` | 37 - 43 | Title words: hyphens join (`set-based` → `setbased`), punctuation splits, each word capitalised. |
 | `PaperBaseName(entry)` / `PaperFileName(entry)` | 46 - 57 | `(Surnames)_Title_Words` and `….pdf` (cite key when there is no title). |
 | `NormalizePaperName(name)` | 60 - 67 | Comparable form: no `.pdf`, accents removed, lower case, `&` → `and`, letters/digits only. |
@@ -1293,25 +1314,25 @@ Each BibTeX entry can point to its paper PDF. **Open order** (📄 in the librar
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `cutEntryText(raw, key)` / `rebuildEntryText(entry)` | 16 - 33 | The entry's own text out of `raw` (which may hold a whole paste; braces like `{C}osserat` kept), else rebuilt from fields. |
-| `dropFileField(text)` | 36 - 49 | Removes an existing `file = …` field. |
+| `cutEntryText(raw, key)` / `rebuildEntryText(entry)` | 16 - 49 | The entry's own text out of `raw` (which may hold a whole paste; braces like `{C}osserat` kept), else rebuilt from fields. |
+| `dropFileField(text)` | 36 - 47 | Removes an existing `file = …` field. |
 | `EntryToBibtex(entry, { withFile })` / `LibraryToBibtex(entries, opts)` | 52 - 65 | BibTeX text, optionally with `file = {Drive link}`. |
 | `CitedEntriesOfNote(note)` / `CurrentRouteNote()` | 68 - 79 | Entries a note cites; the note on screen. |
 | `DownloadBibtex(text, fileName)` | 82 - 91 | Download as `.bib`. |
 
-**07_Library_PDF_UI.js** — registers `RegisterLibraryExtension({ barHTML, entryBadgeHTML, entryActionsHTML, wire, onOpen })` and `RegisterCitePreviewExtension({ html, onClick })`; injects `#paper-pdf-styles`.
+**07_Library_PDF_UI.js** — imports `Icon` (`../04_Icons.js`) and `OpenLibraryMenu` (`../03_Library.js`); registers `RegisterLibraryExtension({ barHTML, entryStatusHTML, entryPrimaryHTML, entryMenuItems, wire, onOpen })` and `RegisterCitePreviewExtension({ html, onClick })`; injects `#paper-pdf-styles`.
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `ppToast(msg, kind, ms)` / `readFileLinksPref()` / `ppDialog(title, html, wire)` | 73 - 93 | Toasts, the "add file = links" preference, dialog shell. |
-| `barHTML()` | 97 - 109 | Paper folders · Find PDFs · Export .bib · Export cited .bib (when a note is open) · add file = links · Drive/Local status. |
-| `entryBadgeHTML(entry)` | 111 - 121 | `PDF ☁` (name + folder in the tooltip) / `PDF missing` / `PDF local`. |
-| `entryActionsHTML(entry)` | 123 - 136 | 📄 (PDF) or 🔗 (DOI/URL) open button; Link/Change PDF, Upload PDF, Unlink only while Drive is active. |
-| `runEntryAction(act, entry, ctx)` / `wire(ctx)` | 138 - 195 | Click handling (open, link, unlink, upload; bar buttons; export). |
-| `refreshBar(ctx)` / `onOpen(ctx)` | 197 - 213 | Local folder state + PDF list, Drive missing checks (forced), redraw. |
-| `ShowPaperFoldersDialog(ctx)` | 238 - 284 | Drive folders (add with the picker, edit labels, remove) and the local folder (choose, allow, rescan, change, disconnect). |
-| `ShowUploadDialog(entry, ctx)` | 287 - 335 | Choose a local PDF → paper folder or a sub-folder (picker) → upload as the scheme's name → link. |
-| `ShowFindPdfsDialog(ctx, { searchDrive })` | 342 - 400 | Suggestions (local + Drive after "Search Google Drive too"), nothing ticked by default, "Link ticked". |
+| `ppToast(msg, kind, ms)` / `readFileLinksPref()` / `ppDialog(title, html, wire)` | 88 - 108 | Toasts, the "add file = links" preference, dialog shell. |
+| `barHTML()` | 112 - 124 | Paper folders · Find PDFs · Export .bib · Export cited .bib (when a note is open) · add file = links · Drive/Local status. |
+| `entryStatusHTML(entry)` | 127 - 138 | Status chips next to the key, colour **and** text: Drive (green, cloud) / Local (blue, laptop) / Missing (red, warning) / None (grey). |
+| `entryPrimaryHTML(entry)` / `entryMenuItems(entry, ctx)` | 141 - 171 | One main button: **Open PDF** (linked or found), **Add PDF ▾** (Link from Drive / Upload; Drive active), or **Open DOI / Open link**. ⋯ items: Open DOI/link (when the main button is Add PDF), Link/Change PDF, Upload PDF, Unlink PDF. |
+| `runEntryAction(act, entry, ctx)` / `wire(ctx)` | 173 - 237 | Click handling (open, link, unlink, upload; bar buttons; export). |
+| `refreshBar(ctx)` / `onOpen(ctx)` | 239 - 255 | Local folder state + PDF list, Drive missing checks (forced), redraw. |
+| `ShowPaperFoldersDialog(ctx)` | 280 - 326 | Drive folders (add with the picker, edit labels, remove) and the local folder (choose, allow, rescan, change, disconnect). |
+| `ShowUploadDialog(entry, ctx)` | 329 - 377 | Choose a local PDF → paper folder or a sub-folder (picker) → upload as the scheme's name → link. |
+| `ShowFindPdfsDialog(ctx, { searchDrive })` | 384 - 445 | Suggestions (local + Drive after "Search Google Drive too"), nothing ticked by default, "Link ticked". |
 
 ## A_Notes_Card_View
 **01_Navbar.js**
@@ -1328,13 +1349,14 @@ Each BibTeX entry can point to its paper PDF. **Open order** (📄 in the librar
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `GetNavbarHTML(isGraphActive = false)` | 10 - 572 | Assembles the complete notes toolbar: a fixed header-docked wrapper (`--notes-header-height` offset, blurred backdrop) containing the neon green gradient command bar with left/center/right zones hosting the View Toggle, Folder Filter, Search Bar, Graph Toggle, Delete, BibTeX Library, and Add Note controls, plus all responsive styling and per-child button overrides. |
-| `InitNavbar(state, callbacks)` | 573 - 605 | Initializes all toolbar subcomponents and binds their action callbacks (onViewChange, onGroupSelect, onOrderUpdate, onSearch, onDeleteSelected, onAddClick, onLibraryClick). |
+| `GetNavbarHTML(isGraphActive = false)` | 10 - 570 | Assembles the complete notes toolbar: a fixed header-docked wrapper (`--notes-header-height` offset, blurred backdrop) containing the neon green gradient command bar with left/center/right zones hosting the View Toggle, Folder Filter, Search Bar, Graph Toggle, Delete, BibTeX Library, and Add Note controls, plus all responsive styling and per-child button overrides. |
+| `InitNavbar(state, callbacks)` | 573 - 604 | Initializes all toolbar subcomponents and binds their action callbacks (onViewChange, onGroupSelect, onOrderUpdate, onSearch, onDeleteSelected, onAddClick, onLibraryClick). |
 
 **02_Notes_Card.js**
 
 | Import Location | Functions Imported | used in Functions |
 | :--- | :--- | :--- |
+| `../04_Icons.js` | `Icon` | SVG icons (replaced emoji) |
 | `../00_State.js` | `SaveNotesState` | `CreateCardElement()` |
 | `../02_Utils.js` | `escapeHtml`, `toggleTaskInRawText`, `getNoteRawDescription`, `formatNoteProperties` | `CreateCardElement()`, `RenderNotesGrid()` |
 | `./01_Navbar/01_Card_View_Toggle.js` | `GetCurrentView` | `RenderNotesGrid()` |
@@ -1346,12 +1368,12 @@ Each BibTeX entry can point to its paper PDF. **Open order** (📄 in the librar
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `GetNotesCardsContainerStyles()` | 11 - 530 | Returns complete responsive stylesheet for card grid containers, group sections (with collapse chevron animation), section headers, card items, hover animations, and empty state. |
-| `GetNotesCardsContainerHTML()` | 533 - 538 | Injects cards stylesheet and returns the #notes-cards-container mounting element. |
-| `CreateCardElement(note, options)` | 541 - 681 | Creates an interactive note card DOM element with title, selection checkbox, edit (carrying `data-note-id` for the modal's delegated handler)/delete buttons, Obsidian-style typed properties block, tags, task-checkbox syncing, and navigation to LaTeX editor. The action row has a "⋯" (`.more-btn`) button opening `OpenNoteActionsMenu` (Duplicate · Move to folder… · Merge into note…). |
-| `getNotesCollapsedGroups()` / `saveNotesCollapsedGroups(list)` | 686 - 701 | localStorage read/write of the collapsed group-section list (`Notes_Collapsed_Groups`). |
-| `toggleGroupCollapsed(groupName, isCollapsed)` | 703 - 712 | Adds/removes a group from the persisted collapsed set. |
-| `RenderNotesGrid(container, state)` | 715 - 839 | Groups notes by folder (section order follows `state.folders`, alphabetical fallback), applies search and view filters, renders collapsible group sections (click/Enter toggles collapse; collapsed state persisted per group and auto-expanded while searching) with count badges, and mounts cards into grid or list layouts with empty state handling. |
+| `GetNotesCardsContainerStyles()` | 12 - 531 | Returns complete responsive stylesheet for card grid containers, group sections (with collapse chevron animation), section headers, card items, hover animations, and empty state. |
+| `GetNotesCardsContainerHTML()` | 534 - 539 | Injects cards stylesheet and returns the #notes-cards-container mounting element. |
+| `CreateCardElement(note, options)` | 542 - 682 | Creates an interactive note card DOM element with title, selection checkbox, edit (carrying `data-note-id` for the modal's delegated handler)/delete buttons, Obsidian-style typed properties block, tags, task-checkbox syncing, and navigation to LaTeX editor. The action row has a "⋯" (`.more-btn`) button opening `OpenNoteActionsMenu` (Duplicate · Move to folder… · Merge into note…). |
+| `getNotesCollapsedGroups()` / `saveNotesCollapsedGroups(list)` | 687 - 702 | localStorage read/write of the collapsed group-section list (`Notes_Collapsed_Groups`). |
+| `toggleGroupCollapsed(groupName, isCollapsed)` | 704 - 713 | Adds/removes a group from the persisted collapsed set. |
+| `RenderNotesGrid(container, state)` | 716 - 840 | Groups notes by folder (section order follows `state.folders`, alphabetical fallback), applies search and view filters, renders collapsible group sections (click/Enter toggles collapse; collapsed state persisted per group and auto-expanded while searching) with count badges, and mounts cards into grid or list layouts with empty state handling. |
 
 **A_Notes_Card_View.js**
 
@@ -1365,8 +1387,8 @@ Each BibTeX entry can point to its paper PDF. **Open order** (📄 in the librar
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `GetNotesCardViewHTML()` | 34 - 41 | Returns HTML skeleton mounting points for the navbar (#navbar-mount) and cards container (#cards-mount). |
-| `RenderNotesCardView(mainContainer, state)` | 42 - 105 | Master entry point for Card View; mounts toolbar and cards container, initializes modal dialog, wires toolbar controls including Library modal with auto-refresh callback, and coordinates reactive card deck rendering. |
+| `GetNotesCardViewHTML()` | 34 - 39 | Returns HTML skeleton mounting points for the navbar (#navbar-mount) and cards container (#cards-mount). |
+| `RenderNotesCardView(mainContainer, state)` | 42 - 104 | Master entry point for Card View; mounts toolbar and cards container, initializes modal dialog, wires toolbar controls including Library modal with auto-refresh callback, and coordinates reactive card deck rendering. |
 
 ## A_Notes_Card_View/01_Navbar
 **01_Card_View_Toggle.js**
@@ -1386,17 +1408,18 @@ Each BibTeX entry can point to its paper PDF. **Open order** (📄 in the librar
 
 | Import Location | Functions Imported | used in Functions |
 | :--- | :--- | :--- |
+| `../../04_Icons.js` | `Icon` | SVG icons (replaced emoji) |
 | `../../00_State.js` | `SaveNotesState` | `RenderGroupsDropdownGrid()` |
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `GetActiveGroup()` | 14 - 18 | Returns the currently selected folder/group filter name (defaults to 'ALL'). |
-| `SetActiveGroup(grp)` | 19 - 25 | Updates in-memory active group filter and synchronizes the navbar button's text label. |
-| `GetGroupFilterHTML()` | 26 - 334 | Returns HTML markup and responsive styling for the folder dropdown selector button and popup menu container. |
-| `ComputeUniformTileWidth(groups)` | 335 - 345 | Computes uniform pixel width for folder dropdown grid tiles based on the longest folder label. |
-| `GetMaxPossibleColumns(tileWidth)` | 346 - 354 | Determines maximum allowable dropdown grid columns that fit within the available viewport width. |
-| `RenderGroupsDropdownGrid(state, onGroupSelect, onOrderUpdate)` | 355 - 473 | Renders interactive folder tiles with drag-and-drop handles, live FLIP animation, column count controls, and note count badges. |
-| `InitGroupFilter(state, onGroupSelect, onOrderUpdate)` | 474 - 546 | Attaches click handlers for dropdown toggle, outside click dismissal, drag reordering persistence via SaveNotesState(), column adjustment, and window resize listeners. |
+| `GetActiveGroup()` | 15 - 17 | Returns the currently selected folder/group filter name (defaults to 'ALL'). |
+| `SetActiveGroup(grp)` | 20 - 24 | Updates in-memory active group filter and synchronizes the navbar button's text label. |
+| `GetGroupFilterHTML()` | 27 - 333 | Returns HTML markup and responsive styling for the folder dropdown selector button and popup menu container. |
+| `ComputeUniformTileWidth(groups)` | 336 - 344 | Computes uniform pixel width for folder dropdown grid tiles based on the longest folder label. |
+| `GetMaxPossibleColumns(tileWidth)` | 347 - 353 | Determines maximum allowable dropdown grid columns that fit within the available viewport width. |
+| `RenderGroupsDropdownGrid(state, onGroupSelect, onOrderUpdate)` | 356 - 472 | Renders interactive folder tiles with drag-and-drop handles, live FLIP animation, column count controls, and note count badges. |
+| `InitGroupFilter(state, onGroupSelect, onOrderUpdate)` | 475 - 546 | Attaches click handlers for dropdown toggle, outside click dismissal, drag reordering persistence via SaveNotesState(), column adjustment, and window resize listeners. |
 
 **03_Search_Bar.js**
 
@@ -1406,10 +1429,10 @@ Each BibTeX entry can point to its paper PDF. **Open order** (📄 in the librar
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `GetSearchQuery()` | 5 - 9 | Returns the active raw search input query string. |
-| `FilterNotesByQuery(notes, query)` | 10 - 33 | Performs comprehensive search filtering across title, folder, tags, markdown description, and block contents. |
-| `GetSearchBarHTML()` | 34 - 141 | Returns search input field markup with embedded magnifying glass SVG and clear ('x') button. |
-| `InitSearchBar(onSearch)` | 142 - 186 | Attaches input listener with 180ms debouncing, Escape key shortcut to clear and blur, and clear button click handling. |
+| `GetSearchQuery()` | 5 - 7 | Returns the active raw search input query string. |
+| `FilterNotesByQuery(notes, query)` | 10 - 31 | Performs comprehensive search filtering across title, folder, tags, markdown description, and block contents. |
+| `GetSearchBarHTML()` | 34 - 139 | Returns search input field markup with embedded magnifying glass SVG and clear ('x') button. |
+| `InitSearchBar(onSearch)` | 142 - 185 | Attaches input listener with 180ms debouncing, Escape key shortcut to clear and blur, and clear button click handling. |
 
 **04_Graph_Toggle.js**
 
@@ -1419,8 +1442,8 @@ Each BibTeX entry can point to its paper PDF. **Open order** (📄 in the librar
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `GetGraphToggleHTML(isGraphActive = false)` | 6 - 79 | Returns HTML markup and styling for the knowledge graph view SVG icon button with active highlight state. |
-| `InitGraphToggleLogic()` | 80 - 93 | Attaches click listener to toggle the URL hash route between #Notes and #Notes?view=graph. |
+| `GetGraphToggleHTML(isGraphActive = false)` | 6 - 78 | Returns HTML markup and styling for the knowledge graph view SVG icon button with active highlight state. |
+| `InitGraphToggleLogic()` | 80 - 92 | Attaches click listener to toggle the URL hash route between #Notes and #Notes?view=graph. |
 
 **05_Delete_Button.js**
 
@@ -1430,36 +1453,37 @@ Each BibTeX entry can point to its paper PDF. **Open order** (📄 in the librar
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `GetSelectedNoteIds()` | 6 - 10 | Returns the Set of currently selected note IDs. |
-| `ClearSelectedNotes()` | 11 - 16 | Empties note selection Set and resets delete button state to disabled. |
-| `ToggleNoteSelection(noteId, isChecked)` | 17 - 26 | Adds or removes a note ID from the selection Set and updates toolbar delete button UI and badge count. |
-| `UpdateDeleteButtonState()` | 27 - 60 | Toggles disabled attribute, expands label to Delete (N), and displays floating red count pill badge when cards are selected. |
-| `DeleteNoteById(delNoteId, onDeleted)` | 61 - 83 | Prompts with permanent deletion confirmation, removes note from state, persists via SaveNotesState(), and executes callback. |
-| `DeleteSelectedNotes(onDeleted)` | 84 - 102 | Prompts with batch deletion confirmation showing exact count, removes all selected notes from state, saves, and executes callback. |
-| `GetDeleteButtonHTML()` | 103 - 241 | Returns trash button HTML with animated label expansion and floating red notification count badge. |
-| `InitDeleteButton(onDeleteCallback)` | 242 - 250 | Attaches click listener to trigger batch deletion of selected notes with warning confirmation. |
+| `GetSelectedNoteIds()` | 6 - 8 | Returns the Set of currently selected note IDs. |
+| `ClearSelectedNotes()` | 11 - 14 | Empties note selection Set and resets delete button state to disabled. |
+| `ToggleNoteSelection(noteId, isChecked)` | 17 - 24 | Adds or removes a note ID from the selection Set and updates toolbar delete button UI and badge count. |
+| `UpdateDeleteButtonState()` | 27 - 58 | Toggles disabled attribute, expands label to Delete (N), and displays floating red count pill badge when cards are selected. |
+| `DeleteNoteById(delNoteId, onDeleted)` | 61 - 81 | Prompts with permanent deletion confirmation, removes note from state, persists via SaveNotesState(), and executes callback. |
+| `DeleteSelectedNotes(onDeleted)` | 84 - 100 | Prompts with batch deletion confirmation showing exact count, removes all selected notes from state, saves, and executes callback. |
+| `GetDeleteButtonHTML()` | 103 - 239 | Returns trash button HTML with animated label expansion and floating red notification count badge. |
+| `InitDeleteButton(onDeleteCallback)` | 242 - 249 | Attaches click listener to trigger batch deletion of selected notes with warning confirmation. |
 
 **06_Add_Edit_Button.js**
 
 | Import Location | Functions Imported | used in Functions |
 | :--- | :--- | :--- |
+| `../../04_Icons.js` | `Icon` | SVG icons (replaced emoji) |
 | `../../00_State.js` | `NotesState`, `SaveNotesState` | `renderFolderComboDropdown()`, `saveNoteFromModal()` |
 | `../../02_Utils.js` | `escapeHtml`, `getAvailableFolders` | `renderFolderComboDropdown()` |
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `GetNoteModalHTML()` | 22 - 411 | Generates modal dialog markup and styles for creating/editing note cards with Title, Groups, Tags and the Obsidian-style Properties list (+ Add Property, typed value controls). |
-| `renderFolderComboDropdown(filterText = '')` | 414 - 445 | Renders interactive combo dropdown list for selecting an existing folder (per-item click handlers) or a "Create new folder" placeholder row when the query matches nothing. |
-| `renderModalProperties()` | 449 - 479 | Re-renders the modal's property rows from `ModalProperties` (checkbox rows with left tick + task text, typed rows with key input + value host + remove button). |
-| `buildPropertyValueControl(p)` | 484 - 511 | Builds the value control matching the property type (checkbox + text, number/date/datetime-local/text inputs). |
-| `closePropTypeMenu()` / `openPropTypeMenu(anchorEl, idx)` | 513 - 539 | Viewport-clamped property TYPE menu (all `PROPERTY_TYPES`, active pre-highlighted); picking one re-types the row and re-renders. |
-| `collectModalProperties()` | 542 - 559 | Normalizes `ModalProperties` for storage: `automatic` infers number/checkbox/date from the value, number coercion, empties dropped (keyless checkbox rows with text/tick survive). |
-| `OpenNoteModal(note = null)` | 562 - 605 | Opens modal prefilled with existing note data (accepts a full note object OR a note ID string; deep-copies `note.properties` into the editable list; stamps `dataset.mode`/`dataset.editingNoteId`/`dataset.origTitle`/`dataset.origFolder` for strict save-side mode detection) or clean blank fields for a new note. |
-| `CloseNoteModal()` | 608 - 624 | Hides modal dialog, clears all dataset mode attributes, hides the folder dropdown, cleans up floating text docks, and resets active editing note ID. |
-| `saveNoteFromModal()` | 630 - 714 | Persists the modal: validates title, resolves edit mode strictly (dataset mode → target id → "Edit" header text), locates the existing note by ID or original title+folder fallback and updates title/folder/tags/properties in place (never creating a stray note when the target vanished), or unshifts a genuinely new note (with flashcard seed + default autoNumbering); saves via `SaveNotesState()` and fires `OnModalUpdate()`. |
-| `InitNoteModal(onUpdate)` | 716 - 822 | Binds ALL modal interactions via document-level DELEGATION (deck re-renders replace the modal DOM — per-element listeners would go stale): save (button + Ctrl+Enter), close, card edit buttons (`data-note-id`), folder combo, Add/Remove Property, type menu, key/value live binding, and note persistence. |
-| `GetAddNoteButtonHTML()` | 825 - 892 | Returns primary "+" toolbar button markup with accent glow styling. |
-| `InitAddNoteButton(onAddClick)` | 895 - 907 | Attaches click listener to "+" button to trigger note creation modal. |
+| `GetNoteModalHTML()` | 23 - 412 | Generates modal dialog markup and styles for creating/editing note cards with Title, Groups, Tags and the Obsidian-style Properties list (+ Add Property, typed value controls). |
+| `renderFolderComboDropdown(filterText = '')` | 415 - 446 | Renders interactive combo dropdown list for selecting an existing folder (per-item click handlers) or a "Create new folder" placeholder row when the query matches nothing. |
+| `renderModalProperties()` | 450 - 480 | Re-renders the modal's property rows from `ModalProperties` (checkbox rows with left tick + task text, typed rows with key input + value host + remove button). |
+| `buildPropertyValueControl(p)` | 485 - 512 | Builds the value control matching the property type (checkbox + text, number/date/datetime-local/text inputs). |
+| `closePropTypeMenu()` / `openPropTypeMenu(anchorEl, idx)` | 514 - 540 | Viewport-clamped property TYPE menu (all `PROPERTY_TYPES`, active pre-highlighted); picking one re-types the row and re-renders. |
+| `collectModalProperties()` | 543 - 560 | Normalizes `ModalProperties` for storage: `automatic` infers number/checkbox/date from the value, number coercion, empties dropped (keyless checkbox rows with text/tick survive). |
+| `OpenNoteModal(note = null)` | 563 - 606 | Opens modal prefilled with existing note data (accepts a full note object OR a note ID string; deep-copies `note.properties` into the editable list; stamps `dataset.mode`/`dataset.editingNoteId`/`dataset.origTitle`/`dataset.origFolder` for strict save-side mode detection) or clean blank fields for a new note. |
+| `CloseNoteModal()` | 609 - 625 | Hides modal dialog, clears all dataset mode attributes, hides the folder dropdown, cleans up floating text docks, and resets active editing note ID. |
+| `saveNoteFromModal()` | 631 - 715 | Persists the modal: validates title, resolves edit mode strictly (dataset mode → target id → "Edit" header text), locates the existing note by ID or original title+folder fallback and updates title/folder/tags/properties in place (never creating a stray note when the target vanished), or unshifts a genuinely new note (with flashcard seed + default autoNumbering); saves via `SaveNotesState()` and fires `OnModalUpdate()`. |
+| `InitNoteModal(onUpdate)` | 717 - 823 | Binds ALL modal interactions via document-level DELEGATION (deck re-renders replace the modal DOM — per-element listeners would go stale): save (button + Ctrl+Enter), close, card edit buttons (`data-note-id`), folder combo, Add/Remove Property, type menu, key/value live binding, and note persistence. |
+| `GetAddNoteButtonHTML()` | 826 - 893 | Returns primary "+" toolbar button markup with accent glow styling. |
+| `InitAddNoteButton(onAddClick)` | 896 - 908 | Attaches click listener to "+" button to trigger note creation modal. |
 
 **07_Library_Button.js**
 
@@ -1469,8 +1493,8 @@ Each BibTeX entry can point to its paper PDF. **Open order** (📄 in the librar
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `GetLibraryButtonHTML()` | 10 - 56 | Returns HTML markup and responsive styles for the BibTeX Library toolbar button with book SVG icon. |
-| `InitLibraryButton(onLibraryClick)` | 57 - 69 | Attaches click listener to open the shared BibTeX Library vault dialog, executing optional custom callback. |
+| `GetLibraryButtonHTML()` | 10 - 55 | Returns HTML markup and responsive styles for the BibTeX Library toolbar button with book SVG icon. |
+| `InitLibraryButton(onLibraryClick)` | 57 - 68 | Attaches click listener to open the shared BibTeX Library vault dialog, executing optional custom callback. |
 
 ## B_Editor_View
 **01_Doc_Header.js**
@@ -1481,7 +1505,7 @@ Each BibTeX entry can point to its paper PDF. **Open order** (📄 in the librar
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `CreateDocHeader(note, { onTitleClick = null } = {})` | 9 - 47 | Renders academic document header showing note title (styled with dynamic note font-family, clickable to open sidebar outline), folder name, and created date. |
+| `CreateDocHeader(note, { onTitleClick = null } = {})` | 9 - 46 | Renders academic document header showing note title (styled with dynamic note font-family, clickable to open sidebar outline), folder name, and created date. |
 
 **02_Floating_Toolbar.js**
 
@@ -1497,9 +1521,9 @@ Each BibTeX entry can point to its paper PDF. **Open order** (📄 in the librar
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `ensureToolbarStyles()` | 27 - 102 | Injects (id-guarded) the toolbar's shared stylesheet: `.nft-icon-btn` icon buttons with per-accent hovers, dividers, font/size popup menus, the Numbering popup panel + `\cite{}`/`\Fig{}` chips + option sections, and display-specific media queries (tablet ≤768px: 30px buttons, tighter gaps; phone ≤520px: 28px buttons, dividers hidden). |
+| `ensureToolbarStyles()` | 27 - 101 | Injects (id-guarded) the toolbar's shared stylesheet: `.nft-icon-btn` icon buttons with per-accent hovers, dividers, font/size popup menus, the Numbering popup panel + `\cite{}`/`\Fig{}` chips + option sections, and display-specific media queries (tablet ≤768px: 30px buttons, tighter gaps; phone ≤520px: 28px buttons, dividers hidden). |
 | `CreateFloatingToolbar(options)` | 103 - 325 | Creates the bottom floating dock toolbar as pure SVG icon buttons (no text labels) in fixed order: Back to Notes (dock cleanup + `#Notes` route) → Sidebar toggle → Reading Mode → Macros → Font Family → Font Size → BibTeX Library → Numbering. The Numbering button opens a popup panel ABOVE the bar with three chips — `\cite{}` (citation style options), `\Fig{}` (figure style + captions options) and `\eqref{}` (3-level equation numbering format pickers + composite preview) — each expanding its own option section (mutually exclusive). `onEqStyleChange` drives the equation format (bumps the KaTeX cache + full re-render). All change callbacks trigger the editor's re-render. | Includes the **Export as PDF** button (`.btn-pdf-export`, after Library) → `window.OpenPdfExportDialog(note.id)` (global, to avoid an import cycle with the PDF layout, which draws the note with the editor).
-| `CreateInsertToolbar` | 310 - 311 | Backward-compatibility alias of `CreateFloatingToolbar`. |
+| `CreateInsertToolbar` | 328 - 328 | Backward-compatibility alias of `CreateFloatingToolbar`. |
 
 **03_Study_View.js**
 
@@ -1509,12 +1533,13 @@ Each BibTeX entry can point to its paper PDF. **Open order** (📄 in the librar
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `renderStudyView(activeTag = null, targetNoteId = null)` | 8 - 22 | Renders the note in clean, full read-only study mode by delegating to RenderLaTeXEditor with edit mode disabled. |
+| `renderStudyView(activeTag = null, targetNoteId = null)` | 8 - 21 | Renders the note in clean, full read-only study mode by delegating to RenderLaTeXEditor with edit mode disabled. |
 
 **04_LaTeX_Editor.js**
 
 | Import Location | Functions Imported | used in Functions |
 | :--- | :--- | :--- |
+| `../04_Icons.js` | `Icon` | SVG icons (replaced emoji) |
 | `../00_State.js` | `NotesState`, `SaveNotesState`, `flushNotesSave` | `RenderLaTeXEditor()` |
 | `../Writing_Engine/Numbering_Engine.js` | `computeHeadingPrefixes`, `computeFigureNumbers`, `computeEquationNumbers`, `computeCitationNumbers` | `RenderLaTeXEditor()` |
 | `../Writing_Engine/Math_Renderer.js` | `bumpKatexMacroVersion`, `setActiveNoteContext`, `setActiveFigureTagMap`, `setActiveEquationTagMap`, `setActiveCitationMap` | `RenderLaTeXEditor()` |
@@ -1531,7 +1556,7 @@ Each BibTeX entry can point to its paper PDF. **Open order** (📄 in the librar
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `RenderLaTeXEditor(container, noteId, isEditMode = true)` | 29 - 803 | Master LaTeX editor module connecting sidebar outline, document header, reactive block deck, zero-lag in-place block activation/closing, isolated divider insertion, font customizer, and study mode rendering. Computes and distributes figure + equation + citation numbering maps (`computeEquationNumbers` per `note.equationNumbering`, `computeCitationNumbers` for first-appearance `\cite` numbers; activates them via `setActive*` on Math_Renderer), implements the legacy Wrap-Beside pairing pass (a `wrap: true` figure with Fit ≤ 60% consumes the next text/tikz/image block into a side-by-side `.notes-wrap-row`; the toggle UI was removed from TikZ/Image blocks — new layouts use the Multi-Column orientation container, but legacy `wrap: true` notes still render), uses parent-based single-block replacement for nested rows, and drives orientation containers — docked member blocks are skipped from the reading/study flow (`collectDockedIds()`), badged "⧉ docked" in edit view, and undocked automatically when deleted. The floating toolbar's citation-style/library callback (`onCiteStyleChange`) and equation-format callback bump the KaTeX macro version (`bumpKatexMacroVersion`) before re-rendering so in-math badges re-resolve. Click-to-edit captures the click point, computes the raw-text caret offset (`getRawOffsetFromPoint`), and after the in-place edit re-render restores the caret + scroll (`placeCaretAtRawOffset`) so editing continues exactly where clicked. Multi-block selection: in edit mode the blocks container gets `AttachBlockSelection`, every `renderBlocks()` ends with `RefreshBlockSelectionMarks`, and the editor registers `SetBlockEditorContext({ note, container, isEditMode, getActiveIndex, rerender })` (rerender resets the active block); teardown calls `ClearBlockEditorContext`. |
+| `RenderLaTeXEditor(container, noteId, isEditMode = true)` | 30 - 804 | Master LaTeX editor module connecting sidebar outline, document header, reactive block deck, zero-lag in-place block activation/closing, isolated divider insertion, font customizer, and study mode rendering. Computes and distributes figure + equation + citation numbering maps (`computeEquationNumbers` per `note.equationNumbering`, `computeCitationNumbers` for first-appearance `\cite` numbers; activates them via `setActive*` on Math_Renderer), implements the legacy Wrap-Beside pairing pass (a `wrap: true` figure with Fit ≤ 60% consumes the next text/tikz/image block into a side-by-side `.notes-wrap-row`; the toggle UI was removed from TikZ/Image blocks — new layouts use the Multi-Column orientation container, but legacy `wrap: true` notes still render), uses parent-based single-block replacement for nested rows, and drives orientation containers — docked member blocks are skipped from the reading/study flow (`collectDockedIds()`), badged "⧉ docked" in edit view, and undocked automatically when deleted. The floating toolbar's citation-style/library callback (`onCiteStyleChange`) and equation-format callback bump the KaTeX macro version (`bumpKatexMacroVersion`) before re-rendering so in-math badges re-resolve. Click-to-edit captures the click point, computes the raw-text caret offset (`getRawOffsetFromPoint`), and after the in-place edit re-render restores the caret + scroll (`placeCaretAtRawOffset`) so editing continues exactly where clicked. Multi-block selection: in edit mode the blocks container gets `AttachBlockSelection`, every `renderBlocks()` ends with `RefreshBlockSelectionMarks`, and the editor registers `SetBlockEditorContext({ note, container, isEditMode, getActiveIndex, rerender })` (rerender resets the active block); teardown calls `ClearBlockEditorContext`. |
 
 Inside `RenderLaTeXEditor`: `insertBlock(type, level, targetIndex)` (the "Add Block" picker) inserts `createBlockWithMembers(type)` with `insertBlocksAt`, so a new Columns block arrives with its two docked text blocks; `handlePickBlock()` (legacy column picker, currently unreachable — nothing calls `onStartPicking`) docks by adding the id to `members`/`rows`, never to `cols`.
 
@@ -1544,9 +1569,9 @@ Inside `RenderLaTeXEditor`: `insertBlock(type, level, targetIndex)` (the "Add Bl
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `getBlockActionsHTML(options)` | 16 - 53 | Returns HTML markup for standard 25x25px block action buttons (Done tick icon, Move Up, Move Down, Copy icon, + Below, Delete trash icon). |
-| `initBlockActions(parentEl, handlers)` | 54 - 118 | Attaches event handlers to block action buttons (Done with selection-preserving mousedown, Move Up, Move Down, Copy with selection-preserving mousedown, Insert Below, Delete). |
-| `copyBlockTextWithFeedback(textToCopy, btn, fallbackTitle)` | 119 - 160 | Copies text to clipboard using the Clipboard API with textarea fallback and animated visual feedback (green checkmark icon and "Copied!" tooltip for 2 seconds). |
+| `getBlockActionsHTML(options)` | 16 - 39 | Returns HTML markup for standard 25x25px block action buttons (Done tick icon, Move Up, Move Down, Copy icon, + Below, Delete trash icon). |
+| `initBlockActions(parentEl, handlers)` | 54 - 110 | Attaches event handlers to block action buttons (Done with selection-preserving mousedown, Move Up, Move Down, Copy with selection-preserving mousedown, Insert Below, Delete). |
+| `copyBlockTextWithFeedback(textToCopy, btn, fallbackTitle)` | 119 - 158 | Copies text to clipboard using the Clipboard API with textarea fallback and animated visual feedback (green checkmark icon and "Copied!" tooltip for 2 seconds). |
 
 **Block_Block.js**
 
@@ -1561,8 +1586,8 @@ Inside `RenderLaTeXEditor`: `insertBlock(type, level, targetIndex)` (the "Add Bl
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `BLOCK_THEME_STYLES` | 16 - 29 | Theme styling dictionary mapping callout environment types (Theorem, Definition, Proof, Lemma, Corollary, Proposition, Example, Remark, Note, Warning, Info) to CSS borders, badges, and colors. |
-| `renderBlockBlock(block, isEditing = false, onUpdate = null, allNotes = [], options = {})` | 30 - 206 | Renders callout/theorem blocks in view mode or interactive edit mode with live preview, environment selector, title input, resizable textarea, highlight synchronization, persistent per-block undo/redo history on content and title inputs (survives Done/reopen cycles), and Orientation container support — reading view renders docked member rows via `renderOrientationMemberRows`, edit mode offers a Configure Layout bar opening the Orientation Manager and a "Reset Widths" button to equalize column widths per row. |
+| `BLOCK_THEME_STYLES` | 16 - 28 | Theme styling dictionary mapping callout environment types (Theorem, Definition, Proof, Lemma, Corollary, Proposition, Example, Remark, Note, Warning, Info) to CSS borders, badges, and colors. |
+| `renderBlockBlock(block, isEditing = false, onUpdate = null, allNotes = [], options = {})` | 30 - 205 | Renders callout/theorem blocks in view mode or interactive edit mode with live preview, environment selector, title input, resizable textarea, highlight synchronization, persistent per-block undo/redo history on content and title inputs (survives Done/reopen cycles), and Orientation container support — reading view renders docked member rows via `renderOrientationMemberRows`, edit mode offers a Configure Layout bar opening the Orientation Manager and a "Reset Widths" button to equalize column widths per row. |
 
 **Block_Dispatcher.js**
 
@@ -1580,7 +1605,7 @@ Inside `RenderLaTeXEditor`: `insertBlock(type, level, targetIndex)` (the "Add Bl
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `renderBlockContent(block, isEditing = false, onUpdate = null, allNotes = [], options = {})` | 27 - 68 | Central block dispatcher mapping block type to its dedicated renderer (heading, equation, tikz, image, table, code, block, columns, or text). |
+| `renderBlockContent(block, isEditing = false, onUpdate = null, allNotes = [], options = {})` | 27 - 67 | Central block dispatcher mapping block type to its dedicated renderer (heading, equation, tikz, image, table, code, block, columns, or text). |
 
 **Block_Item.js**
 
@@ -1596,6 +1621,7 @@ Inside `RenderLaTeXEditor`: `insertBlock(type, level, targetIndex)` (the "Add Bl
 
 | Import Location | Functions Imported | used in Functions |
 | :--- | :--- | :--- |
+| `../../04_Icons.js` | `Icon` | SVG icons (replaced emoji) |
 | `../../02_Utils.js` | `escapeHtml` | `OpenOrientationModal()`, chip rendering |
 | `../../Writing_Engine/Block_Engine.js` | `normalizeOrientationRows` | `OpenOrientationModal()`, `renderOrientationMemberRows()` |
 | `./Block_Dispatcher.js` | `renderBlockContent` | `renderOrientationMemberRows()` |
@@ -1603,9 +1629,9 @@ Inside `RenderLaTeXEditor`: `insertBlock(type, level, targetIndex)` (the "Add Bl
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `OpenOrientationModal(containerBlock, note = null, { onCommit = null } = {})` | 90 - 354 | Opens the Orientation Manager dialog: available (undocked) blocks listed by note index with add buttons, layout rows with per-chip reorder (◀ ▶ within row, ▲ ▼ across rows) and remove (un-dock only), add-row support, per-row percentage width controls (`.row-col-pct-input`) with "Equalize" reset button (`.btn-equalize-row`), and Save/Cancel committing `{ members, rows, rowRatios }` back to the container block. Escape/backdrop dismissible. |
-| `CloseOrientationModal()` | 355 - 368 | Removes the modal backdrop and its document key listener. |
-| `renderOrientationMemberRows(containerBlock, options = {})` | 369 - 491 | Renders a container's member rows in view/study mode — each row rendered with proportional column widths from `rowRatios` (`flex: ${share} ${share} 0%`), interactive draggable column splitters (`.orientation-col-splitter`) allowing live horizontal resizing per row (with double-click reset to equalize), per-member `figureInfo`/`eqInfo`/`prefix` from options, per-member view persistence (task checkboxes) via scoped onUpdate, and depth guard against circular nesting. |
+| `OpenOrientationModal(containerBlock, note = null, { onCommit = null } = {})` | 91 - 354 | Opens the Orientation Manager dialog: available (undocked) blocks listed by note index with add buttons, layout rows with per-chip reorder (◀ ▶ within row, ▲ ▼ across rows) and remove (un-dock only), add-row support, per-row percentage width controls (`.row-col-pct-input`) with "Equalize" reset button (`.btn-equalize-row`), and Save/Cancel committing `{ members, rows, rowRatios }` back to the container block. Escape/backdrop dismissible. |
+| `CloseOrientationModal()` | 356 - 363 | Removes the modal backdrop and its document key listener. |
+| `renderOrientationMemberRows(containerBlock, options = {})` | 370 - 491 | Renders a container's member rows in view/study mode — each row rendered with proportional column widths from `rowRatios` (`flex: ${share} ${share} 0%`), interactive draggable column splitters (`.orientation-col-splitter`) allowing live horizontal resizing per row (with double-click reset to equalize), per-member `figureInfo`/`eqInfo`/`prefix` from options, per-member view persistence (task checkboxes) via scoped onUpdate, and depth guard against circular nesting. |
 
 **Block_Textarea.js**
 
@@ -1616,15 +1642,16 @@ Inside `RenderLaTeXEditor`: `insertBlock(type, level, targetIndex)` (the "Add Bl
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
 | `createBlockTextarea(options)` | 47 - 106 | Creates and returns a smoothly resizable editor textarea element with soft text-wrapping, input/change/keydown listeners, and per-block undo/redo history attachment. |
-| `findFoldableBlocksTikz(text = '')` | 118 - 279 | Parses LaTeX/TikZ code to locate multiline foldable regions — `\begin{env}...\end{env}`, `{...}`, `[...]`, `(...)` — respecting escapes and `%` comments; feeds the code editor's fold gutter. |
-| `getFoldedDisplayLine(text, folds, cursorLine)` | 280 - 331 | Computes the collapsed placeholder rendering of folded regions (excluding the line under the caret so the active fold always shows its body). |
-| `ensureCodeEditorStyles()` | 332 - 477 | Injects (id-guarded) the full code-editor stylesheet: gutter, fold markers, drawer chrome, sticky-below-header focus mode, pop-out window framing. |
-| `createCodeEditor(options)` | 478 - 1190 | Creates an Obsidian/VS-Code grade code editor featuring multi-line Tab/Shift+Tab indentation with immediate undo snapshots, soft-wrapping without horizontal scroll, dynamic line-numbered gutter height synchronization via offscreen measurer, ResizeObserver adaptation, safe non-destructive multiline code folding for TikZ ({...}, [...], (...), \begin...\end), a folded-state Ctrl+C clipboard handler that maps the visible selection back onto the real code (never copies "..." placeholders), drawer collapse toggle, sticky-below-header editing (focus pins the editor under the app header; `overscroll-behavior: contain` keeps the wheel scrolling the code area, not the page), and a detachable writing area ("Pop out" moves gutter+textarea into a browser mini-window via `document.adoptNode` while typing keeps syncing to the main-window preview; Reattach button or popup-close poll restores it). |
+| `findFoldableBlocksTikz(text = '')` | 118 - 266 | Parses LaTeX/TikZ code to locate multiline foldable regions — `\begin{env}...\end{env}`, `{...}`, `[...]`, `(...)` — respecting escapes and `%` comments; feeds the code editor's fold gutter. |
+| `getFoldedDisplayLine(text, folds, cursorLine)` | 280 - 292 | Computes the collapsed placeholder rendering of folded regions (excluding the line under the caret so the active fold always shows its body). |
+| `ensureCodeEditorStyles()` | 332 - 476 | Injects (id-guarded) the full code-editor stylesheet: gutter, fold markers, drawer chrome, sticky-below-header focus mode, pop-out window framing. |
+| `createCodeEditor(options)` | 478 - 1189 | Creates an Obsidian/VS-Code grade code editor featuring multi-line Tab/Shift+Tab indentation with immediate undo snapshots, soft-wrapping without horizontal scroll, dynamic line-numbered gutter height synchronization via offscreen measurer, ResizeObserver adaptation, safe non-destructive multiline code folding for TikZ ({...}, [...], (...), \begin...\end), a folded-state Ctrl+C clipboard handler that maps the visible selection back onto the real code (never copies "..." placeholders), drawer collapse toggle, sticky-below-header editing (focus pins the editor under the app header; `overscroll-behavior: contain` keeps the wheel scrolling the code area, not the page), and a detachable writing area ("Pop out" moves gutter+textarea into a browser mini-window via `document.adoptNode` while typing keeps syncing to the main-window preview; Reattach button or popup-close poll restores it). |
 
 **Code_Block.js**
 
 | Import Location | Functions Imported | used in Functions |
 | :--- | :--- | :--- |
+| `../../04_Icons.js` | `Icon` | SVG icons (replaced emoji) |
 | `../../Writing_Engine/Code_Highlighter.js` | `highlightCode`, `ensureHighlightJsLoaded` | `renderCodeBlock()` |
 | `../../Writing_Engine/Block_History.js` | `attachBlockHistory`, `recordBlockSnapshot` | `renderCodeBlock()` |
 | `../../02_Utils.js` | `escapeHtml` | (Unused) |
@@ -1632,12 +1659,13 @@ Inside `RenderLaTeXEditor`: `insertBlock(type, level, targetIndex)` (the "Add Bl
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `renderCodeBlock(block, isEditing = false, onUpdate = null, options = {})` | 125 - 459 | Renders syntax-highlighted code block with language selection dropdown, custom title input, copy-to-clipboard button, live preview, and Tab/Shift+Tab indentation recorded as immediate undo snapshots. |
+| `renderCodeBlock(block, isEditing = false, onUpdate = null, options = {})` | 126 - 459 | Renders syntax-highlighted code block with language selection dropdown, custom title input, copy-to-clipboard button, live preview, and Tab/Shift+Tab indentation recorded as immediate undo snapshots. |
 
 **Equation_Block.js**
 
 | Import Location | Functions Imported | used in Functions |
 | :--- | :--- | :--- |
+| `../../04_Icons.js` | `Icon` | SVG icons (replaced emoji) |
 | `../../Writing_Engine/Math_Renderer.js` | `renderKatex` | `renderEquationBlock()` |
 | `../../Writing_Engine/Highlight_Sync.js` | `attachHighlightSync` | `renderEquationBlock()` |
 | `../../../00_Components/06_Color_Selector.js` | `CreateColorSelector` | `renderEquationBlock()` |
@@ -1647,7 +1675,7 @@ Inside `RenderLaTeXEditor`: `insertBlock(type, level, targetIndex)` (the "Add Bl
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `renderEquationBlock(block, isEditing = false, onUpdate = null, options = {})` | 21 - 373 | Renders standalone centered display LaTeX equation block with live KaTeX preview, alignment selector (left/center/right, `block.align`), `\label{name}` stripping before KaTeX (`\tag` passes through to KaTeX's native renderer for legacy files), label-gated numbering render (unlabeled → plain; single → (N); alignedGroup/memberSegments → (N.x) rows; parts → per-part (N.x) or grouped (N.x.y) rows, each badge carrying a `data-eq-badge` anchor for `\eqref{}` jumps), click-to-jump anchor (`id="eq-<blockId>"` + `data-eq-block-id`), error preview freeze during editing, border toggle, color selector (insertions recorded as immediate undo snapshots), integrated monospace code editor with line numbering, line spacing, AST highlight synchronization, and clipboard copy. |
+| `renderEquationBlock(block, isEditing = false, onUpdate = null, options = {})` | 22 - 40 | Renders standalone centered display LaTeX equation block with live KaTeX preview, alignment selector (left/center/right, `block.align`), `\label{name}` stripping before KaTeX (`\tag` passes through to KaTeX's native renderer for legacy files), label-gated numbering render (unlabeled → plain; single → (N); alignedGroup/memberSegments → (N.x) rows; parts → per-part (N.x) or grouped (N.x.y) rows, each badge carrying a `data-eq-badge` anchor for `\eqref{}` jumps), click-to-jump anchor (`id="eq-<blockId>"` + `data-eq-block-id`), error preview freeze during editing, border toggle, color selector (insertions recorded as immediate undo snapshots), integrated monospace code editor with line numbering, line spacing, AST highlight synchronization, and clipboard copy. |
 
 **Figure_Utils.js**
 
@@ -1706,8 +1734,8 @@ Inside `RenderLaTeXEditor`: `insertBlock(type, level, targetIndex)` (the "Add Bl
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `getGridTemplate(layout, colCount)` | 19 - 37 | Parses legacy ratio keys ('50-50', '33-33-33', '70-30', '25-25-25-25', …) into grid-template-columns values for single-row layouts. |
-| `renderMultiColumnBlock(block, isEditing = false, onUpdate = null, allNotes = [], options = {})` | 38 - 146 | Orientation container (reference model): reading/study view renders member rows via `renderOrientationMemberRows` with proportional column widths (`rowRatios`), live draggable column splitters between columns, and per-member rendering; edit mode renders a compact card (block/row summary, a "Reset Widths" button to equalize row ratios, and a Configure Layout button opening the Orientation Manager) while docked members stay editable in the main flow. Legacy `cols[]` data is migrated by `00_State.js`. |
+| `getGridTemplate(layout, colCount)` | 19 - 33 | Parses legacy ratio keys ('50-50', '33-33-33', '70-30', '25-25-25-25', …) into grid-template-columns values for single-row layouts. |
+| `renderMultiColumnBlock(block, isEditing = false, onUpdate = null, allNotes = [], options = {})` | 38 - 145 | Orientation container (reference model): reading/study view renders member rows via `renderOrientationMemberRows` with proportional column widths (`rowRatios`), live draggable column splitters between columns, and per-member rendering; edit mode renders a compact card (block/row summary, a "Reset Widths" button to equalize row ratios, and a Configure Layout button opening the Orientation Manager) while docked members stay editable in the main flow. Legacy `cols[]` data is migrated by `00_State.js`. |
 
 **Table_Block.js**
 
@@ -1722,8 +1750,8 @@ Inside `RenderLaTeXEditor`: `insertBlock(type, level, targetIndex)` (the "Add Bl
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `renderTableHtml(rawTable)` | 23 - 49 | Compiles raw table input (LaTeX Tabular or Markdown) into HTML markup via parseLatexTabular or parseMarkdownTable. |
-| `renderTableBlock(block, isEditing = false, onUpdate = null, options = {})` | 50 - 249 | Main table block renderer supporting live LaTeX/Markdown table preview, template browser modal, monospace code editor with line numbering, 1.6x line spacing, code folding, drawer collapse, highlight synchronization, and clipboard copy. |
+| `renderTableHtml(rawTable)` | 23 - 45 | Compiles raw table input (LaTeX Tabular or Markdown) into HTML markup via parseLatexTabular or parseMarkdownTable. |
+| `renderTableBlock(block, isEditing = false, onUpdate = null, options = {})` | 50 - 248 | Main table block renderer supporting live LaTeX/Markdown table preview, template browser modal, monospace code editor with line numbering, 1.6x line spacing, code folding, drawer collapse, highlight synchronization, and clipboard copy. |
 
 **Table_Templates.js**
 
@@ -1733,27 +1761,29 @@ Inside `RenderLaTeXEditor`: `insertBlock(type, level, targetIndex)` (the "Add Bl
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `GetCustomTableTemplates()` | 124 - 147 | Retrieves custom table templates saved in NotesState or localStorage. |
-| `GetAllTableTemplates()` | 148 - 158 | Returns combined list of built-in table presets (`BUILTIN_TABLE_TEMPLATES`, lines 8 - 123) and custom user templates. |
-| `SaveCustomTableTemplate(template)` | 159 - 195 | Saves a new custom table template into NotesState and localStorage. |
-| `DeleteCustomTableTemplate(id)` | 196 - 215 | Deletes a custom table template by ID from state and storage. |
+| `GetCustomTableTemplates()` | 124 - 143 | Retrieves custom table templates saved in NotesState or localStorage. |
+| `GetAllTableTemplates()` | 148 - 154 | Returns combined list of built-in table presets (`BUILTIN_TABLE_TEMPLATES`, lines 8 - 123) and custom user templates. |
+| `SaveCustomTableTemplate(template)` | 159 - 191 | Saves a new custom table template into NotesState and localStorage. |
+| `DeleteCustomTableTemplate(id)` | 196 - 214 | Deletes a custom table template by ID from state and storage. |
 
 **Table_Templates_Modal.js**
 
 | Import Location | Functions Imported | used in Functions |
 | :--- | :--- | :--- |
+| `../../04_Icons.js` | `Icon` | SVG icons (replaced emoji) |
 | `./Table_Templates.js` | `GetAllTableTemplates`, `SaveCustomTableTemplate`, `DeleteCustomTableTemplate` | `InitTableTemplatesLogic()` |
 | `../../02_Utils.js` | `escapeHtml` | `InitTableTemplatesLogic()` |
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `GetTableTemplatesModalHTML()` | 16 - 88 | Returns HTML markup for table template browser modal and template saving dialog. |
-| `InitTableTemplatesLogic(parentEl, options)` | 89 - 306 | Binds event listeners for filtering, previewing, inserting, saving, and deleting table templates. |
+| `GetTableTemplatesModalHTML()` | 17 - 85 | Returns HTML markup for table template browser modal and template saving dialog. |
+| `InitTableTemplatesLogic(parentEl, options)` | 90 - 306 | Binds event listeners for filtering, previewing, inserting, saving, and deleting table templates. |
 
 **Text_Block.js**
 
 | Import Location | Functions Imported | used in Functions |
 | :--- | :--- | :--- |
+| `../../04_Icons.js` | `Icon` | SVG icons (replaced emoji) |
 | `../../02_Utils.js` | `escapeHtml` | `renderTextBlock()` |
 | `../../../00_Components/06_Color_Selector.js` | `CreateColorSelector` | `renderTextBlock()` |
 | `../../Writing_Engine/Math_Renderer.js` | `renderKatex` | `renderTextBlock()` |
@@ -1766,7 +1796,7 @@ Inside `RenderLaTeXEditor`: `insertBlock(type, level, targetIndex)` (the "Add Bl
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `renderTextBlock(block, isEditing = false, onUpdate = null, allNotes = [], options = {})` | 69 - 1174 | Main rich text block component featuring permanent Live Preview mode, top floating window formatting dock (`#notes-text-floating-dock`) with streamlined color, text formatting, and bullet preset controls, in-place click-to-expand raw code, auto-collapse on navigating away, 5-icon block action toolbar, clean KaTeX-safe cut with a raw-block guard (cuts inside `data-is-raw-block` editors fall back to native behavior to protect the expanded surface), fully isolated raw block editors — the surface input pipeline (token hydration, bullet/heading conversion, cite autocomplete, DOM integrity) skips them, and their Enter/paste handlers insert literal newline text nodes because Chrome's `execCommand('insertText', '\n')` paragraph-splits OUT of nested editing hosts, cloning empty `data-is-raw-block` siblings, clean copy serialization (`serializeSelection`), context-aware single & multiline paste splitting and instant inline markdown token hydration, explicit undo snapshots via `recordClipboardSnapshot()` for all cut/paste DOM surgery, pure HTML/Unicode bullet markers, interactive checkboxes, and keyboard navigation. |
+| `renderTextBlock(block, isEditing = false, onUpdate = null, allNotes = [], options = {})` | 70 - 70 | Main rich text block component featuring permanent Live Preview mode, top floating window formatting dock (`#notes-text-floating-dock`) with streamlined color, text formatting, and bullet preset controls, in-place click-to-expand raw code, auto-collapse on navigating away, 5-icon block action toolbar, clean KaTeX-safe cut with a raw-block guard (cuts inside `data-is-raw-block` editors fall back to native behavior to protect the expanded surface), fully isolated raw block editors — the surface input pipeline (token hydration, bullet/heading conversion, cite autocomplete, DOM integrity) skips them, and their Enter/paste handlers insert literal newline text nodes because Chrome's `execCommand('insertText', '\n')` paragraph-splits OUT of nested editing hosts, cloning empty `data-is-raw-block` siblings, clean copy serialization (`serializeSelection`), context-aware single & multiline paste splitting and instant inline markdown token hydration, explicit undo snapshots via `recordClipboardSnapshot()` for all cut/paste DOM surgery, pure HTML/Unicode bullet markers, interactive checkboxes, and keyboard navigation. |
 
 **Tikz_Block.js**
 
@@ -1807,22 +1837,23 @@ Inside `RenderLaTeXEditor`: `insertBlock(type, level, targetIndex)` (the "Add Bl
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `GetCustomTikzTemplates()` | 122 - 147 | Retrieves all custom user TikZ templates from NotesState or localStorage. |
-| `GetAllTikzTemplates()` | 148 - 158 | Returns merged array of built-in TikZ template presets (`BUILTIN_TIKZ_TEMPLATES`, lines 8 - 121) and custom templates. |
-| `SaveCustomTikzTemplate(options)` | 159 - 199 | Saves a new custom TikZ template into NotesState and localStorage. |
-| `DeleteCustomTikzTemplate(templateId)` | 200 - 218 | Deletes a custom TikZ template by ID from state and storage. |
+| `GetCustomTikzTemplates()` | 122 - 143 | Retrieves all custom user TikZ templates from NotesState or localStorage. |
+| `GetAllTikzTemplates()` | 148 - 154 | Returns merged array of built-in TikZ template presets (`BUILTIN_TIKZ_TEMPLATES`, lines 8 - 121) and custom templates. |
+| `SaveCustomTikzTemplate(options)` | 159 - 195 | Saves a new custom TikZ template into NotesState and localStorage. |
+| `DeleteCustomTikzTemplate(templateId)` | 200 - 217 | Deletes a custom TikZ template by ID from state and storage. |
 
 **Tikz_Templates_Modal.js**
 
 | Import Location | Functions Imported | used in Functions |
 | :--- | :--- | :--- |
+| `../../04_Icons.js` | `Icon` | SVG icons (replaced emoji) |
 | `./Tikz_Templates.js` | `GetAllTikzTemplates`, `SaveCustomTikzTemplate`, `DeleteCustomTikzTemplate` | `InitTikzTemplatesLogic()` |
 | `../../02_Utils.js` | `escapeHtml` | `InitTikzTemplatesLogic()` |
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `GetTikzTemplatesModalHTML()` | 16 - 87 | Returns HTML markup for TikZ template browser modal and save template dialog. |
-| `InitTikzTemplatesLogic(parentEl, options)` | 88 - 305 | Binds event listeners for previewing, filtering, inserting, saving, and deleting TikZ templates. |
+| `GetTikzTemplatesModalHTML()` | 17 - 84 | Returns HTML markup for TikZ template browser modal and save template dialog. |
+| `InitTikzTemplatesLogic(parentEl, options)` | 89 - 305 | Binds event listeners for previewing, filtering, inserting, saving, and deleting TikZ templates. |
 
 ## B_Editor_View/01_Blocks/Text_Block
 **Text_Keyboard.js**
@@ -1837,12 +1868,12 @@ Inside `RenderLaTeXEditor`: `insertBlock(type, level, targetIndex)` (the "Add Bl
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
 | `getContainingLine`, `getLineRawText` | 16 | Re-exported from `./Text_Parser.js` for backwards compatibility. |
-| `renumberSubsequentListItems(startLineEl)` | 22 - 75 | Renumbers downstream ordered list items sequentially when an item is added, indented, or deleted. |
-| `checkAutoCollapseTokensNearCaret(options)` | 76 - 157 | Automatically converts Markdown and LaTeX tokens near caret (e.g. **bold**, \textbf{bold}, *italic*, `code`, $math$) into live formatted inline widgets. |
-| `checkAutoBulletConversion(options)` | 158 - 284 | Automatically detects list prefixes (e.g. - , * , 1. , [ ], or HTML/Unicode bullets •○■▸–➔✦◆) and heading markers (# to ######) and converts the line into a list item widget or styled heading with dimmed marker. |
-| `tryCollapseTokenAtCaretOnEnter(options)` | 285 - 498 | Handles Enter key behavior by collapsing uncollapsed tokens at or before the caret before inserting a new line. |
-| `handleTextBlockKeyDown(e, ctx)` | 499 - 1660 | Master keydown handler for text blocks managing Enter, Backspace (including empty \textbf{} deletion), Delete, multi-line Tab & Shift+Tab indentation/outdentation across selected lines, in-place raw block editor key isolation, \textbf{} space-collapse and empty wrapper jump-out, navigation shortcuts, live closing code fence compilation, opening code fence auto-completion, display math, horizontal rules, heading Enter/Backspace navigation, and solitary line / Line 1 unwrap protection. |
-| `scanAndCompileCompletedBlocks(liveSurface, editModeOptions, triggerUpdate)` | 1661 - 1839 | Scans and compiles any completed closed blocks (fenced code blocks, display math, horizontal rules, headings) that are not currently focused by the caret. |
+| `renumberSubsequentListItems(startLineEl)` | 22 - 73 | Renumbers downstream ordered list items sequentially when an item is added, indented, or deleted. |
+| `checkAutoCollapseTokensNearCaret(options)` | 76 - 102 | Automatically converts Markdown and LaTeX tokens near caret (e.g. **bold**, \textbf{bold}, *italic*, `code`, $math$) into live formatted inline widgets. |
+| `checkAutoBulletConversion(options)` | 158 - 283 | Automatically detects list prefixes (e.g. - , * , 1. , [ ], or HTML/Unicode bullets •○■▸–➔✦◆) and heading markers (# to ######) and converts the line into a list item widget or styled heading with dimmed marker. |
+| `tryCollapseTokenAtCaretOnEnter(options)` | 285 - 467 | Handles Enter key behavior by collapsing uncollapsed tokens at or before the caret before inserting a new line. |
+| `handleTextBlockKeyDown(e, ctx)` | 499 - 499 | Master keydown handler for text blocks managing Enter, Backspace (including empty \textbf{} deletion), Delete, multi-line Tab & Shift+Tab indentation/outdentation across selected lines, in-place raw block editor key isolation, \textbf{} space-collapse and empty wrapper jump-out, navigation shortcuts, live closing code fence compilation, opening code fence auto-completion, display math, horizontal rules, heading Enter/Backspace navigation, and solitary line / Line 1 unwrap protection. |
+| `scanAndCompileCompletedBlocks(liveSurface, editModeOptions, triggerUpdate)` | 1661 - 1837 | Scans and compiles any completed closed blocks (fenced code blocks, display math, horizontal rules, headings) that are not currently focused by the caret. |
 
 **Text_Block_Markdown.js**
 
@@ -1857,8 +1888,8 @@ Inside `RenderLaTeXEditor`: `insertBlock(type, level, targetIndex)` (the "Add Bl
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `CALLOUT_CONFIGS` | 26 - 165 | Obsidian callout presets, colors, and vector SVG icons (Note, Info, Todo, Tip, Hint, Important, Warning, Caution, Danger, Error, Bug, Success, Question, Example, Quote). |
-| `lexMarkdownBlocks(rawText)` | 166 - 382 | Tokenizes raw markdown into discrete blocks: fenced code blocks, display math ($$, single or multi-line), LaTeX environments (\begin{...}→display_math), horizontal rules, markdown tables, callouts, blockquotes, headings, tasks, and lines. |
+| `CALLOUT_CONFIGS` | 26 - 147 | Obsidian callout presets, colors, and vector SVG icons (Note, Info, Todo, Tip, Hint, Important, Warning, Caution, Danger, Error, Bug, Success, Question, Example, Quote). |
+| `lexMarkdownBlocks(rawText)` | 166 - 370 | Tokenizes raw markdown into discrete blocks: fenced code blocks, display math ($$, single or multi-line), LaTeX environments (\begin{...}→display_math), horizontal rules, markdown tables, callouts, blockquotes, headings, tasks, and lines. |
 | `createLiveBlockElement(blk, options)` | 383 - 604 | Renders ONE lexed markdown block into styled DOM: interactive task checkbox widgets (with `onCheckboxToggle` + `data-raw` bookkeeping; in reading mode the task text is wrapped in one `.obsidian-task-label` span so spaces around inline math survive the flex row), highlighted code blocks, KaTeX display math, tables, callouts, blockquotes, and lines; in edit (non-view) mode attaches click-to-reveal-raw handlers for code/math/table/callout/blockquote/horizontal-rule blocks (skipping copy buttons and anchor links). |
 | `renderObsidianMarkdown(markdownText, options)` | 613 - 668 | Thin orchestrator: lexes the raw text via `lexMarkdownBlocks` and appends each block's element from `createLiveBlockElement` into a font/line-height-configured container; view mode gets an "Empty text block" placeholder when empty. In view mode it wraps `onCheckboxToggle` so a task toggle passes the rebuilt markdown (lexed blocks' `raw` joined by `\n`, the toggled task having rewritten its own `raw`) to the caller — falling back to patching only the changed task line if the lexer would not round-trip — instead of the caller serializing the rendered view DOM (which dropped every newline). |
 
@@ -1872,22 +1903,22 @@ Inside `RenderLaTeXEditor`: `insertBlock(type, level, targetIndex)` (the "Add Bl
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `isBulletMathSymbol(mathCode)` | 10 - 22 | Determines whether a LaTeX math snippet represents a valid bullet symbol. |
-| `getSpacingValue(key)` / `getSpacingLabel(key)` | 29 - 38 | Line-spacing option accessors over `LINE_SPACING_OPTIONS` (CSS line-height multiplier / human-readable label). |
-| `getNumberForLineAtIndent(lineEl, targetIndent)` | 39 - 63 | Finds the previous numbered list item at the same indentation level to determine the next sequence number. |
-| `serializeElement(rootEl)` | 64 - 190 | Serializes rendered DOM line elements, inline widgets, and selection fragments back into a clean plain text/markdown string while accurately ignoring solitary/trailing BR placeholders and distinguishing inline text from block-level lines. |
-| `parseTextToFragment(text, options)` | 191 - 287 | Parses text into a DocumentFragment containing styled line elements, inline widgets (including LaTeX \textbf{bold}, \underline, \textcolor, \fig citations), and HTML formatting tags (<u>, <b>, <i>, <mark>, <code>). |
-| `renderSingleLineToDom(rawLine, options)` | 288 - 391 | Parses and renders a single line of text with styled headings (# with subtle dimmed marker), solid 1px dividers (---), bullet icons (HTML/Unicode •○■▸–➔✦◆ or standard markers), tasks, leading space data-indent extraction, inline math, HTML tags, and live widgets into a DOM <div>. |
-| `getContainingLine(node, rootEl, offset)` | 392 - 419 | Locates the containing top-level line element within rootEl for any DOM node or selection point, with root fallback and loose text node healing. |
-| `getLineRawText(node)` | 420 - 448 | Extracts raw markdown text from any DOM subtree or line element preserving data-raw tokens. |
-| `setCaretAtOffsetInLine(lineEl, targetCharOffset)` | 449 - 522 | Accurately positions the selection caret at a specific character offset within a rendered line element. |
-| `getLineCaretSplit(lineEl, anchorNode, anchorOffset)` | 523 - 597 | Splits a line's raw markdown text into beforeCaret and afterCaret strings at the anchor point. |
-| `serializeSelection(range, rootEl)` | 598 - 634 | Extracts clean, pure markdown from any selection range across single or multiple lines, eliminating KaTeX DOM/MathML leakage. |
-| `deleteSelectionAndHeal(range, rootEl, editModeOptions, triggerUpdate)` | 635 - 678 | Deletes a selection range cleanly across single or multiple lines, merging line boundaries and re-rendering to heal formatting. |
-| `childRawLength(node)` | 679 - 691 | Sums the raw text length of a DOM node's children (helper for caret offset mapping). |
-| `getRawCaretOffsetInSurface(surface, node, offset)` | 692 - 714 | Computes the raw-text caret offset inside a live/view surface for a DOM caret point — descends container wrappers, resolves live lines via `getLineCaretSplit`, snaps block-level raw elements to their raw end. |
-| `getRawOffsetFromPoint(x, y)` | 715 - 738 | Resolves a viewport point to the raw-text caret offset of the live/view surface under it (`caretRangeFromPoint`/`caretPositionFromPoint`); returns null when no caret/surface. |
-| `placeCaretAtRawOffset(surface, rawOffset, viewportY = null)` | 739 - 776 | Inverse mapping: places the editable caret at a raw offset (focusing with `preventScroll`) and scrolls the caret line to the original click's viewport Y so editing continues exactly where clicked. |
+| `isBulletMathSymbol(mathCode)` | 10 - 21 | Determines whether a LaTeX math snippet represents a valid bullet symbol. |
+| `getSpacingValue(key)` / `getSpacingLabel(key)` | 29 - 37 | Line-spacing option accessors over `LINE_SPACING_OPTIONS` (CSS line-height multiplier / human-readable label). |
+| `getNumberForLineAtIndent(lineEl, targetIndent)` | 39 - 62 | Finds the previous numbered list item at the same indentation level to determine the next sequence number. |
+| `serializeElement(rootEl)` | 64 - 189 | Serializes rendered DOM line elements, inline widgets, and selection fragments back into a clean plain text/markdown string while accurately ignoring solitary/trailing BR placeholders and distinguishing inline text from block-level lines. |
+| `parseTextToFragment(text, options)` | 191 - 195 | Parses text into a DocumentFragment containing styled line elements, inline widgets (including LaTeX \textbf{bold}, \underline, \textcolor, \fig citations), and HTML formatting tags (<u>, <b>, <i>, <mark>, <code>). |
+| `renderSingleLineToDom(rawLine, options)` | 288 - 387 | Parses and renders a single line of text with styled headings (# with subtle dimmed marker), solid 1px dividers (---), bullet icons (HTML/Unicode •○■▸–➔✦◆ or standard markers), tasks, leading space data-indent extraction, inline math, HTML tags, and live widgets into a DOM <div>. |
+| `getContainingLine(node, rootEl, offset)` | 392 - 415 | Locates the containing top-level line element within rootEl for any DOM node or selection point, with root fallback and loose text node healing. |
+| `getLineRawText(node)` | 420 - 444 | Extracts raw markdown text from any DOM subtree or line element preserving data-raw tokens. |
+| `setCaretAtOffsetInLine(lineEl, targetCharOffset)` | 449 - 518 | Accurately positions the selection caret at a specific character offset within a rendered line element. |
+| `getLineCaretSplit(lineEl, anchorNode, anchorOffset)` | 523 - 592 | Splits a line's raw markdown text into beforeCaret and afterCaret strings at the anchor point. |
+| `serializeSelection(range, rootEl)` | 598 - 629 | Extracts clean, pure markdown from any selection range across single or multiple lines, eliminating KaTeX DOM/MathML leakage. |
+| `deleteSelectionAndHeal(range, rootEl, editModeOptions, triggerUpdate)` | 635 - 675 | Deletes a selection range cleanly across single or multiple lines, merging line boundaries and re-rendering to heal formatting. |
+| `childRawLength(node)` | 679 - 684 | Sums the raw text length of a DOM node's children (helper for caret offset mapping). |
+| `getRawCaretOffsetInSurface(surface, node, offset)` | 692 - 709 | Computes the raw-text caret offset inside a live/view surface for a DOM caret point — descends container wrappers, resolves live lines via `getLineCaretSplit`, snaps block-level raw elements to their raw end. |
+| `getRawOffsetFromPoint(x, y)` | 715 - 732 | Resolves a viewport point to the raw-text caret offset of the live/view surface under it (`caretRangeFromPoint`/`caretPositionFromPoint`); returns null when no caret/surface. |
+| `placeCaretAtRawOffset(surface, rawOffset, viewportY = null)` | 739 - 775 | Inverse mapping: places the editable caret at a raw offset (focusing with `preventScroll`) and scrolls the caret line to the original click's viewport Y so editing continues exactly where clicked. |
 
 **Text_Widgets.js**
 
@@ -1901,7 +1932,7 @@ Inside `RenderLaTeXEditor`: `insertBlock(type, level, targetIndex)` (the "Add Bl
 | :--- | :--- | :--- |
 | *(module side effect)* | 10 - 157 | Injects the shared `#note-code-style` stylesheet once: inline code, widget vertical centering, and the **task checkbox** rules — the `.live-checkbox` wrapper is exactly one text line tall (`1lh`) with a `0.5em` right margin so the box is centred on the first line of the task text identically in edit (block line) and reading (flex row) mode; the box itself is a themed custom checkbox (`appearance: none`, `--card` fill, `--text-dim` border, `--accent` fill + white CSS tick when checked, `--accent-glow` focus ring), so it follows light/dark through the theme variables. |
 | `renderBulletIcon(prefix)` | 159 - 169 | Compiles and renders bullet icon markup for unordered, ordered, or custom LaTeX list markers. |
-| `createLiveWidget(type, raw, contentHtml, options)` | 171 - 367 | Creates live interactive inline DOM widgets with seamless text selection (select-text) for math ($...$), formatting (**bold**, *italic*, <u>underline</u>), code (`code`), or inert literal tokens (`littex`). `wikilink` (`[[Note]]` / `[[Note^blockRef]]`) renders a purple chip with a ¶index badge — click opens the draggable reading-mode popup (`window.openWikiNotePopup`, registered by `Wiki_Link_Popup.js`), Ctrl/Cmd+Click or middle-click opens the note in a new browser tab synchronously (keeps the user gesture so the popup blocker allows it), Alt+Click expands to raw. \fig, \eq, \cite, \href, \url function ONLY inside $...$ math (rendered by renderKatex preprocessing as real links/badges with data attrs for the delegated navigation/preview handlers); bare occurrences render as dim literal `littex` tokens. In edit mode a click on a widget expands it to raw text, except a click on the task checkbox input itself, which only toggles it (its `change` listener updates `data-raw` and calls `onUpdate`). |
+| `createLiveWidget(type, raw, contentHtml, options)` | 171 - 246 | Creates live interactive inline DOM widgets with seamless text selection (select-text) for math ($...$), formatting (**bold**, *italic*, <u>underline</u>), code (`code`), or inert literal tokens (`littex`). `wikilink` (`[[Note]]` / `[[Note^blockRef]]`) renders a purple chip with a ¶index badge — click opens the draggable reading-mode popup (`window.openWikiNotePopup`, registered by `Wiki_Link_Popup.js`), Ctrl/Cmd+Click or middle-click opens the note in a new browser tab synchronously (keeps the user gesture so the popup blocker allows it), Alt+Click expands to raw. \fig, \eq, \cite, \href, \url function ONLY inside $...$ math (rendered by renderKatex preprocessing as real links/badges with data attrs for the delegated navigation/preview handlers); bare occurrences render as dim literal `littex` tokens. In edit mode a click on a widget expands it to raw text, except a click on the task checkbox input itself, which only toggles it (its `change` listener updates `data-raw` and calls `onUpdate`). |
 
 **Cite_Autocomplete.js**
 
@@ -1912,15 +1943,15 @@ Inside `RenderLaTeXEditor`: `insertBlock(type, level, targetIndex)` (the "Add Bl
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `ensurePopup()` | 23 - 44 | Lazily creates the module-singleton caret-anchored suggestion popup element. |
-| `hideCiteAutocomplete()` | 45 - 51 | Closes and hides the citation autocomplete suggestion list. |
-| `readCiteContext(liveSurface)` | 52 - 81 | Inspects text before the caret for a `\cite{` trigger and returns the active key-query segment. |
-| `renderMatches(editModeOptions, hideKatexPill, triggerUpdate, liveSurface)` | 82 - 116 | Renders the caret-anchored popup listing library entries filtered in real time by key, author, and title. |
-| `highlightActive()` | 124 - 133 | Syncs the popup's active-row highlight and scroll-into-view during keyboard navigation. |
-| `acceptActive(liveSurface, editModeOptions, hideKatexPill, triggerUpdate)` | 134 - 159 | Inserts the selected citation key into the raw `\cite{...}` token and re-collapses the widget. |
-| `maybeShowCiteAutocomplete(liveSurface, editModeOptions, hideKatexPill, triggerUpdate)` | 160 - 189 | Entry point: shows/refreshes the floating autocomplete popup when the caret sits inside a `\cite{` token. |
-| `positionPopup(anchorRect)` | 190 - 216 | Viewport-clamped positioning of the popup above/below the caret anchor. |
-| `handleCiteAutocompleteKeydown(e, liveSurface, editModeOptions, hideKatexPill, triggerUpdate)` | 217 - 257 | Intercepts keyboard navigation (ArrowUp, ArrowDown, Enter, Tab, Escape) while the citation autocomplete popup is open. |
+| `ensurePopup()` | 23 - 43 | Lazily creates the module-singleton caret-anchored suggestion popup element. |
+| `hideCiteAutocomplete()` | 45 - 49 | Closes and hides the citation autocomplete suggestion list. |
+| `readCiteContext(liveSurface)` | 52 - 80 | Inspects text before the caret for a `\cite{` trigger and returns the active key-query segment. |
+| `renderMatches(editModeOptions, hideKatexPill, triggerUpdate, liveSurface)` | 82 - 115 | Renders the caret-anchored popup listing library entries filtered in real time by key, author, and title. |
+| `highlightActive()` | 124 - 132 | Syncs the popup's active-row highlight and scroll-into-view during keyboard navigation. |
+| `acceptActive(liveSurface, editModeOptions, hideKatexPill, triggerUpdate)` | 134 - 154 | Inserts the selected citation key into the raw `\cite{...}` token and re-collapses the widget. |
+| `maybeShowCiteAutocomplete(liveSurface, editModeOptions, hideKatexPill, triggerUpdate)` | 160 - 188 | Entry point: shows/refreshes the floating autocomplete popup when the caret sits inside a `\cite{` token. |
+| `positionPopup(anchorRect)` | 190 - 211 | Viewport-clamped positioning of the popup above/below the caret anchor. |
+| `handleCiteAutocompleteKeydown(e, liveSurface, editModeOptions, hideKatexPill, triggerUpdate)` | 217 - 256 | Intercepts keyboard navigation (ArrowUp, ArrowDown, Enter, Tab, Escape) while the citation autocomplete popup is open. |
 
 **Cite_Preview.js**
 
@@ -1932,7 +1963,7 @@ Inside `RenderLaTeXEditor`: `insertBlock(type, level, targetIndex)` (the "Add Bl
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `RegisterCitePreviewExtension(ext)` | 17 - 21 | Extensions add a line to the dock: `{ html(entry), onClick(event, entry) }` (J_Paper_PDFs: 📄 Open PDF); `dockEntry` = the entry shown. |
+| `RegisterCitePreviewExtension(ext)` | 18 - 20 | Extensions add a line to the dock: `{ html(entry), onClick(event, entry) }` (J_Paper_PDFs: 📄 Open PDF); `dockEntry` = the entry shown. |
 | `ensureDock()` | 27 - 59 | Lazily creates the shared floating preview dock element. |
 | `buildEntryHtml(entry, keysRaw)` | 61 - 108 | Renders an entry's metadata card: title, styled citation badge, authors, journal, volume/pages, year, URL/DOI link, and abstract. |
 | `showDockFor(citationEl, pin)` | 110 - 139 | Positions the dock adjacent to a hovered or pinned `.note-bib-citation` chip and fills it from the referenced Library entry. Keys resolve from the chip's `data-cite-keys` or the nearest `[data-cite-keys]` ancestor (in-math KaTeX badges nest class and data spans), split on whitespace/commas. |
@@ -1951,21 +1982,22 @@ Delegated document-level `mouseover`/`click` listeners (registered once, marker-
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `ensureWikiAcPopup()` / `hideWikiAutocomplete()` | 30 - 56 | Caret-anchored suggestion popup (module singleton) + state reset. |
-| `findNoteByName(name)` | 57 - 67 | Case-insensitive note lookup: exact title > slug > id > title startsWith. |
-| `blockSnippet(note, blockId)` / `blockRefFor(note, blockId)` | 68 - 77 | Build the ^block-ref suggestion list: block preview snippet and 1-based index/id resolution. |
-| `readWikiContext(liveSurface)` | 78 - 104 | Detects `[[query` / `[[Note^blockQuery` before the caret; resolves the target note for the `^` stage. |
-| `renderWikiAcMatches(...)` | 105 - 168 | Note list (title + folder) and block list (index, type, snippet) rendering. |
-| `highlightWikiAcActive()` | 169 - 178 | Active-row highlight + scroll sync during keyboard navigation. |
-| `acceptWikiAcActive(...)` | 179 - 215 | Note accept inserts `[[Title]]` with the caret inside (typing `^` opens the block list), block accept inserts the reference and auto-hydrates the widget via `checkAutoCollapseTokensNearCaret`. |
-| `positionWikiAcPopup(...)` | 216 - 242 | Viewport-clamped caret anchoring of the popup. |
-| `maybeShowWikiAutocomplete(...)` | 243 - 273 | Input-event entry point (skips raw block editors). |
-| `handleWikiAutocompleteKeydown(...)` | 274 - 313 | ArrowUp/Down navigation, Enter/Tab accept, Escape dismiss. |
+| `ensureWikiAcPopup()` / `hideWikiAutocomplete()` | 30 - 54 | Caret-anchored suggestion popup (module singleton) + state reset. |
+| `findNoteByName(name)` | 57 - 66 | Case-insensitive note lookup: exact title > slug > id > title startsWith. |
+| `blockSnippet(note, blockId)` / `blockRefFor(note, blockId)` | 68 - 75 | Build the ^block-ref suggestion list: block preview snippet and 1-based index/id resolution. |
+| `readWikiContext(liveSurface)` | 78 - 78 | Detects `[[query` / `[[Note^blockQuery` before the caret; resolves the target note for the `^` stage. |
+| `renderWikiAcMatches(...)` | 105 - 167 | Note list (title + folder) and block list (index, type, snippet) rendering. |
+| `highlightWikiAcActive()` | 169 - 177 | Active-row highlight + scroll sync during keyboard navigation. |
+| `acceptWikiAcActive(...)` | 179 - 195 | Note accept inserts `[[Title]]` with the caret inside (typing `^` opens the block list), block accept inserts the reference and auto-hydrates the widget via `checkAutoCollapseTokensNearCaret`. |
+| `positionWikiAcPopup(...)` | 216 - 237 | Viewport-clamped caret anchoring of the popup. |
+| `maybeShowWikiAutocomplete(...)` | 243 - 268 | Input-event entry point (skips raw block editors). |
+| `handleWikiAutocompleteKeydown(...)` | 274 - 312 | ArrowUp/Down navigation, Enter/Tab accept, Escape dismiss. |
 
 **Wiki_Link_Popup.js**
 
 | Import Location | Functions Imported | used in Functions |
 | :--- | :--- | :--- |
+| `../../../04_Icons.js` | `Icon` | SVG icons (replaced emoji) |
 | `../../../00_State.js` | `NotesState` | `findWikiTargetNote()`, `renderWikiNoteBody()` |
 | `../../../02_Utils.js` | `escapeHtml` | chip markup |
 | `../Block_Dispatcher.js` | `renderBlockContent` | `renderWikiNoteBody()` |
@@ -1974,14 +2006,14 @@ Delegated document-level `mouseover`/`click` listeners (registered once, marker-
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `wikiLinkTabUrl(noteId, blockRef)` | 23 - 29 | Builds the new-tab URL (`#Notes?id=…&goto=…`) used by Ctrl+Click and the panel's ↗ button. |
-| `findWikiTargetNote(noteId)` / `resolveWikiTargetBlock(note, blockRef)` | 30 - 46 | Popup-target resolution: case-insensitive note lookup and block-id-or-1-based-index block resolution. |
-| `ensureWikiNotePanel()` | 47 - 66 | Lazily creates the draggable reading-mode panel skeleton. |
-| `makeWikiNoteDraggable(panel)` | 67 - 92 | Pointer-based header drag with viewport clamping. |
-| `renderWikiNoteBody(note, blockRef)` | 93 - 153 | Renders every block via `renderBlockContent` in view mode with per-block figure/eq/prefix maps (activating the shared `setActive*` maps so in-block math badges resolve); `blockRef` (block id or 1-based index) scroll-into-views and pulses that block. |
-| `openWikiNotePopup(noteId, blockRef)` | 154 - 199 | Opens/refocuses the draggable reading-mode panel: header (drag + ↗ tab + ✕ close), body via `renderWikiNoteBody`. |
-| `closeWikiNotePopup()` | 200 - 202 | Hides the panel (Esc also closes). |
-| `onWikiAnchorClick(e)` | 207 - 213 | Delegated capture-phase handler for Link_Parser's `a.notes-wikilink[data-note-id]` anchors (callout/theorem blocks): plain left-click → `openWikiNotePopup`; Ctrl/Cmd/Shift/Alt/middle click falls through so the browser opens the `#Notes?id=…&goto=…` href in a new tab. |
+| `wikiLinkTabUrl(noteId, blockRef)` | 24 - 29 | Builds the new-tab URL (`#Notes?id=…&goto=…`) used by Ctrl+Click and the panel's ↗ button. |
+| `findWikiTargetNote(noteId)` / `resolveWikiTargetBlock(note, blockRef)` | 31 - 46 | Popup-target resolution: case-insensitive note lookup and block-id-or-1-based-index block resolution. |
+| `ensureWikiNotePanel()` | 48 - 66 | Lazily creates the draggable reading-mode panel skeleton. |
+| `makeWikiNoteDraggable(panel)` | 68 - 92 | Pointer-based header drag with viewport clamping. |
+| `renderWikiNoteBody(note, blockRef)` | 94 - 149 | Renders every block via `renderBlockContent` in view mode with per-block figure/eq/prefix maps (activating the shared `setActive*` maps so in-block math badges resolve); `blockRef` (block id or 1-based index) scroll-into-views and pulses that block. |
+| `openWikiNotePopup(noteId, blockRef)` | 155 - 199 | Opens/refocuses the draggable reading-mode panel: header (drag + ↗ tab + ✕ close), body via `renderWikiNoteBody`. |
+| `closeWikiNotePopup()` | 201 - 203 | Hides the panel (Esc also closes). |
+| `onWikiAnchorClick(e)` | 208 - 214 | Delegated capture-phase handler for Link_Parser's `a.notes-wikilink[data-note-id]` anchors (callout/theorem blocks): plain left-click → `openWikiNotePopup`; Ctrl/Cmd/Shift/Alt/middle click falls through so the browser opens the `#Notes?id=…&goto=…` href in a new tab. |
 | *(module side effect)* | 220 - 228 | Registers `window.openWikiNotePopup`, `window.closeWikiNotePopup`, `window.wikiLinkTabUrl` and binds `onWikiAnchorClick` once (`window.__WIKI_ANCHOR_CLICK_BOUND__`). Text_Widgets calls the popup through `window` so clicks stay synchronous and work in the flat standalone bundle (a dynamic `import()` of a module path cannot resolve there). Imported for side effects by `Notes.js`. |
 
 ## B_Editor_View/02_Sidebar
@@ -1989,14 +2021,15 @@ Delegated document-level `mouseover`/`click` listeners (registered once, marker-
 
 | Import Location | Functions Imported | used in Functions |
 | :--- | :--- | :--- |
+| `../../04_Icons.js` | `Icon` | SVG icons (replaced emoji) |
 | `../../00_State.js` | `SaveNotesState` | `OpenSidebarLogoModal()` |
 | `../../02_Utils.js` | `escapeHtml` | `CreateSidebarLogo()`, `GetLogoMarkup()`, `OpenSidebarLogoModal()` |
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `CreateSidebarLogo(note, onLogoChange = null, isEditMode = true)` | 14 - 58 | Renders the note's top sidebar logo banner and wires edit modal launch. |
-| `GetLogoMarkup(note)` | 59 - 89 | Generates HTML/SVG for the note logo based on type (auto gradient monogram, uploaded image data, or custom SVG code) and shape (square or circular). |
-| `OpenSidebarLogoModal(note, onSaveCallback = null)` | 90 - 322 | Displays interactive modal to customize logo appearance (type, shape, file upload, paste SVG code). |
+| `CreateSidebarLogo(note, onLogoChange = null, isEditMode = true)` | 15 - 58 | Renders the note's top sidebar logo banner and wires edit modal launch. |
+| `GetLogoMarkup(note)` | 60 - 89 | Generates HTML/SVG for the note logo based on type (auto gradient monogram, uploaded image data, or custom SVG code) and shape (square or circular). |
+| `OpenSidebarLogoModal(note, onSaveCallback = null)` | 91 - 322 | Displays interactive modal to customize logo appearance (type, shape, file upload, paste SVG code). |
 
 **02_Sidebar_TOC.js**
 
@@ -2010,7 +2043,7 @@ Delegated document-level `mouseover`/`click` listeners (registered once, marker-
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `CreateSidebarTOC(note, { isEditMode = true, onNavigate = null } = {})` | 18 - 267 | Assembles collapsible sidebar drawer with top note logo, section outline tree (H1, H2, H3), same-line prefix and title flex layout with hanging indent, inline math rendering, interactive drag-to-resize handle with localStorage persistence, universal 4px scrollbar, and header-offset smooth scrolling to blocks. |
+| `CreateSidebarTOC(note, { isEditMode = true, onNavigate = null } = {})` | 18 - 266 | Assembles collapsible sidebar drawer with top note logo, section outline tree (H1, H2, H3), same-line prefix and title flex layout with hanging indent, inline math rendering, interactive drag-to-resize handle with localStorage persistence, universal 4px scrollbar, and header-offset smooth scrolling to blocks. |
 
 **03_Sidebar_Toggle.js**
 
@@ -2020,8 +2053,8 @@ Delegated document-level `mouseover`/`click` listeners (registered once, marker-
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `GetSidebarToggleHTML()` | 6 - 18 | Returns circular button HTML for opening/closing the outline sidebar drawer. |
-| `InitSidebarToggleLogic()` | 19 - 34 | Attaches click listener to toggle the outline sidebar visibility and backdrop overlay. |
+| `GetSidebarToggleHTML()` | 6 - 17 | Returns circular button HTML for opening/closing the outline sidebar drawer. |
+| `InitSidebarToggleLogic()` | 19 - 33 | Attaches click listener to toggle the outline sidebar visibility and backdrop overlay. |
 
 ## B_Editor_View/03_Floating_ToolBar
 **01_Study_View_Toggle.js**
@@ -2032,9 +2065,9 @@ Delegated document-level `mouseover`/`click` listeners (registered once, marker-
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `GetStudyViewToggleHTML(isStudyMode = false)` | 6 - 16 | Returns button HTML markup and SVG for toggling between Edit Mode and Study View (clean read-only). |
-| `InitStudyViewToggleLogic(onToggle = null)` | 17 - 64 | Attaches click event to toggle URL hash query parameter (?view=study) and switches between Edit and Study views. |
-| `GetPencilToggleHTML` / `InitPencilToggleLogic` | 65 - 67 | Backward-compatibility aliases. |
+| `GetStudyViewToggleHTML(isStudyMode = false)` | 6 - 15 | Returns button HTML markup and SVG for toggling between Edit Mode and Study View (clean read-only). |
+| `InitStudyViewToggleLogic(onToggle = null)` | 17 - 62 | Attaches click event to toggle URL hash query parameter (?view=study) and switches between Edit and Study views. |
+| `GetPencilToggleHTML` / `InitPencilToggleLogic` | 65 - 66 | Backward-compatibility aliases. |
 
 **02_Note_Fonts.js**
 
@@ -2044,9 +2077,9 @@ Delegated document-level `mouseover`/`click` listeners (registered once, marker-
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `ensureFontMenuStyles()` | 9 - 26 | Injects (id-guarded) CSS for the font family popup menu options. |
-| `GetNoteFontsHTML(currentFont = 'serif')` | 27 - 55 | Renders a pure SVG icon trigger button (typography glyph) with a hidden popup menu listing the visible `GLOBAL_FONT_FAMILIES`, each with label + live "Aa" preview in its own font stack; active font pre-highlighted. |
-| `InitNoteFontsLogic(onFontChange)` | 56 - 84 | Binds the icon trigger toggle, outside-click dismissal, and option clicks (active highlight + `onFontChange(key)`). |
+| `ensureFontMenuStyles()` | 9 - 25 | Injects (id-guarded) CSS for the font family popup menu options. |
+| `GetNoteFontsHTML(currentFont = 'serif')` | 27 - 54 | Renders a pure SVG icon trigger button (typography glyph) with a hidden popup menu listing the visible `GLOBAL_FONT_FAMILIES`, each with label + live "Aa" preview in its own font stack; active font pre-highlighted. |
+| `InitNoteFontsLogic(onFontChange)` | 56 - 83 | Binds the icon trigger toggle, outside-click dismissal, and option clicks (active highlight + `onFontChange(key)`). |
 
 **03_Font_Size.js**
 
@@ -2056,14 +2089,15 @@ Delegated document-level `mouseover`/`click` listeners (registered once, marker-
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `ensureSizeMenuStyles()` | 9 - 26 | Injects (id-guarded) CSS for the font size popup menu options. |
-| `GetFontSizeHTML(currentSize = 'medium')` | 27 - 57 | Renders a pure SVG icon trigger button (Aa glyph) with a hidden popup menu listing the visible `GLOBAL_FONT_SIZES`, each with label + live "A" preview at its own size; active size pre-highlighted. |
-| `InitFontSizeLogic(onSizeChange)` | 58 - 86 | Binds the icon trigger toggle, outside-click dismissal, and option clicks (active highlight + `onSizeChange(key)`). |
+| `ensureSizeMenuStyles()` | 9 - 25 | Injects (id-guarded) CSS for the font size popup menu options. |
+| `GetFontSizeHTML(currentSize = 'medium')` | 27 - 56 | Renders a pure SVG icon trigger button (Aa glyph) with a hidden popup menu listing the visible `GLOBAL_FONT_SIZES`, each with label + live "A" preview at its own size; active size pre-highlighted. |
+| `InitFontSizeLogic(onSizeChange)` | 58 - 85 | Binds the icon trigger toggle, outside-click dismissal, and option clicks (active highlight + `onSizeChange(key)`). |
 
 **04_Macros_Modal.js**
 
 | Import Location | Functions Imported | used in Functions |
 | :--- | :--- | :--- |
+| `../../04_Icons.js` | `Icon` | SVG icons (replaced emoji) |
 | `../../00_State.js` | `NotesState`, `SaveNotesState`, `DEFAULT_GLOBAL_MACROS` | `OpenMacrosModal()` |
 | `../../../00_Components/06_Color_Selector.js` | `CreateColorSelector` | `OpenMacrosModal()` |
 
@@ -2078,9 +2112,9 @@ Delegated document-level `mouseover`/`click` listeners (registered once, marker-
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `ensureCiteOptionStyles()` | 13 - 34 | Injects (id-guarded) CSS for the citation style option buttons. |
-| `GetCiteStyleOptionsHTML()` | 35 - 51 | Renders the three citation style option buttons (`numeric` / `authoryear` / `authortitle`) with active highlighting — mounted inside the toolbar Numbering popup's `\cite{}` section. |
-| `InitCiteStyleOptions(sectionEl, onStyleChange = null)` | 52 - 63 | Binds option clicks: persists via `SetCitationStyle()`, updates active state, and fires the re-render callback. |
+| `ensureCiteOptionStyles()` | 13 - 32 | Injects (id-guarded) CSS for the citation style option buttons. |
+| `GetCiteStyleOptionsHTML()` | 35 - 49 | Renders the three citation style option buttons (`numeric` / `authoryear` / `authortitle`) with active highlighting — mounted inside the toolbar Numbering popup's `\cite{}` section. |
+| `InitCiteStyleOptions(sectionEl, onStyleChange = null)` | 52 - 62 | Binds option clicks: persists via `SetCitationStyle()`, updates active state, and fires the re-render callback. |
 
 **06_Equation_Numbering.js**
 
@@ -2090,9 +2124,9 @@ Delegated document-level `mouseover`/`click` listeners (registered once, marker-
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `ensureEqOptionStyles()` | 17 - 45 | Injects (id-guarded) CSS for the level pickers, style chips, and the composite format preview. |
-| `GetEqNumberingOptionsHTML(note = null)` | 50 - 72 | Renders the `\eqref{}` options inside the toolbar Numbering popup: a live composite format preview (`1.1`, `1.a.i`, …) plus three level rows (Level 1/2/3), each with numeric / alphabetic / alphabetic_small / roman / roman_small chips, active style pre-highlighted from `note.equationNumbering`. |
-| `InitEqNumberingOptions(note, sectionEl, onChange = null)` | 73 - 94 | Binds style chips: writes `note.equationNumbering = { level1, level2, level3 }`, updates active states + preview, fires the re-render callback (editor bumps the KaTeX macro version so in-math badges re-bake). |
+| `ensureEqOptionStyles()` | 17 - 44 | Injects (id-guarded) CSS for the level pickers, style chips, and the composite format preview. |
+| `GetEqNumberingOptionsHTML(note = null)` | 50 - 70 | Renders the `\eqref{}` options inside the toolbar Numbering popup: a live composite format preview (`1.1`, `1.a.i`, …) plus three level rows (Level 1/2/3), each with numeric / alphabetic / alphabetic_small / roman / roman_small chips, active style pre-highlighted from `note.equationNumbering`. |
+| `InitEqNumberingOptions(note, sectionEl, onChange = null)` | 73 - 93 | Binds style chips: writes `note.equationNumbering = { level1, level2, level3 }`, updates active states + preview, fires the re-render callback (editor bumps the KaTeX macro version so in-math badges re-bake). |
 
 **07_Figure_Numbering.js**
 
@@ -2102,9 +2136,9 @@ Delegated document-level `mouseover`/`click` listeners (registered once, marker-
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `ensureFigOptionStyles()` | 22 - 43 | Injects (id-guarded) CSS for the figure numbering option buttons. |
-| `GetFigureNumberingOptionsHTML(note = null)` | 44 - 61 | Renders the five figure numbering style options (`FIG_STYLE_LABELS`) + "Show captions" checkbox row — mounted inside the toolbar Numbering popup's `\Fig{}` section. |
-| `InitFigureNumberingOptions(note, sectionEl, onChange = null)` | 62 - 83 | Binds option clicks (persisting `note.figureNumbering`) and the captions checkbox (persisting `note.showFigureCaptions`), firing the re-render callback. |
+| `ensureFigOptionStyles()` | 22 - 41 | Injects (id-guarded) CSS for the figure numbering option buttons. |
+| `GetFigureNumberingOptionsHTML(note = null)` | 44 - 59 | Renders the five figure numbering style options (`FIG_STYLE_LABELS`) + "Show captions" checkbox row — mounted inside the toolbar Numbering popup's `\Fig{}` section. |
+| `InitFigureNumberingOptions(note, sectionEl, onChange = null)` | 62 - 82 | Binds option clicks (persisting `note.figureNumbering`) and the captions checkbox (persisting `note.showFigureCaptions`), firing the re-render callback. |
 
 ## C_Graph_View
 
@@ -2119,7 +2153,7 @@ Physics-based knowledge graph: **Groups (folders) → membership links → Notes
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
 | `GRAPH_MODEL_*` constants | 8 - 18 | Fixed orb radii (groups 1.2× a note, notes 11 — sizes never vary) and the 8-member limit before a shared-tag fan-out chains instead of pair-linking. |
-| `BuildGraphModel(notes, folders)` | 19 - 97 | Builds `{nodes, links, groupNodes, noteNodes}`: one group node per folder name (default `General`), one note node per note (duplicate ids from cache recovery are guarded), one `member` link per note (membership is data-driven, never positional — dragging cannot change groups), and deduplicated `tag` links between notes sharing tags (multiple shared tags collapse into ONE edge). |
+| `BuildGraphModel(notes, folders)` | 19 - 96 | Builds `{nodes, links, groupNodes, noteNodes}`: one group node per folder name (default `General`), one note node per note (duplicate ids from cache recovery are guarded), one `member` link per note (membership is data-driven, never positional — dragging cannot change groups), and deduplicated `tag` links between notes sharing tags (multiple shared tags collapse into ONE edge). |
 
 **Graph_Physics.js**
 
@@ -2130,12 +2164,13 @@ Physics-based knowledge graph: **Groups (folders) → membership links → Notes
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
 | `GRAPH_SIM_*` constants | 12 - 29 | Alpha cooling (0.02 decay ≈ 300 ticks to rest), velocity decay 0.85, repulsion charges & 520u cutoff, springs (member 130/0.09 stiff, tag 210/0.018 loose), weak centering gravity, collision padding 14u. |
-| `CreateGraphSimulation(nodes, links)` | 30 - 119 | Returns `{step(), wake(strength), alpha}`: O(n²) mutual repulsion with distance cutoff, springs (membership stiff; shared-tag loose and stretchy — never breaking), weak gravity, velocity integration honoring `pinned` (drag), hard collision separation so orbs never overlap, alpha cooling to a stable, oscillation-free rest. |
+| `CreateGraphSimulation(nodes, links)` | 30 - 118 | Returns `{step(), wake(strength), alpha}`: O(n²) mutual repulsion with distance cutoff, springs (membership stiff; shared-tag loose and stretchy — never breaking), weak gravity, velocity integration honoring `pinned` (drag), hard collision separation so orbs never overlap, alpha cooling to a stable, oscillation-free rest. |
 
 **Graph_View.js**
 
 | Import Location | Functions Imported | used in Functions |
 | :--- | :--- | :--- |
+| `../04_Icons.js` | `Icon` | SVG icons (replaced emoji) |
 | `../00_State.js` | `NotesState` | `renderGraphView()` |
 | `./Graph_Data.js` | `BuildGraphModel` | `renderGraphView()` |
 | `./Graph_Physics.js` | `CreateGraphSimulation` | `renderGraphView()` |
@@ -2143,6 +2178,6 @@ Physics-based knowledge graph: **Groups (folders) → membership links → Notes
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
 | `GRAPH_VIEW_*` constants | 17 - 28 | Zoom clamps (0.12–4), label metrics (12/13px world-unit fonts, 150w wrap, max 4 lines), label hide threshold (scale 0.35), hub accent colors. |
-| `GRAPH_VIEW_Hue(name)` | 29 - 35 | Deterministic per-folder hue (FNV-1a hash × golden angle) driving all derived node colors; theme lightness adapts on `data-theme` change. |
-| `GRAPH_VIEW_WrapText(ctx, title, maxWidth, maxLines)` | 36 - 59 | Word-wraps titles for canvas labels (ellipsis on the final allowed line); orb size is never affected by title length. |
-| `renderGraphView()` | 60 - 472 | Mounts the graph canvas: seeded ring layout, theme palette re-derived from group hues on `data-theme` mutation; draws membership links (subtle, always visible) behind shared-tag links behind orbs behind wrapped labels; screen-space label de-overlap once settled; camera re-fits after settle + label displacement so nothing clips; pointer interaction — drag groups/notes (pinned while held, manual position kept on release, surroundings keep adapting via `wake`), background pan, cursor-anchored wheel zoom, hover highlight with unrelated-element dimming; single click intentionally inert, double-click opens a note (`#Notes?id=…`) or focuses a group cluster; ⛶ Center/Fit computes the graph bounding box and sets a dynamic zoom %; ResizeObserver + full teardown on DOM detach. |
+| `GRAPH_VIEW_Hue(name)` | 30 - 35 | Deterministic per-folder hue (FNV-1a hash × golden angle) driving all derived node colors; theme lightness adapts on `data-theme` change. |
+| `GRAPH_VIEW_WrapText(ctx, title, maxWidth, maxLines)` | 37 - 59 | Word-wraps titles for canvas labels (ellipsis on the final allowed line); orb size is never affected by title length. |
+| `renderGraphView()` | 61 - 472 | Mounts the graph canvas: seeded ring layout, theme palette re-derived from group hues on `data-theme` mutation; draws membership links (subtle, always visible) behind shared-tag links behind orbs behind wrapped labels; screen-space label de-overlap once settled; camera re-fits after settle + label displacement so nothing clips; pointer interaction — drag groups/notes (pinned while held, manual position kept on release, surroundings keep adapting via `wake`), background pan, cursor-anchored wheel zoom, hover highlight with unrelated-element dimming; single click intentionally inert, double-click opens a note (`#Notes?id=…`) or focuses a group cluster; ⛶ Center/Fit computes the graph bounding box and sets a dynamic zoom %; ResizeObserver + full teardown on DOM detach. |

@@ -93,7 +93,7 @@ export const BLOCK_DEFINITIONS = [
   {
     type: 'image',
     label: 'Image',
-    shortLabel: '🖼',
+    shortLabel: 'Img',
     badge: 'Media',
     icon: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>`,
     description: 'Linked or uploaded graphic with caption',

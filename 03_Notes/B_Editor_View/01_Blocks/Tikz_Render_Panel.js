@@ -106,8 +106,8 @@ export function createTikzRenderPanel(block, { fitPercent = 100, hasBorder = fal
     const code = currentCode().trim();
     if (lastError) {
       const head = block.svg
-        ? '⚠ Render failed — showing the last saved diagram.'
-        : '⚠ Render failed — nothing could be drawn.';
+        ? 'Render failed — showing the last saved diagram.'
+        : 'Render failed — nothing could be drawn.';
       setStatus(block.svg ? 'warn' : 'error',
         `<strong>${head}</strong><pre>${escapeHtml(lastError)}</pre>${unavailableNote(code)}`,
         { label: '↻ Retry', onClick: () => compile({ force: true }) });

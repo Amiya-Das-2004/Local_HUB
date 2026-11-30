@@ -16,7 +16,7 @@ if (typeof document !== 'undefined' && !document.getElementById('note-menu-style
   const style = document.createElement('style');
   style.id = 'note-menu-styles';
   style.textContent = `
-    .nm-menu { position: fixed; z-index: 125; min-width: 200px; padding: 5px; border-radius: 11px; border: 1px solid var(--border, #2a2e40);
+    .nm-menu { position: fixed; z-index: 150; min-width: 200px; padding: 5px; border-radius: 11px; border: 1px solid var(--border, #2a2e40);
       background: var(--card, #1c1f2e); color: var(--text, #e8eaf2); box-shadow: 0 16px 40px rgba(0,0,0,0.45); font-size: 12.5px; }
     .nm-menu button { display: block; width: 100%; text-align: left; padding: 7px 9px; border: 0; border-radius: 7px; background: transparent;
       color: inherit; font: inherit; cursor: pointer; }

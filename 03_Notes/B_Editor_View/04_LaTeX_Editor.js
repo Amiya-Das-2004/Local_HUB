@@ -25,6 +25,7 @@ import { setActiveNoteContext, setActiveFigureTagMap, setActiveEquationTagMap, s
 import { setActiveTikzNoteContext } from '../Writing_Engine/Tikz_Engine/Tikz_Renderer.js';
 import { AttachBlockSelection, SetBlockEditorContext, ClearBlockEditorContext, RefreshBlockSelectionMarks } from '../E_Note_Ops/06_Block_Selection.js';
 import '../E_Note_Ops/09_Block_Selection_Bar.js';
+import { Icon } from '../04_Icons.js';
 
 export function RenderLaTeXEditor(container, noteId, isEditMode = true) {
   if (!container) return;
@@ -182,7 +183,7 @@ export function RenderLaTeXEditor(container, noteId, isEditMode = true) {
           <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
           <span>Insert Block ${targetIndex < (note.blocks || []).length ? `at Position #${targetIndex + 1}` : 'at End of Document'}</span>
         </span>
-        <button type="button" class="close-selector-btn text-[var(--text-dim)] hover:text-red-400 text-xs px-1.5 py-0.5 rounded transition-colors cursor-pointer" title="Cancel">✕</button>
+        <button type="button" class="close-selector-btn text-[var(--text-dim)] hover:text-red-400 text-xs px-1.5 py-0.5 rounded transition-colors cursor-pointer" title="Cancel">${Icon('x', { size: 13 })}</button>
       </div>
       <div class="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-9 gap-1.5">
         ${BLOCK_DEFINITIONS.map(def => `

@@ -66,7 +66,7 @@ function buildEntryHtml(entry, keysRaw) {
           <code class="text-xs font-bold text-amber-400">${escapeHtml(keysRaw)}</code>
           <span class="text-[10px] px-1.5 py-0.5 rounded border border-amber-500/40 text-amber-400 uppercase">unresolved</span>
         </div>
-        <div class="text-[11px] text-[var(--text-secondary,#a0a4b8)]">No library entry with this citation key. Open the 📚 Library to add it.</div>
+        <div class="text-[11px] text-[var(--text-secondary,#a0a4b8)]">No library entry with this citation key. Open the Library to add it.</div>
       </div>`;
   }
 

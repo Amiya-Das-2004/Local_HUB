@@ -12,6 +12,7 @@
 import { OnBlockSelectionChange, GetSelectedBlockIds, ClearBlockSelection, GetBlockEditorContext } from './06_Block_Selection.js';
 import { CopySelectedBlocks, CutSelectedBlocks, DuplicateSelectedBlocks, DeleteSelectedBlocks, MoveSelectedBlocksToNote, PasteBlocksFromClipboard } from './08_Block_Operations.js';
 import { ClipboardTextMatchesBlocks, GetBlockClipboard } from './07_Block_Clipboard.js';
+import { Icon } from '../04_Icons.js';
 
 if (typeof document !== 'undefined' && !document.getElementById('block-selection-bar-styles')) {
   const style = document.createElement('style');
@@ -48,7 +49,7 @@ function renderBlockSelectionBar(ids) {
       <button type="button" data-op="move" title="Move to another note">Move to note…</button>
       <button type="button" data-op="delete" class="bsel-danger" title="Delete (Del)">Delete</button>
       <span class="bsel-sep"></span>
-      <button type="button" data-op="clear" title="Clear selection (Esc)">✕</button>`;
+      <button type="button" data-op="clear" title="Clear selection (Esc)">${Icon('x', { size: 14 })}</button>`;
     blockBarEl.addEventListener('click', (e) => {
       const op = e.target.closest('[data-op]')?.getAttribute('data-op');
       if (op === 'copy') CopySelectedBlocks();

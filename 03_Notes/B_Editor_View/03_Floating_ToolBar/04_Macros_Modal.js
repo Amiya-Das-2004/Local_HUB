@@ -14,6 +14,7 @@
 import { NotesState, SaveNotesState, DEFAULT_GLOBAL_MACROS } from '../../00_State.js';
 import { CreateColorSelector } from '../../../00_Components/06_Color_Selector.js';
 import { bumpKatexMacroVersion } from '../../Writing_Engine/Math_Renderer.js';
+import { Icon } from '../../04_Icons.js';
 
 export function OpenMacrosModal({ onSave = null } = {}) {
   // Remove any existing macros modal
@@ -32,7 +33,7 @@ export function OpenMacrosModal({ onSave = null } = {}) {
   // Create Modal Backdrop
   const backdrop = document.createElement('div');
   backdrop.id = 'notes-macros-modal-backdrop';
-  backdrop.className = 'fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 select-none transition-opacity duration-200 animate-fadeIn';
+  backdrop.className = 'fixed inset-0 z-[200] bg-black/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 select-none transition-opacity duration-200 animate-fadeIn';
 
   // Modal Dialog Container
   const modal = document.createElement('div');
@@ -57,7 +58,7 @@ export function OpenMacrosModal({ onSave = null } = {}) {
 
       <!-- Far Right: Close Button -->
       <button type="button" class="btn-close-modal w-7 h-7 rounded-lg border border-[var(--border)] hover:bg-[var(--card-hover)] flex items-center justify-center text-xs transition-colors text-[var(--text-secondary)] hover:text-[var(--text)] flex-shrink-0 cursor-pointer" title="Close">
-        ✕
+        ${Icon('x', { size: 14 })}
       </button>
     </div>
 
@@ -71,7 +72,7 @@ export function OpenMacrosModal({ onSave = null } = {}) {
 
       <!-- Tab 2: TikZ Macros -->
       <button type="button" class="tab-btn tab-btn-tikz flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-t-lg border-t-2 transition-all cursor-pointer" title="TikZ Diagram Styles & Preamble (TikZJax)">
-        <span class="text-purple-400 font-bold text-sm leading-none">🎨</span>
+        <span class="text-purple-400 leading-none">${Icon('palette', { size: 14 })}</span>
         <span>TikZ Macros & Styles</span>
       </button>
     </div>

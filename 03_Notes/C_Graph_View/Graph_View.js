@@ -13,6 +13,7 @@
 import { NotesState } from '../00_State.js';
 import { BuildGraphModel } from './Graph_Data.js';
 import { CreateGraphSimulation } from './Graph_Physics.js';
+import { Icon } from '../04_Icons.js';
 
 const GRAPH_VIEW_MIN_SCALE = 0.12;
 const GRAPH_VIEW_MAX_SCALE = 4;
@@ -109,7 +110,7 @@ export function renderGraphView() {
   controls.innerHTML = `
     <button class="notes-ghost-btn text-xs w-8 h-8 p-0 flex items-center justify-center font-bold" id="zoomInBtn" title="Zoom In">+</button>
     <button class="notes-ghost-btn text-xs w-8 h-8 p-0 flex items-center justify-center font-bold" id="zoomOutBtn" title="Zoom Out">&minus;</button>
-    <button class="notes-ghost-btn text-xs w-8 h-8 p-0 flex items-center justify-center" id="fitGraphBtn" title="Center / Fit Graph">⛶</button>
+    <button class="notes-ghost-btn text-xs w-8 h-8 p-0 flex items-center justify-center" id="fitGraphBtn" title="Center / Fit Graph">${Icon('maximize', { size: 15 })}</button>
   `;
   container.appendChild(controls);
 

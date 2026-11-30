@@ -49,6 +49,7 @@ import {
   createLiveBlockElement,
   lexMarkdownBlocks
 } from './Text_Block/Text_Block_Markdown.js';
+import { Icon } from '../../04_Icons.js';
 
 // Re-export parser, widget, and markdown utilities for full backward compatibility
 export {
@@ -963,7 +964,7 @@ export function renderTextBlock(
             <span class="w-4 text-center font-bold text-purple-400">${renderBulletIcon(opt.prefix)}</span>
             <span>${escapeHtml(opt.label)}</span>
           </div>
-          ${isSelected ? '<span class="text-xs text-purple-400">✓</span>' : ''}
+          ${isSelected ? `<span class="text-xs text-purple-400">${Icon('check', { size: 12 })}</span>` : ''}
         </button>
       `;
     });

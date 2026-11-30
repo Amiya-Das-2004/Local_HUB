@@ -20,6 +20,7 @@ import {
   getAuthorSurnames,
   libraryEntryFromParsed
 } from './Writing_Engine/BibTeX_Parser.js';
+import { Icon } from './04_Icons.js';
 
 // ---------------------------------------------------------------------------
 // State CRUD
@@ -127,9 +128,74 @@ export function ImportBibtexToLibrary(rawBibtex) {
 // ---------------------------------------------------------------------------
 // Extensions (e.g. J_Paper_PDFs/): extra bar, per-entry buttons / badges — registered by the
 // feature module itself, so the library does not import it.
-//   { barHTML(ctx), entryBadgeHTML(entry), entryActionsHTML(entry), wire(ctx), onOpen(ctx) }
+//   { barHTML(ctx), entryStatusHTML(entry), entryPrimaryHTML(entry), entryMenuItems(entry, ctx),
+//     wire(ctx), onOpen(ctx) }   — entryMenuItems → [{ label, icon, danger, run } | 'sep'] (⋯ menu)
 //   ctx = { backdrop, listEl, refresh(), commit() }
 // ---------------------------------------------------------------------------
+
+if (typeof document !== 'undefined' && !document.getElementById('library-modal-styles')) {
+  const style = document.createElement('style');
+  style.id = 'library-modal-styles';
+  style.textContent = `
+    .lib-style-select option { background: var(--card, #1c1f2e); color: var(--text, #e8eaf2); }
+    .lib-entry { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; margin: 0 2px 6px; border-radius: 12px;
+      border: 1px solid var(--border, #2a2e40); background: var(--surface, #181b27); transition: border-color .15s, background .15s; }
+    .lib-entry:hover { border-color: var(--accent, #8b6dff); }
+    .lib-entry-top { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
+    .lib-entry-key { font: 700 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--accent, #8b6dff); }
+    .lib-entry-type { font-size: 10px; padding: 1px 6px; border-radius: 6px; border: 1px solid; text-transform: uppercase; letter-spacing: .03em; }
+    .lib-entry-actions { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+    .lib-entry-title { font-size: 13.5px; line-height: 1.35; color: var(--text, #e8eaf2); }
+    .lib-entry-meta { font-size: 11.5px; line-height: 1.4; color: var(--text-secondary, #a0a4b8); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .lib-more { width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--border, #2a2e40); background: transparent; color: var(--text-secondary, #a0a4b8);
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+    .lib-more:hover { color: var(--accent, #8b6dff); border-color: var(--accent, #8b6dff); }
+    .lib-menu { position: fixed; z-index: 300; min-width: 190px; padding: 5px; border-radius: 11px; border: 1px solid var(--border, #2a2e40);
+      background: var(--card, #1c1f2e); color: var(--text, #e8eaf2); box-shadow: 0 16px 40px rgba(0,0,0,.45); font-size: 12.5px; }
+    .lib-menu button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 7px 9px; border: 0; border-radius: 7px;
+      background: transparent; color: inherit; font: inherit; cursor: pointer; }
+    .lib-menu button:hover { background: var(--accent-soft, rgba(139,109,255,.12)); color: var(--accent, #8b6dff); }
+    .lib-menu button.is-danger { color: #ef4444; }
+    .lib-menu button.is-danger:hover { background: rgba(239,68,68,.1); color: #ef4444; }
+    .lib-menu .lib-menu-sep { height: 1px; margin: 4px 6px; background: var(--border, #2a2e40); }
+  `;
+  document.head.appendChild(style);
+}
+
+/** BibTeX text for display: --- → —, -- → –, braces and ~ removed. */
+export function bibDisplayText(text) {
+  return String(text || '').replace(/---/g, '—').replace(/--/g, '–').replace(/[{}]/g, '').replace(/~/g, ' ').trim();
+}
+
+function closeLibraryMenu() {
+  document.querySelectorAll('.lib-menu').forEach(m => m.remove());
+  document.removeEventListener('mousedown', onLibraryMenuOutside, true);
+}
+function onLibraryMenuOutside(e) { if (!e.target.closest('.lib-menu') && !e.target.closest('.lib-more')) closeLibraryMenu(); }
+
+/** Small pop-up menu: items = [{ label, icon, danger, run } | 'sep']. */
+export function OpenLibraryMenu(anchor, items) {
+  closeLibraryMenu();
+  const menu = document.createElement('div');
+  menu.className = 'lib-menu';
+  menu.setAttribute('role', 'menu');
+  items.forEach((it) => {
+    if (it === 'sep') { const d = document.createElement('div'); d.className = 'lib-menu-sep'; menu.appendChild(d); return; }
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('role', 'menuitem');
+    if (it.danger) b.classList.add('is-danger');
+    b.innerHTML = `${it.icon ? Icon(it.icon, { size: 14 }) : ''}<span>${escapeHtml(it.label)}</span>`;
+    b.addEventListener('click', (e) => { e.stopPropagation(); closeLibraryMenu(); it.run(); });
+    menu.appendChild(b);
+  });
+  document.body.appendChild(menu);
+  const r = anchor.getBoundingClientRect();
+  const top = r.bottom + 4 + menu.offsetHeight > window.innerHeight - 8 ? r.top - menu.offsetHeight - 4 : r.bottom + 4;
+  menu.style.top = `${Math.max(8, Math.round(top))}px`;
+  menu.style.left = `${Math.round(Math.max(8, Math.min(window.innerWidth - menu.offsetWidth - 8, r.right - menu.offsetWidth)))}px`;
+  setTimeout(() => document.addEventListener('mousedown', onLibraryMenuOutside, true), 0);
+}
 
 const libraryExtensions = [];
 export function RegisterLibraryExtension(ext) {
@@ -166,27 +232,27 @@ export function OpenLibraryModal({ onUpdate = null } = {}) {
 
   const backdrop = document.createElement('div');
   backdrop.id = 'notes-library-modal-backdrop';
-  backdrop.className = 'fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn';
+  backdrop.className = 'fixed inset-0 z-[200] bg-black/65 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn';
   backdrop.innerHTML = `
     <div class="bg-[var(--card,#1c1f2e)] border border-[var(--border,#2a2e40)] rounded-2xl shadow-2xl w-full max-w-3xl flex flex-col overflow-hidden max-h-[92vh]">
       <!-- Top Bar -->
       <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-[var(--border)] bg-[var(--surface,#181b27)]">
         <div class="flex items-center gap-2 flex-shrink-0">
-          <span class="text-lg leading-none">📚</span>
+          <span class="text-purple-400 leading-none">${Icon('book', { size: 18 })}</span>
           <span class="text-sm font-bold text-[var(--text)] tracking-wide">Library</span>
           <span class="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-400 border border-purple-500/30" id="library-count-badge">0</span>
         </div>
         <div class="flex items-center gap-2 flex-1 justify-end min-w-0">
           <div class="relative w-full max-w-[260px] hidden sm:block">
             <input type="text" id="library-search-input" placeholder="Search key, title, author..."
-              class="w-full h-8 pl-7 pr-2 text-xs rounded-lg bg-[var(--background,#0d0f16)] border border-[var(--border)] text-[var(--text)] placeholder-[var(--text-secondary)] outline-none focus:border-purple-500/60" />
+              class="w-full h-8 pl-7 pr-2 text-xs rounded-lg bg-[var(--card,#1c1f2e)] border border-[var(--border)] text-[var(--text)] placeholder-[var(--text-secondary)] outline-none focus:border-purple-500/60" />
             <svg class="absolute left-2 top-1.5 w-4 h-4 text-[var(--text-secondary)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
           </div>
           <select id="library-style-select" title="Citation reference style"
-            class="h-8 text-xs rounded-lg bg-[var(--background,#0d0f16)] border border-[var(--border)] text-[var(--text)] outline-none cursor-pointer focus:border-purple-500/60">
-            <option value="numeric">Style: [1]</option>
-            <option value="authoryear">Style: [name_year]</option>
-            <option value="authortitle">Style: [(name)_title]</option>
+            class="lib-style-select h-8 pl-2 pr-1 text-xs rounded-lg bg-[var(--card,#1c1f2e)] border border-[var(--border)] text-[var(--text)] outline-none cursor-pointer focus:border-purple-500/60">
+            <option value="numeric">Style: Numeric [1]</option>
+            <option value="authoryear">Style: Author–year</option>
+            <option value="authortitle">Style: Author–title</option>
           </select>
           <button type="button" id="library-add-toggle-btn"
             class="h-8 px-3 text-xs font-semibold rounded-full flex items-center gap-1.5 bg-purple-600 hover:bg-purple-500 text-white transition-all cursor-pointer flex-shrink-0">
@@ -203,7 +269,7 @@ export function OpenLibraryModal({ onUpdate = null } = {}) {
       <div id="library-ext-bar"></div>
 
       <!-- Add / Edit Paste Panel (hidden by default) -->
-      <div id="library-paste-panel" class="hidden border-b border-[var(--border)] bg-[var(--background,#0d0f16)] px-4 py-3">
+      <div id="library-paste-panel" class="hidden border-b border-[var(--border)] bg-[var(--surface,#181b27)] px-4 py-3">
         <div class="flex items-center justify-between mb-2">
           <span class="text-xs font-semibold text-[var(--text)]" id="library-paste-title">Paste BibTeX</span>
           <div class="flex items-center gap-2">
@@ -267,7 +333,7 @@ export function OpenLibraryModal({ onUpdate = null } = {}) {
     if (!parsed.length) return;
     const rows = parsed.map(p => {
       const dup = FindLibraryEntryByKey(p.key);
-      const dupNote = dup ? `<span class="text-amber-400">⚠ key exists</span>` : '';
+      const dupNote = dup ? `<span class="text-amber-400">${Icon('alert-triangle', { size: 12 })} key exists</span>` : '';
       return `<li class="flex items-center gap-2 py-0.5">
         <code class="text-[11px] text-purple-400">${escapeHtml(p.key)}</code>
         <span class="text-[11px] text-[var(--text-secondary)] truncate">${escapeHtml((p.fields.title || p.key).slice(0, 60))}</span>
@@ -299,34 +365,47 @@ export function OpenLibraryModal({ onUpdate = null } = {}) {
     const badge = TYPE_BADGE[entry.type] || TYPE_BADGE.misc;
     const surnames = getAuthorSurnames(entry);
     const authors = surnames.length
-      ? surnames.map(s => s.charAt(0).toUpperCase() + s.slice(1)).join(', ')
+      ? surnames.map(sn => sn.charAt(0).toUpperCase() + sn.slice(1)).join(', ')
       : '';
-    const yearJournal = [entry.year, entry.journal].filter(Boolean).join(' · ');
+    const meta = [authors, entry.year, bibDisplayText(entry.journal)].filter(Boolean).join(' · ');
     const preview = formatCitationLabel(entry, GetCitationStyle(), null);
     return `
-      <div class="library-entry-row group flex items-start gap-3 px-3 py-2.5 rounded-xl border border-transparent hover:border-[var(--border)] hover:bg-[var(--surface,#181b27)] transition-all" data-entry-id="${escapeHtml(entry.id)}">
-        <div class="flex-1 min-w-0">
-          <div class="flex items-center gap-2 flex-wrap">
-            <code class="text-xs font-bold text-purple-400">${escapeHtml(entry.key)}</code>
-            <span class="text-[10px] px-1.5 py-0.5 rounded border ${badge} uppercase">${escapeHtml(entry.type)}</span>
-            <span class="text-[10px] px-1.5 py-0.5 rounded bg-[var(--surface-hover)] text-[var(--text-secondary)]" title="Preview with the current style">cite: [${escapeHtml(preview)}]</span>
-            ${extHtml('entryBadgeHTML', entry)}
-          </div>
-          <div class="text-sm text-[var(--text)] mt-0.5 leading-snug">${escapeHtml(entry.title || '(no title)')}</div>
-          <div class="text-[11px] text-[var(--text-secondary)] mt-0.5 truncate">
-            ${escapeHtml(authors)}${authors && yearJournal ? ' — ' : ''}${escapeHtml(yearJournal)}
-          </div>
+      <div class="library-entry-row lib-entry" data-entry-id="${escapeHtml(entry.id)}">
+        <div class="lib-entry-top">
+          <code class="lib-entry-key" title="Cites as [${escapeHtml(preview)}] with the current style">${escapeHtml(entry.key)}</code>
+          <span class="lib-entry-type ${badge}">${escapeHtml(entry.type)}</span>
+          ${extHtml('entryStatusHTML', entry)}
+          <span class="lib-entry-actions">
+            ${extHtml('entryPrimaryHTML', entry)}
+            <button type="button" class="lib-more library-more-btn" title="More actions" aria-label="More actions for ${escapeHtml(entry.key)}">${Icon('more', { size: 16 })}</button>
+          </span>
         </div>
-        <div class="flex items-center gap-1 flex-shrink-0 opacity-60 group-hover:opacity-100 transition-opacity">
-          ${extHtml('entryActionsHTML', entry)}
-          <button type="button" class="library-edit-btn w-7 h-7 rounded-md flex items-center justify-center text-[var(--text-secondary)] hover:text-purple-400 hover:bg-purple-500/10 transition-all cursor-pointer" title="Edit BibTeX">
-            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
-          </button>
-          <button type="button" class="library-delete-btn w-7 h-7 rounded-md flex items-center justify-center text-[var(--text-secondary)] hover:text-red-400 hover:bg-red-500/10 transition-all cursor-pointer" title="Delete entry">
-            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
-          </button>
-        </div>
+        <div class="lib-entry-title">${escapeHtml(bibDisplayText(entry.title) || '(no title)')}</div>
+        ${meta ? `<div class="lib-entry-meta">${escapeHtml(meta)}</div>` : ''}
       </div>`;
+  };
+
+  const copyText = (text) => {
+    try { navigator.clipboard.writeText(text); } catch (_) {
+      const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (__) {} ta.remove();
+    }
+  };
+
+  const entryMenuItems = (entry) => {
+    const extItems = [];
+    libraryExtensions.forEach(x => { try { if (typeof x.entryMenuItems === 'function') extItems.push(...(x.entryMenuItems(entry, extCtx) || [])); } catch (e) { console.warn(e); } });
+    return [
+      ...extItems,
+      ...(extItems.length ? ['sep'] : []),
+      { label: 'Copy cite', icon: 'copy', run: () => copyText(`$\\cite{${entry.key}}$`) },
+      { label: 'Edit BibTeX', icon: 'pencil', run: () => openPastePanel(entry) },
+      { label: 'Delete', icon: 'trash', danger: true, run: () => {
+        if (!confirm(`Delete "${entry.key}" from the library?\n\nExisting \\cite{${entry.key}} references in notes will render as unresolved.`)) return;
+        DeleteLibraryEntry(entry.id);
+        commitAndRefresh();
+      } }
+    ];
   };
 
   const renderList = () => {
@@ -344,7 +423,7 @@ export function OpenLibraryModal({ onUpdate = null } = {}) {
     if (!filtered.length) {
       listEl.innerHTML = `
         <div class="flex flex-col items-center justify-center py-14 text-center select-none">
-          <span class="text-3xl mb-3 opacity-40">📚</span>
+          <span class="mb-3 opacity-40">${Icon('book', { size: 34, stroke: 1.5 })}</span>
           <div class="text-sm text-[var(--text-secondary)]">${entries.length === 0
             ? 'The library is empty. Click <b class="text-[var(--text)]">+ Add BibTeX</b> to paste your first entry.'
             : 'No entries match your search.'}</div>
@@ -358,11 +437,10 @@ export function OpenLibraryModal({ onUpdate = null } = {}) {
       const id = row.getAttribute('data-entry-id');
       const entry = entries.find(e => e.id === id);
       if (!entry) return;
-      row.querySelector('.library-edit-btn').addEventListener('click', () => openPastePanel(entry));
-      row.querySelector('.library-delete-btn').addEventListener('click', () => {
-        if (!confirm(`Delete "${entry.key}" from the library?\n\nExisting \\cite{${entry.key}} references in notes will render as unresolved.`)) return;
-        DeleteLibraryEntry(entry.id);
-        commitAndRefresh();
+      row.querySelector('.library-more-btn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (document.querySelector('.lib-menu')) { closeLibraryMenu(); return; }
+        OpenLibraryMenu(e.currentTarget, entryMenuItems(entry));
       });
     });
     libraryExtensions.forEach(x => { try { if (typeof x.wire === 'function') x.wire(extCtx); } catch (e) { console.warn(e); } });
@@ -428,6 +506,7 @@ export function OpenLibraryModal({ onUpdate = null } = {}) {
   document.addEventListener('keydown', onModalKeydown);
 
   function closeModal() {
+    closeLibraryMenu();
     document.removeEventListener('keydown', onModalKeydown);
     backdrop.classList.add('opacity-0');
     setTimeout(() => backdrop.remove(), 150);

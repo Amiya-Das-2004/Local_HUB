@@ -1,5 +1,6 @@
 import { NotesState, SaveNotesState } from '../../00_State.js';
 import { escapeHtml, getAvailableFolders } from '../../02_Utils.js';
+import { Icon } from '../../04_Icons.js';
 
 let EditingNoteId = null;
 let OnModalUpdate = null;
@@ -7,12 +8,12 @@ let ModalProperties = [];
 
 // Property types (Obsidian-style). 'automatic' infers number/checkbox/date on save.
 const PROPERTY_TYPES = [
-  { id: 'automatic', label: 'Automatic (Text)', icon: '✨' },
+  { id: 'automatic', label: 'Automatic (Text)', icon: Icon('sparkles', { size: 13 }) },
   { id: 'text', label: 'Text', icon: '≡' },
   { id: 'number', label: 'Number', icon: '#' },
   { id: 'checkbox', label: 'Checkbox', icon: '☑' },
-  { id: 'date', label: 'Date', icon: '📅' },
-  { id: 'datetime', label: 'Date & time', icon: '🕐' },
+  { id: 'date', label: 'Date', icon: Icon('calendar', { size: 13 }) },
+  { id: 'datetime', label: 'Date & time', icon: Icon('clock', { size: 13 }) },
   { id: 'list', label: 'List', icon: '≣' }
 ];
 
@@ -434,7 +435,7 @@ function renderFolderComboDropdown(filterText = '') {
   filtered.forEach(f => {
     const item = document.createElement('div');
     item.className = `notes-folder-dropdown-item ${folderInput.value.trim() === f ? 'selected' : ''}`;
-    item.innerHTML = `<span>📁</span> <span>${escapeHtml(f)}</span>`;
+    item.innerHTML = `<span>${Icon('folder', { size: 13 })}</span> <span class="np-folder-name">${escapeHtml(f)}</span>`;
     item.addEventListener('click', (e) => {
       e.stopPropagation();
       folderInput.value = f;
@@ -466,12 +467,12 @@ function renderModalProperties() {
       <button type="button" class="note-prop-type-chip" title="Property type (${meta.label})">${meta.icon}<span class="note-prop-type-caret">▾</span></button>
       <input type="checkbox" class="note-prop-value-cb" ${(p.value === true || p.value === 'true') ? 'checked' : ''} title="Task done?" />
       <input type="text" class="note-prop-text-input note-prop-value-input" placeholder="task — $math$, links…" value="${escapeHtml(p.text || '')}" autocomplete="off" />
-      <button type="button" class="note-prop-remove-btn" title="Remove task">✕</button>
+      <button type="button" class="note-prop-remove-btn" title="Remove task">${Icon('x', { size: 12 })}</button>
     ` : `
       <button type="button" class="note-prop-type-chip" title="Property type (${meta.label})">${meta.icon}<span class="note-prop-type-caret">▾</span></button>
       <input type="text" class="note-prop-key-input" placeholder="Name" value="${escapeHtml(p.key)}" autocomplete="off" />
       <div class="note-prop-value-host"></div>
-      <button type="button" class="note-prop-remove-btn" title="Remove property">✕</button>
+      <button type="button" class="note-prop-remove-btn" title="Remove property">${Icon('x', { size: 12 })}</button>
     `;
     if (!isCheck) row.querySelector('.note-prop-value-host').appendChild(buildPropertyValueControl(p));
     list.appendChild(row);
@@ -750,7 +751,7 @@ export function InitNoteModal(onUpdate) {
     const folderItem = e.target.closest('.notes-folder-dropdown-item');
     if (folderItem && folderInput) {
       e.stopPropagation();
-      folderInput.value = folderItem.textContent.replace('📁', '').trim();
+      folderInput.value = folderItem.textContent.trim();
       if (folderDropdown) folderDropdown.classList.add('hidden');
       return;
     }

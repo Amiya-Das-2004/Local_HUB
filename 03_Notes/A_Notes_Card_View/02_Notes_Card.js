@@ -6,6 +6,7 @@ import { GetSearchQuery, FilterNotesByQuery } from './01_Navbar/03_Search_Bar.js
 import { DeleteNoteById, GetSelectedNoteIds, ToggleNoteSelection } from './01_Navbar/05_Delete_Button.js';
 import { OpenNoteModal } from './01_Navbar/06_Add_Edit_Button.js';
 import { OpenNoteActionsMenu } from '../E_Note_Ops/05_Note_Menu.js';
+import { Icon } from '../04_Icons.js';
 
 // Returns complete stylesheet for cards container, group titles, card items, and empty state
 export function GetNotesCardsContainerStyles() {
@@ -775,7 +776,7 @@ export function RenderNotesGrid(container, state) {
     titleEl.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
     titleEl.setAttribute('title', 'Click to toggle collapse');
     titleEl.innerHTML = `
-      <span class="notes-group-title-label">📁 ${escapeHtml(groupName)}</span>
+      <span class="notes-group-title-label">${Icon('folder', { size: 13 })} ${escapeHtml(groupName)}</span>
       <span class="count-pill">${groupNotes.length}</span>
       <svg class="notes-group-collapse-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
         <polyline points="6 9 12 15 18 9"></polyline>

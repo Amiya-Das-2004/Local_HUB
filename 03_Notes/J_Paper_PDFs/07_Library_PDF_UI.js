@@ -3,16 +3,18 @@
  * PDF features in the BibTeX library (via RegisterLibraryExtension) and the cite popup
  * (via RegisterCitePreviewExtension):
  *   bar     : Paper folders · Find PDFs · Export .bib · Export cited .bib · [x] add file = links
- *   entry   : 📄 open (Drive → local → DOI → URL) · badges (PDF ☁ / PDF local / PDF missing) ·
+ *   entry   : status chip (Drive / Local / Missing / None) · one main button (Open PDF / Add PDF /
+ *             Open DOI) · PDF items in the ⋯ menu (Change, Upload, Unlink) — icons are SVG (04_Icons.js) ·
  *             Link PDF / Change PDF · Upload PDF · Unlink   (Drive buttons only while Drive is active)
  *   dialogs : paper folders (Drive folders + labels, local folder), upload target, find PDFs
- *   popup   : 📄 Open paper when the entry has a PDF
+ *   popup   : Open PDF when the entry has a PDF
  * Offline / signed out / file:// — links and badges still show; Drive actions are hidden.
  */
 
 import { SaveNotesState } from '../00_State.js';
 import { escapeHtml } from '../02_Utils.js';
-import { RegisterLibraryExtension, GetLibraryEntries } from '../03_Library.js';
+import { RegisterLibraryExtension, GetLibraryEntries, OpenLibraryMenu } from '../03_Library.js';
+import { Icon } from '../04_Icons.js';
 import { RegisterCitePreviewExtension } from '../B_Editor_View/01_Blocks/Text_Block/Cite_Preview.js';
 import { PickFromDrive } from '../H_Google_Drive/06_Drive_Picker.js';
 import { HasDrivePickerConfig } from '../H_Google_Drive/01_Drive_Config.js';
@@ -49,10 +51,23 @@ if (typeof document !== 'undefined' && !document.getElementById('paper-pdf-style
       font: inherit; font-size: 10.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
     .pp-act:hover { color: var(--accent, #8b6dff); border-color: var(--accent, #8b6dff); }
     .pp-badge { font-size: 10px; padding: 1px 6px; border-radius: 5px; border: 1px solid; }
+    .pp-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px; border: 1px solid; white-space: nowrap; }
+    .pp-chip.drive { color: #059669; background: rgba(16,185,129,.12); border-color: rgba(16,185,129,.45); }
+    .pp-chip.local { color: #0284c7; background: rgba(14,165,233,.12); border-color: rgba(14,165,233,.45); }
+    .pp-chip.missing { color: #dc2626; background: rgba(239,68,68,.12); border-color: rgba(239,68,68,.5); }
+    .pp-chip.none { color: var(--text-dim, #6b7088); background: transparent; border-color: var(--border, #2a2e40); }
+    :root:not([data-theme="light"]) .pp-chip.drive { color: #34d399; } :root:not([data-theme="light"]) .pp-chip.local { color: #38bdf8; }
+    :root:not([data-theme="light"]) .pp-chip.missing { color: #f87171; }
+    .pp-main { height: 28px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border, #2a2e40); background: transparent; color: var(--text, #e8eaf2);
+      font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+    .pp-main:hover { border-color: var(--accent, #8b6dff); color: var(--accent, #8b6dff); }
+    .pp-main.is-open { background: var(--accent, #8b6dff); border-color: transparent; color: #fff; }
+    .pp-main.is-open:hover { filter: brightness(1.1); color: #fff; }
+    .pp-main:disabled, .pp-btn:disabled { opacity: .45; cursor: not-allowed; }
     .pp-badge.ok { color: #34d399; border-color: rgba(52,211,153,0.4); }
     .pp-badge.local { color: #38bdf8; border-color: rgba(56,189,248,0.4); }
     .pp-badge.missing { color: #f87171; border-color: rgba(248,113,113,0.45); }
-    .pp-overlay { position: fixed; inset: 0; z-index: 160; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .pp-overlay { position: fixed; inset: 0; z-index: 300; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; padding: 16px; }
     .pp-dialog { width: 100%; max-width: 560px; max-height: calc(100vh - 32px); overflow-y: auto; border-radius: 16px; padding: 16px 18px;
       border: 1px solid var(--border, #2a2e40); background: var(--card, #1c1f2e); color: var(--text, #e8eaf2); box-shadow: 0 24px 60px rgba(0,0,0,0.5); font-size: 12.5px; }
     .pp-dialog h3 { margin: 0 0 4px; font-size: 15px; font-weight: 700; }
@@ -99,40 +114,60 @@ function barHTML() {
   const drive = IsDriveActive() ? 'Drive: on' : 'Drive: off';
   const local = ppLocal.connected ? `Local: ${escapeHtml(ppLocal.name)}` : 'Local: —';
   return `<div class="pp-bar">
-    <button type="button" class="pp-btn" data-pp-bar="folders" title="Drive paper folders and the local PDF folder">📁 Paper folders</button>
-    <button type="button" class="pp-btn" data-pp-bar="find" title="Suggest PDFs for entries without one">🔎 Find PDFs</button>
-    <button type="button" class="pp-btn" data-pp-bar="export" title="Download the whole library as .bib">⬇ Export .bib</button>
-    ${note ? `<button type="button" class="pp-btn" data-pp-bar="export-cited" title="Only the entries cited in “${escapeHtml(note.title || '')}”">⬇ Export cited .bib</button>` : ''}
+    <button type="button" class="pp-btn" data-pp-bar="folders" title="Drive paper folders and the local PDF folder">${Icon('folder', { size: 14 })} Paper folders</button>
+    <button type="button" class="pp-btn" data-pp-bar="find" title="Suggest PDFs for entries without one">${Icon('search', { size: 14 })} Find PDFs</button>
+    <button type="button" class="pp-btn" data-pp-bar="export" title="Download the whole library as .bib">${Icon('download', { size: 14 })} Export .bib</button>
+    ${note ? `<button type="button" class="pp-btn" data-pp-bar="export-cited" title="Only the entries cited in “${escapeHtml(note.title || '')}”">${Icon('download', { size: 14 })} Export cited .bib</button>` : ''}
     <label class="pp-check" title="Adds file = {Drive link} to entries with a linked PDF"><input type="checkbox" data-pp-bar="file-links" ${readFileLinksPref() ? 'checked' : ''} /> add file = links</label>
-    <span class="pp-status">${drive} · ${local}</span>
+    <span class="pp-status">${Icon('cloud', { size: 13 })} ${drive} · ${Icon('laptop', { size: 13 })} ${local}</span>
   </div>`;
 }
 
-function entryBadgeHTML(entry) {
-  const parts = [];
+// Status next to the key — colour AND text: Drive / Local / Missing / None.
+function entryStatusHTML(entry) {
+  const chips = [];
   if (entry.pdf && entry.pdf.driveId) {
-    parts.push(KnownDrivePdfStatus(entry) === 'missing'
-      ? `<span class="pp-badge missing" title="The linked Drive file was deleted or is in the trash">PDF missing</span>`
-      : `<span class="pp-badge ok" title="${escapeHtml(`${entry.pdf.name || ''}${entry.pdf.folderLabel ? ` · ${entry.pdf.folderLabel}` : ''}`)}">PDF ☁</span>`);
+    chips.push(KnownDrivePdfStatus(entry) === 'missing'
+      ? `<span class="pp-chip missing" title="The linked Drive file was deleted or is in the trash">${Icon('alert-triangle', { size: 12 })} Missing</span>`
+      : `<span class="pp-chip drive" title="${escapeHtml(`${entry.pdf.name || ''}${entry.pdf.folderLabel ? ` · ${entry.pdf.folderLabel}` : ''}`)}">${Icon('cloud', { size: 12 })} Drive</span>`);
   }
   const local = ppLocal.connected ? PeekLocalPdf(entry) : null;
-  if (local) parts.push(`<span class="pp-badge local" title="${escapeHtml(local.path)}">PDF local</span>`);
-  return parts.join(' ');
+  if (local) chips.push(`<span class="pp-chip local" title="${escapeHtml(local.path)}">${Icon('laptop', { size: 12 })} Local</span>`);
+  if (!chips.length) chips.push(`<span class="pp-chip none" title="No PDF linked or found">${Icon('file', { size: 12 })} None</span>`);
+  return chips.join('');
 }
 
-function entryActionsHTML(entry) {
+// One main button: Open PDF (linked or found) · Add PDF (Drive active) · Open link (DOI/URL only).
+function entryPrimaryHTML(entry) {
   const id = escapeHtml(entry.id);
   const target = DescribePaperTarget(entry, { localFolderConnected: ppLocal.connected });
-  const icon = target.kind === 'drive' || target.kind === 'local' ? '📄' : (target.kind ? '🔗' : '');
-  const out = [];
-  if (icon) out.push(`<button type="button" class="pp-ico" data-pp-act="open" data-entry-id="${id}" title="${escapeHtml(target.label)}">${icon}</button>`);
-  if (IsDriveActive()) {
-    const linked = entry.pdf && entry.pdf.driveId;
-    out.push(`<button type="button" class="pp-act" data-pp-act="link" data-entry-id="${id}" title="Choose the PDF in your paper folders">${linked ? 'Change PDF' : 'Link PDF'}</button>`);
-    out.push(`<button type="button" class="pp-act" data-pp-act="upload" data-entry-id="${id}" title="Upload a PDF from this computer as ${escapeHtml(PaperFileName(entry))}">Upload PDF</button>`);
-    if (linked) out.push(`<button type="button" class="pp-act" data-pp-act="unlink" data-entry-id="${id}" title="Remove the Drive link (the file stays in Drive)">Unlink</button>`);
+  if (target.kind === 'drive' || target.kind === 'local') {
+    return `<button type="button" class="pp-main is-open" data-pp-act="open" data-entry-id="${id}" title="${escapeHtml(target.label)}">${Icon('file', { size: 14 })} Open PDF</button>`;
   }
-  return out.join('');
+  if (IsDriveActive()) {
+    return `<button type="button" class="pp-main" data-pp-act="add" data-entry-id="${id}" title="Link a PDF from your paper folders or upload one">${Icon('plus', { size: 14 })} Add PDF ${Icon('chevron-down', { size: 12 })}</button>`;
+  }
+  if (target.kind) {
+    return `<button type="button" class="pp-main" data-pp-act="open" data-entry-id="${id}" title="${escapeHtml(target.label)}">${Icon('external', { size: 14 })} ${target.kind === 'doi' ? 'Open DOI' : 'Open link'}</button>`;
+  }
+  return '';
+}
+
+// PDF items of the ⋯ menu (core adds Copy cite / Edit / Delete).
+function entryMenuItems(entry, ctx) {
+  const target = DescribePaperTarget(entry, { localFolderConnected: ppLocal.connected });
+  const items = [];
+  // DOI / link reachable from the menu whenever the main button is not already "Open …"
+  if ((target.kind === 'doi' || target.kind === 'url') && IsDriveActive()) {
+    items.push({ label: target.kind === 'doi' ? 'Open DOI' : 'Open link', icon: 'external', run: () => runEntryAction('open', entry, ctx) });
+  }
+  if (!IsDriveActive()) return items;
+  const linked = entry.pdf && entry.pdf.driveId;
+  if (linked) items.push({ label: 'Change PDF', icon: 'link', run: () => runEntryAction('link', entry, ctx) });
+  else items.push({ label: 'Link PDF from Drive', icon: 'link', run: () => runEntryAction('link', entry, ctx) });
+  items.push({ label: 'Upload PDF', icon: 'upload', run: () => runEntryAction('upload', entry, ctx) });
+  if (linked) items.push({ label: 'Unlink PDF', icon: 'x', run: () => runEntryAction('unlink', entry, ctx) });
+  return items;
 }
 
 async function runEntryAction(act, entry, ctx) {
@@ -155,6 +190,12 @@ async function runEntryAction(act, entry, ctx) {
       return;
     }
     if (act === 'upload') ShowUploadDialog(entry, ctx);
+    if (act === 'add-menu') {
+      OpenLibraryMenu(ctx.anchor, [
+        { label: 'Link PDF from Drive', icon: 'link', run: () => runEntryAction('link', entry, ctx) },
+        { label: 'Upload PDF', icon: 'upload', run: () => runEntryAction('upload', entry, ctx) }
+      ]);
+    }
   } catch (e) {
     ppToast(e.message || String(e), 'error', 5000);
   }
@@ -184,7 +225,8 @@ function wire(ctx) {
     if (act) {
       e.stopPropagation();
       const entry = GetLibraryEntries().find(x => x.id === act.getAttribute('data-entry-id'));
-      if (entry) runEntryAction(act.getAttribute('data-pp-act'), entry, ctx);
+      const what = act.getAttribute('data-pp-act');
+      if (entry) runEntryAction(what === 'add' ? 'add-menu' : what, entry, what === 'add' ? { ...ctx, anchor: act } : ctx);
     }
   });
   ctx.backdrop.addEventListener('change', (e) => {
@@ -212,7 +254,7 @@ async function onOpen(ctx) {
   if (document.body.contains(ctx.backdrop)) ctx.refresh();
 }
 
-RegisterLibraryExtension({ barHTML, entryBadgeHTML, entryActionsHTML, wire, onOpen });
+RegisterLibraryExtension({ barHTML, entryStatusHTML, entryPrimaryHTML, entryMenuItems, wire, onOpen });
 
 // ---- cite popup --------------------------------------------------------------
 
@@ -223,7 +265,7 @@ RegisterCitePreviewExtension({
     const hasPdf = (entry.pdf && entry.pdf.driveId) || t.kind === 'local';
     if (!hasPdf) return '';
     const missing = entry.pdf && KnownDrivePdfStatus(entry) === 'missing';
-    return `<div class="mt-2"><button type="button" data-pp-cite-open class="text-[11px] text-emerald-400 hover:text-emerald-300 underline decoration-dotted" title="${escapeHtml(t.label || 'Open')}">📄 ${missing ? 'PDF missing — open DOI / link' : 'Open PDF'}</button></div>`;
+    return `<div class="mt-2"><button type="button" data-pp-cite-open class="text-[11px] text-emerald-400 hover:text-emerald-300 underline decoration-dotted" title="${escapeHtml(t.label || 'Open')}">${Icon('file', { size: 12 })} ${missing ? 'PDF missing — open DOI / link' : 'Open PDF'}</button></div>`;
   },
   onClick(e, entry) {
     if (!e.target.closest('[data-pp-cite-open]')) return;
@@ -239,20 +281,20 @@ export async function ShowPaperFoldersDialog(ctx) {
   ppLocal = await GetLocalPaperFolderState().catch(() => ppLocal);
   const folders = GetDrivePaperFolders();
   const driveRows = folders.length
-    ? folders.map(f => `<div class="pp-row" data-fid="${escapeHtml(f.id)}"><span>☁</span><input type="text" value="${escapeHtml(f.label)}" title="Label" />
+    ? folders.map(f => `<div class="pp-row" data-fid="${escapeHtml(f.id)}"><span>${Icon('cloud', { size: 14 })}</span><input type="text" value="${escapeHtml(f.label)}" title="Label" />
         <button type="button" class="pp-act" data-act="remove">Remove</button></div>`).join('')
     : '<p class="pp-note">No Drive paper folders yet.</p>';
   const localState = !ppLocal.supported ? '<p class="pp-note">This browser cannot open local folders (Chrome/Edge, or Brave with the File System Access flag).</p>'
     : ppLocal.connected
-      ? `<div class="pp-row"><span>💻</span><span style="flex:1">${escapeHtml(ppLocal.name)}${ppLocal.permission === 'granted' ? '' : ' — needs one click to allow'}</span>
+      ? `<div class="pp-row"><span>${Icon('laptop', { size: 14 })}</span><span style="flex:1">${escapeHtml(ppLocal.name)}${ppLocal.permission === 'granted' ? '' : ' — needs one click to allow'}</span>
           ${ppLocal.permission === 'granted' ? '<button type="button" class="pp-act" data-act="rescan">Rescan</button>' : '<button type="button" class="pp-act" data-act="allow">Allow</button>'}
           <button type="button" class="pp-act" data-act="local-change">Change…</button><button type="button" class="pp-act" data-act="local-off">Disconnect</button></div>`
-      : '<button type="button" class="pp-btn" data-act="local-connect">💻 Choose local PDF folder…</button>';
+      : `<button type="button" class="pp-btn" data-act="local-connect">${Icon('laptop', { size: 14 })} Choose local PDF folder…</button>`;
   ppDialog('Paper folders', `
     <div class="pp-sec">Google Drive (saved in your notes file)</div>
     <p class="pp-note">Add your main papers folder (sub-folders are included) or several folders, each with a label. Labels can be edited here; Save keeps them.</p>
     ${driveRows}
-    ${IsDriveActive() ? '<button type="button" class="pp-btn" data-act="add" style="margin-top:8px">☁ Add Drive folder…</button>' : '<p class="pp-note">Open TeXidian through localhost with Google Drive set up to add Drive folders.</p>'}
+    ${IsDriveActive() ? `<button type="button" class="pp-btn" data-act="add" style="margin-top:8px">${Icon('cloud', { size: 14 })} Add Drive folder…</button>` : '<p class="pp-note">Open TeXidian through localhost with Google Drive set up to add Drive folders.</p>'}
     <div class="pp-sec">Local PDF folder (this computer only)</div>
     <p class="pp-note">PDFs here are found by name, e.g. <code>(Shekhar_&amp;_Pillai_et_al)_Level_Setbased_Topology_….pdf</code>, in the folder and all its sub-folders. Works offline.</p>
     ${localState}
@@ -293,13 +335,13 @@ export function ShowUploadDialog(entry, ctx) {
     if (!file) return;
     const folders = GetDrivePaperFolders();
     const choices = folders.length
-      ? folders.map((f, i) => `<label class="pp-row" style="cursor:pointer"><input type="radio" name="pp-up" value="${escapeHtml(f.id)}" ${i === 0 ? 'checked' : ''} /> ☁ ${escapeHtml(f.label)}</label>`).join('')
-      : '<label class="pp-row"><input type="radio" name="pp-up" value="" checked /> ☁ My Drive (no paper folders yet)</label>';
+      ? folders.map((f, i) => `<label class="pp-row" style="cursor:pointer"><input type="radio" name="pp-up" value="${escapeHtml(f.id)}" ${i === 0 ? 'checked' : ''} /> ${Icon('cloud', { size: 13 })} ${escapeHtml(f.label)}</label>`).join('')
+      : `<label class="pp-row"><input type="radio" name="pp-up" value="" checked /> ${Icon('cloud', { size: 13 })} My Drive (no paper folders yet)</label>`;
     ppDialog('Upload PDF to Google Drive', `
       <p class="pp-note"><strong>${escapeHtml(file.name)}</strong> will be uploaded as<br><code>${escapeHtml(PaperFileName(entry))}</code><br>and linked to <strong>${escapeHtml(entry.key)}</strong>.</p>
       <div class="pp-sec">Folder</div>
       ${choices}
-      ${folders.length ? '<button type="button" class="pp-btn" data-act="sub" style="margin-top:8px">📂 Choose a sub-folder…</button> <span class="pp-note" data-sub></span>' : ''}
+      ${folders.length ? `<button type="button" class="pp-btn" data-act="sub" style="margin-top:8px">${Icon('folder-open', { size: 14 })} Choose a sub-folder…</button> <span class="pp-note" data-sub></span>` : ''}
       <div class="pp-actions"><button type="button" class="pp-btn" data-act="cancel">Cancel</button><button type="button" class="pp-btn pp-primary" data-act="go">Upload</button></div>`,
     (dialog, close, showError, overlay) => {
       let sub = null;
@@ -363,18 +405,21 @@ export async function ShowFindPdfsDialog(ctx, { searchDrive = false } = {}) {
     <div class="pp-entry" data-row="${i}">
       <label><input type="checkbox" data-pick="${i}" /> <code>${escapeHtml(entry.key)}</code> <span style="font-weight:400;color:var(--text-secondary)">${escapeHtml((entry.title || '').slice(0, 70))}</span></label>
       ${cands.map((c, j) => `<label class="pp-cand"><input type="radio" name="pp-c${i}" value="${j}" ${j === 0 ? 'checked' : ''} />
-        <span>${c.kind === 'drive' ? '☁' : '💻'} ${escapeHtml(c.kind === 'drive' ? c.name : c.path)}${c.kind === 'drive' && c.folderLabel ? ` <em style="color:var(--text-dim)">(${escapeHtml(c.folderLabel)})</em>` : ''}${c.score === 3 ? ' ✓' : ''}</span></label>`).join('')}
+        <span>${c.kind === 'drive' ? Icon('cloud', { size: 13 }) : Icon('laptop', { size: 13 })} ${escapeHtml(c.kind === 'drive' ? c.name : c.path)}${c.kind === 'drive' && c.folderLabel ? ` <em style="color:var(--text-dim)">(${escapeHtml(c.folderLabel)})</em>` : ''}${c.score === 3 ? ` <span title="Exact name match" style="color:#10b981">${Icon('check', { size: 13 })}</span>` : ''}</span></label>`).join('')}
     </div>`).join('')
     : '<p class="pp-note">No suggestions. Entries already linked, or no file name matched.</p>';
   ppDialog('Find PDFs', `
-    <p class="pp-note">Tick the entries to link, check the file, then confirm. ✓ = the name matches your naming scheme exactly. Nothing is linked without your confirmation; Save keeps the links.</p>
+    <p class="pp-note">Tick the entries to link, check the file, then confirm. A check mark means the name matches your naming scheme exactly. Nothing is linked without your confirmation; Save keeps the links.</p>
     ${!canDrive ? '<p class="pp-note">Google Drive is not searched (open through localhost with Drive set up and at least one Drive paper folder).</p>'
-      : (haveDrive ? '' : '<button type="button" class="pp-btn" data-act="drive" style="margin-bottom:6px">☁ Search Google Drive too</button><p class="pp-note">Google asks once for permission to see your Drive <em>file names</em> (not contents).</p>')}
+      : (haveDrive ? '' : `<button type="button" class="pp-btn" data-act="drive" style="margin-bottom:6px">${Icon('cloud', { size: 14 })} Search Google Drive too</button><p class="pp-note">Google asks once for permission to see your Drive <em>file names</em> (not contents).</p>`)}
     ${!ppLocal.connected ? '<p class="pp-note">No local PDF folder (Paper folders → Choose local PDF folder…).</p>' : (ppLocal.permission === 'granted' ? '' : '<p class="pp-note">The local folder needs one click: Paper folders → Allow.</p>')}
     ${driveError ? `<p class="pp-error">${escapeHtml(driveError)}</p>` : ''}
     ${list}
-    <div class="pp-actions"><button type="button" class="pp-btn" data-act="cancel">Cancel</button><button type="button" class="pp-btn pp-primary" data-act="link" ${rows.length ? '' : 'disabled'}>Link ticked</button></div>`,
+    <div class="pp-actions"><button type="button" class="pp-btn" data-act="cancel">Cancel</button><button type="button" class="pp-btn pp-primary" data-act="link" disabled title="Tick at least one suggestion">Link ticked</button></div>`,
   (dialog, close) => {
+    // "Link ticked" only while something is ticked
+    const linkBtn = dialog.querySelector('[data-act="link"]');
+    dialog.addEventListener('change', () => { linkBtn.disabled = !dialog.querySelector('[data-pick]:checked'); });
     dialog.addEventListener('click', async (e) => {
       const act = e.target.closest('[data-act]')?.getAttribute('data-act');
       if (act === 'cancel') { close(); return; }

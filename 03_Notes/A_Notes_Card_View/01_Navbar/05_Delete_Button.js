@@ -64,7 +64,7 @@ export function DeleteNoteById(delNoteId, onDeleted) {
   const target = allNotes.find(n => n.id === delNoteId);
   const name = target ? target.title : 'this note';
 
-  const warning = `⚠️ WARNING: Are you sure you want to permanently delete "${name}"?\n\nThis action cannot be undone.`;
+  const warning = `WARNING: Are you sure you want to permanently delete "${name}"?\n\nThis action cannot be undone.`;
   if (!confirm(warning)) {
     return false;
   }
@@ -85,7 +85,7 @@ export function DeleteSelectedNotes(onDeleted) {
   const count = SelectedNoteIds.size;
   if (count === 0) return false;
 
-  const warning = `⚠️ WARNING: You have selected ${count} note${count > 1 ? 's' : ''} for deletion.\n\nAre you sure you want to permanently delete ${count > 1 ? 'these ' + count + ' notes' : 'this note'}?\nThis action cannot be undone.`;
+  const warning = `WARNING: You have selected ${count} note${count > 1 ? 's' : ''} for deletion.\n\nAre you sure you want to permanently delete ${count > 1 ? 'these ' + count + ' notes' : 'this note'}?\nThis action cannot be undone.`;
   if (!confirm(warning)) {
     return false;
   }

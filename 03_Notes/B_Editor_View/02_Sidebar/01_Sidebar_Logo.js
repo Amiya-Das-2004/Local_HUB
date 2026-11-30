@@ -10,6 +10,7 @@
 
 import { SaveNotesState } from '../../00_State.js';
 import { escapeHtml } from '../../02_Utils.js';
+import { Icon } from '../../04_Icons.js';
 
 export function CreateSidebarLogo(note, onLogoChange = null, isEditMode = true) {
   const container = document.createElement('div');
@@ -104,14 +105,14 @@ export function OpenSidebarLogoModal(note, onSaveCallback = null) {
 
   const modalOverlay = document.createElement('div');
   modalOverlay.id = 'sidebar-logo-modal';
-  modalOverlay.className = 'fixed inset-0 z-[120] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4';
+  modalOverlay.className = 'fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4';
 
   modalOverlay.innerHTML = `
     <div class="relative w-full max-w-md bg-[var(--surface)] border border-[var(--border)] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
       <!-- Header -->
       <div class="flex items-center justify-between px-5 py-4 border-b border-[var(--border)] bg-[var(--card)]">
         <div class="flex items-center gap-2">
-          <span class="text-base font-bold text-[var(--text)]">🎨 Sidebar Logo & Icon</span>
+          <span class="text-base font-bold text-[var(--text)]">${Icon('palette', { size: 15 })} Sidebar Logo & Icon</span>
         </div>
         <button type="button" class="close-modal-btn text-[var(--text-secondary)] hover:text-[var(--text)] text-lg p-1">&times;</button>
       </div>
@@ -161,7 +162,7 @@ export function OpenSidebarLogoModal(note, onSaveCallback = null) {
                 
                 <div id="image-upload-panel" class="${tempLogo.type === 'image' ? 'block' : 'hidden'} space-y-2">
                   <div id="dropzone-paste-box" class="p-3 rounded-lg border border-dashed border-[var(--border)] bg-[var(--surface)] text-center cursor-pointer hover:border-purple-400 transition-colors">
-                    <span class="text-[11px] text-[var(--text-secondary)] block">📁 Click to choose file or press <b>Ctrl+V</b> to paste</span>
+                    <span class="text-[11px] text-[var(--text-secondary)] block">${Icon('folder', { size: 12 })} Click to choose file or press <b>Ctrl+V</b> to paste</span>
                     <input type="file" id="logo-file-input" accept="image/png, image/jpeg, image/webp, image/svg+xml" class="hidden" />
                   </div>
                 </div>

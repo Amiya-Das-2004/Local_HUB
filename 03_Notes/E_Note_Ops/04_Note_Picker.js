@@ -13,7 +13,7 @@ if (typeof document !== 'undefined' && !document.getElementById('note-picker-sty
   const style = document.createElement('style');
   style.id = 'note-picker-styles';
   style.textContent = `
-    .np-overlay { position: fixed; inset: 0; z-index: 135; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .np-overlay { position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; padding: 16px; }
     .np-dialog { width: 100%; max-width: 440px; max-height: min(80vh, 620px); display: flex; flex-direction: column; border-radius: 16px;
       border: 1px solid var(--border, #2a2e40); background: var(--card, #1c1f2e); color: var(--text, #e8eaf2); box-shadow: 0 24px 64px rgba(0,0,0,0.6); overflow: hidden; }
     .np-head { padding: 16px 18px 10px; }

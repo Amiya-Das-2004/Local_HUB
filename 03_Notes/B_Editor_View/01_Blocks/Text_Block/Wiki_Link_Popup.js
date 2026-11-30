@@ -15,6 +15,7 @@ import { escapeHtml } from '../../../02_Utils.js';
 import { renderBlockContent } from '../Block_Dispatcher.js';
 import { computeHeadingPrefixes, computeFigureNumbers, computeEquationNumbers } from '../../../Writing_Engine/Numbering_Engine.js';
 import { setActiveFigureTagMap, setActiveEquationTagMap, setActiveCitationMap } from '../../../Writing_Engine/Math_Renderer.js';
+import { Icon } from '../../../04_Icons.js';
 
 const WIKI_NOTE_POPUP_ID = 'wiki-note-popup-panel';
 let wikiNotePanelEl = null;
@@ -164,7 +165,7 @@ export function openWikiNotePopup(noteId, blockRef = '') {
       </div>
       <div class="flex items-center gap-1 flex-shrink-0">
         <button type="button" id="wiki-popup-tab" class="h-6 px-2 rounded text-[10px] font-medium text-[var(--text-secondary)] hover:text-sky-400 hover:bg-sky-500/10 border border-[var(--border)] cursor-pointer" title="Open this note in a new browser tab">↗ Tab</button>
-        <button type="button" id="wiki-popup-close" class="h-6 w-6 rounded text-[var(--text-secondary)] hover:text-red-400 hover:bg-red-500/10 border border-[var(--border)] cursor-pointer flex items-center justify-center" title="Close (Esc)">✕</button>
+        <button type="button" id="wiki-popup-close" class="h-6 w-6 rounded text-[var(--text-secondary)] hover:text-red-400 hover:bg-red-500/10 border border-[var(--border)] cursor-pointer flex items-center justify-center" title="Close (Esc)">${Icon('x', { size: 12 })}</button>
       </div>
     </div>
     <div id="wiki-popup-body" class="flex-1 overflow-y-auto px-3 py-2" style="scrollbar-width: thin;"></div>

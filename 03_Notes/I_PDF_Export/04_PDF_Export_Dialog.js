@@ -19,7 +19,7 @@ if (typeof document !== 'undefined' && !document.getElementById('pdf-export-styl
   const style = document.createElement('style');
   style.id = 'pdf-export-styles';
   style.textContent = `
-    .pdx-overlay { position: fixed; inset: 0; z-index: 140; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .pdx-overlay { position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; padding: 16px; }
     .pdx-dialog { width: 100%; max-width: 520px; max-height: calc(100vh - 32px); overflow-y: auto; border-radius: 16px; padding: 18px 18px 14px;
       border: 1px solid var(--border, #2a2e40); background: var(--card, #1c1f2e); color: var(--text, #e8eaf2); box-shadow: 0 24px 60px rgba(0,0,0,0.5); font-size: 13px; }
     .pdx-dialog h3 { margin: 0 0 2px; font-size: 16px; font-weight: 700; }

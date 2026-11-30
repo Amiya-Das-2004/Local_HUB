@@ -10,16 +10,17 @@ import { escapeHtml } from '../../02_Utils.js';
 import { normalizeOrientationRows } from '../../Writing_Engine/Block_Engine.js';
 import { renderBlockContent } from './Block_Dispatcher.js';
 import { SaveNotesState } from '../../00_State.js';
+import { Icon } from '../../04_Icons.js';
 
 const TYPE_ICONS = {
   heading: 'H',
   text: '¶',
   equation: '∑',
   tikz: '△',
-  image: '🖼',
+  image: Icon('image', { size: 13 }),
   table: '▦',
   code: '{ }',
-  block: '❝',
+  block: Icon('quote', { size: 13 }),
   columns: '⧉'
 };
 
@@ -40,7 +41,7 @@ function ensureOrientationModalStyles() {
   style.id = 'orientation-modal-styles';
   style.textContent = `
     .orientation-modal-backdrop {
-      position: fixed; inset: 0; z-index: 90;
+      position: fixed; inset: 0; z-index: 200;
       background: rgba(0,0,0,0.55); backdrop-filter: blur(2px);
       display: flex; align-items: center; justify-content: center; padding: 16px;
     }
@@ -162,7 +163,7 @@ export function OpenOrientationModal(containerBlock, note = null, { onCommit = n
                     <button type="button" data-act="right" data-row="${rIdx}" data-col="${cIdx}" title="Move right">▶</button>
                     <button type="button" data-act="up"    data-row="${rIdx}" data-col="${cIdx}" title="Move to previous row">▲</button>
                     <button type="button" data-act="down"  data-row="${rIdx}" data-col="${cIdx}" title="Move to next row">▼</button>
-                    <button type="button" data-act="remove" data-row="${rIdx}" data-col="${cIdx}" title="Remove from container (block stays in the note)">✕</button>
+                    <button type="button" data-act="remove" data-row="${rIdx}" data-col="${cIdx}" title="Remove from container (block stays in the note)">${Icon('x', { size: 12 })}</button>
                   </span>
                 `;
               }).join('')}
@@ -179,7 +180,7 @@ export function OpenOrientationModal(containerBlock, note = null, { onCommit = n
             <div class="text-sm font-bold text-[var(--text)]">Orientation Manager</div>
             <div class="text-[11px] text-[var(--text-dim)]">Dock blocks into this container and customize column widths per row. Removing them here never deletes the blocks themselves.</div>
           </div>
-          <button type="button" class="orientation-close notes-ghost-btn h-8 w-8 text-sm" title="Close">✕</button>
+          <button type="button" class="orientation-close notes-ghost-btn h-8 w-8 text-sm" title="Close">${Icon('x', { size: 14 })}</button>
         </div>
 
         <div class="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-4" style="scrollbar-width: thin;">

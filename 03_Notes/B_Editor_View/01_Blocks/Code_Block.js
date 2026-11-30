@@ -11,6 +11,7 @@
 import { highlightCode, ensureHighlightJsLoaded } from '../../Writing_Engine/Code_Highlighter.js';
 import { attachBlockHistory, recordBlockSnapshot } from '../../Writing_Engine/Block_History.js';
 import { escapeHtml } from '../../02_Utils.js';
+import { Icon } from '../../04_Icons.js';
 
 // Inject code card styling once
 if (typeof document !== 'undefined' && !document.getElementById('notes-code-block-styles')) {
@@ -223,7 +224,7 @@ export function renderCodeBlock(
     delBtn.type = 'button';
     delBtn.className = 'code-header-btn code-header-del-btn w-6 h-6 rounded flex items-center justify-center text-xs cursor-pointer del-btn shadow-2xs';
     delBtn.title = 'Delete code block';
-    delBtn.textContent = '✕';
+    delBtn.innerHTML = Icon('x', { size: 13 });
     delBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       if (onDelete) onDelete();
@@ -247,7 +248,7 @@ export function renderCodeBlock(
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(textToCopy);
     }
-    copyBtn.innerHTML = '<span class="text-emerald-400 font-bold">✓ Copied</span>';
+    copyBtn.innerHTML = `<span class="text-emerald-400 font-bold">${Icon('check', { size: 12 })} Copied</span>`;
     setTimeout(() => {
       copyBtn.innerHTML = `
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>

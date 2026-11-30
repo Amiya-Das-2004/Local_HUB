@@ -15,6 +15,7 @@ import { CreateColorSelector } from '../../../00_Components/06_Color_Selector.js
 import { getBlockActionsHTML, initBlockActions, copyBlockTextWithFeedback } from './Block_Actions.js';
 import { createCodeEditor } from './Block_Textarea.js';
 import { recordBlockSnapshot } from '../../Writing_Engine/Block_History.js';
+import { Icon } from '../../04_Icons.js';
 
 export { attachHighlightSync as setupBidirectionalHighlight };
 
@@ -41,7 +42,7 @@ export function renderEquationBlock(block, isEditing = false, onUpdate = null, {
   const dupWarningHtml = (info) => {
     if (!info || !Array.isArray(info.dupTags) || !info.dupTags.length) return '';
     const names = [...new Set(info.dupTags.map(t => String(t)))].map(t => escapeHtml(t)).join(', ');
-    return `<div class="w-full text-[11px] font-semibold text-amber-400 bg-amber-500/10 border border-amber-500/40 rounded-lg px-2.5 py-1.5 mt-1.5 select-none" title="Tag names must be unique among equations — references resolve to the first equation claiming the tag">⚠ Tag${info.dupTags.length > 1 ? 's' : ''} ${names} already used by another equation — \\eq{} resolves to the first one</div>`;
+    return `<div class="w-full text-[11px] font-semibold text-amber-400 bg-amber-500/10 border border-amber-500/40 rounded-lg px-2.5 py-1.5 mt-1.5 select-none" title="Tag names must be unique among equations — references resolve to the first equation claiming the tag">${Icon('alert-triangle', { size: 12 })} Tag${info.dupTags.length > 1 ? 's' : ''} ${names} already used by another equation — \\eq{} resolves to the first one</div>`;
   };
 
   const getRenderedEquationHtml = (tex) => {

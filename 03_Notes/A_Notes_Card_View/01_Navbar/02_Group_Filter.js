@@ -1,4 +1,5 @@
 import { SaveNotesState } from '../../00_State.js';
+import { Icon } from '../../04_Icons.js';
 
 let ActiveGroup = 'ALL';
 let DropdownCols = 2;
@@ -409,7 +410,7 @@ export function RenderGroupsDropdownGrid(state, onGroupSelect, onOrderUpdate) {
          data-group="${f}"
          draggable="${f !== 'ALL' ? 'true' : 'false'}"
          style="${DropdownCols === 1 ? 'width: 100%;' : `width: ${tileWidth}px;`}">
-      <span class="group-tile-title">${f === 'ALL' ? '📁 ALL GROUPS' : f}</span>
+      <span class="group-tile-title">${f === 'ALL' ? `${Icon('folder', { size: 13 })} ALL GROUPS` : f}</span>
       <span class="count-badge">${counts[f] || 0}</span>
     </div>
   `).join('');

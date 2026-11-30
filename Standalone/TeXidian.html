@@ -2444,6 +2444,7 @@ async function SaveAndDownloadApp() {
       '03_Notes/Writing_Engine/Asset_Migrate.js',
       '03_Notes/00_State.js',
       '03_Notes/02_Utils.js',
+      '03_Notes/04_Icons.js',
       '03_Notes/Writing_Engine/BibTeX_Parser.js',
       '03_Notes/03_Library.js',
       '03_Notes/Writing_Engine/Bullet_Engine.js',
@@ -3921,6 +3922,7 @@ const tabModuleFiles = [
   '03_Notes/Writing_Engine/Asset_Migrate.js',
   '03_Notes/00_State.js',
   '03_Notes/02_Utils.js',
+  '03_Notes/04_Icons.js',
   '03_Notes/Writing_Engine/BibTeX_Parser.js',
   '03_Notes/03_Library.js',
   '03_Notes/Writing_Engine/Bullet_Engine.js',
@@ -5427,6 +5429,95 @@ function getAvailableFolders(state) {
 }
 
 
+/* --- 03_Notes/04_Icons.js --- */
+/**
+ * 03_Notes/04_Icons.js
+ * Inline SVG icons for the whole Notes UI (emoji render as empty boxes on some Linux systems).
+ * Same style as the app's existing toolbar icons: 24×24 viewBox, stroke = currentColor,
+ * round caps/joins, no fill. Path data after the Lucide icon set (ISC licence).
+ *   Icon('folder')                     → '<svg …>…</svg>' (16 px)
+ *   Icon('cloud', { size: 12, cls: 'x', title: 'In Google Drive' })
+ * CALLOUT_ICON_NAMES lists the icons offered as callout symbols (Callout styles page).
+ */
+
+const ICON_PATHS = {
+  // ---- interface
+  book: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>',
+  folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+  'folder-open': '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+  laptop: '<path d="M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+  cloud: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
+  upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>',
+  sparkles: '<path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2Z"/><path d="M19 3v4"/><path d="M21 5h-4"/>',
+  calendar: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  palette: '<circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.29-.29-.44-.65-.44-1.13a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.55-2.5 5.55-5.55C21.97 6.01 17.46 2 12 2z"/>',
+  trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  image: '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>',
+  quote: '<path d="M3 21c3 0 7-1 7-8V5c0-1.25-.76-2-2-2H4c-1.25 0-2 .75-2 2v6c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 0-1 1v3c0 1 0 1 1 1z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.76-2-2-2h-4c-1.25 0-2 .75-2 2v6c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z"/>',
+  maximize: '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  'alert-triangle': '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+  more: '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
+  external: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  copy: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  pencil: '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+  'chevron-down': '<path d="m6 9 6 6 6-6"/>',
+  'panel-right': '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/>',
+  window: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 8h20"/><path d="M6 4v4"/><path d="M10 4v4"/>',
+  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+  'rotate-ccw': '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  'arrow-down': '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
+  // ---- callout symbols (also usable elsewhere)
+  sigma: '<path d="M18 7V4H6l6 8-6 8h12v-3"/>',
+  layers: '<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>',
+  branch: '<path d="M6 3v12"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>',
+  target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  'book-open': '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+  flask: '<path d="M10 2v7.31"/><path d="M14 9.3V2"/><path d="M8.5 2h7"/><path d="M14 9.3a6.5 6.5 0 1 1-4 0"/><path d="M5.52 16h12.96"/>',
+  message: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  pin: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
+  'square-check': '<path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+  lightbulb: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
+  'alert-octagon': '<polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+  help: '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
+  flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/>',
+  bookmark: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>',
+  zap: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+  key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>',
+  eye: '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+  compass: '<circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>',
+  puzzle: '<path d="M19.44 7.85c-.5.15-1 .35-1.4.65a1.8 1.8 0 0 1-2.67-1.07c-.12-.5-.26-1-.4-1.5A2 2 0 0 0 13 4.5l-1.5.4a1.8 1.8 0 0 1-2.26-1.95 2 2 0 0 0-3.88.27l-.3 1.73a1.8 1.8 0 0 1-2.19 1.42 2 2 0 0 0-.81 3.9l1.7.4a1.8 1.8 0 0 1 1.26 2.34 2 2 0 0 0 3.74 1.4l.6-1.66a1.8 1.8 0 0 1 2.45-1.03 2 2 0 0 0 2.68-1.53"/>',
+  heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+  hash: '<path d="M4 9h16"/><path d="M4 15h16"/><path d="M10 3 8 21"/><path d="M16 3l-2 18"/>',
+  graduation: '<path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>',
+  shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/>'
+};
+
+/** Names offered as callout symbols on the Callout styles page. */
+const CALLOUT_ICON_NAMES = ['sigma', 'layers', 'branch', 'target', 'book-open', 'flask', 'message', 'pin', 'square-check',
+  'lightbulb', 'alert-triangle', 'alert-octagon', 'info', 'help', 'star', 'flag', 'bookmark', 'zap', 'key', 'eye', 'compass',
+  'puzzle', 'heart', 'hash', 'graduation', 'shield', 'quote', 'pencil', 'file', 'check'];
+function HasIcon(name) {
+  return Object.prototype.hasOwnProperty.call(ICON_PATHS, name);
+}
+
+/** Inline SVG markup for an icon (unknown names give an empty 'help' icon). */
+function Icon(name, { size = 16, cls = '', title = '', stroke = 2 } = {}) {
+  const body = ICON_PATHS[name] || ICON_PATHS.help;
+  const t = title ? `<title>${String(title).replace(/[<&>"]/g, c => ({ '<': '&lt;', '&': '&amp;', '>': '&gt;', '"': '&quot;' }[c]))}</title>` : '';
+  return `<svg class="tix-icon${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="${title ? 'false' : 'true'}" style="display:inline-block;vertical-align:-0.15em;flex-shrink:0">${t}${body}</svg>`;
+}
+
+
 /* --- 03_Notes/Writing_Engine/BibTeX_Parser.js --- */
 /**
  * 03_Notes/Writing_Engine/BibTeX_Parser.js
@@ -5708,6 +5799,7 @@ function bibEntryFromRaw(rawText) {
 
 
 
+
 // ---------------------------------------------------------------------------
 // State CRUD
 // ---------------------------------------------------------------------------
@@ -5810,9 +5902,74 @@ function ImportBibtexToLibrary(rawBibtex) {
 // ---------------------------------------------------------------------------
 // Extensions (e.g. J_Paper_PDFs/): extra bar, per-entry buttons / badges — registered by the
 // feature module itself, so the library does not import it.
-//   { barHTML(ctx), entryBadgeHTML(entry), entryActionsHTML(entry), wire(ctx), onOpen(ctx) }
+//   { barHTML(ctx), entryStatusHTML(entry), entryPrimaryHTML(entry), entryMenuItems(entry, ctx),
+//     wire(ctx), onOpen(ctx) }   — entryMenuItems → [{ label, icon, danger, run } | 'sep'] (⋯ menu)
 //   ctx = { backdrop, listEl, refresh(), commit() }
 // ---------------------------------------------------------------------------
+
+if (typeof document !== 'undefined' && !document.getElementById('library-modal-styles')) {
+  const style = document.createElement('style');
+  style.id = 'library-modal-styles';
+  style.textContent = `
+    .lib-style-select option { background: var(--card, #1c1f2e); color: var(--text, #e8eaf2); }
+    .lib-entry { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; margin: 0 2px 6px; border-radius: 12px;
+      border: 1px solid var(--border, #2a2e40); background: var(--surface, #181b27); transition: border-color .15s, background .15s; }
+    .lib-entry:hover { border-color: var(--accent, #8b6dff); }
+    .lib-entry-top { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
+    .lib-entry-key { font: 700 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--accent, #8b6dff); }
+    .lib-entry-type { font-size: 10px; padding: 1px 6px; border-radius: 6px; border: 1px solid; text-transform: uppercase; letter-spacing: .03em; }
+    .lib-entry-actions { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+    .lib-entry-title { font-size: 13.5px; line-height: 1.35; color: var(--text, #e8eaf2); }
+    .lib-entry-meta { font-size: 11.5px; line-height: 1.4; color: var(--text-secondary, #a0a4b8); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .lib-more { width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--border, #2a2e40); background: transparent; color: var(--text-secondary, #a0a4b8);
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+    .lib-more:hover { color: var(--accent, #8b6dff); border-color: var(--accent, #8b6dff); }
+    .lib-menu { position: fixed; z-index: 300; min-width: 190px; padding: 5px; border-radius: 11px; border: 1px solid var(--border, #2a2e40);
+      background: var(--card, #1c1f2e); color: var(--text, #e8eaf2); box-shadow: 0 16px 40px rgba(0,0,0,.45); font-size: 12.5px; }
+    .lib-menu button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 7px 9px; border: 0; border-radius: 7px;
+      background: transparent; color: inherit; font: inherit; cursor: pointer; }
+    .lib-menu button:hover { background: var(--accent-soft, rgba(139,109,255,.12)); color: var(--accent, #8b6dff); }
+    .lib-menu button.is-danger { color: #ef4444; }
+    .lib-menu button.is-danger:hover { background: rgba(239,68,68,.1); color: #ef4444; }
+    .lib-menu .lib-menu-sep { height: 1px; margin: 4px 6px; background: var(--border, #2a2e40); }
+  `;
+  document.head.appendChild(style);
+}
+
+/** BibTeX text for display: --- → —, -- → –, braces and ~ removed. */
+function bibDisplayText(text) {
+  return String(text || '').replace(/---/g, '—').replace(/--/g, '–').replace(/[{}]/g, '').replace(/~/g, ' ').trim();
+}
+
+function closeLibraryMenu() {
+  document.querySelectorAll('.lib-menu').forEach(m => m.remove());
+  document.removeEventListener('mousedown', onLibraryMenuOutside, true);
+}
+function onLibraryMenuOutside(e) { if (!e.target.closest('.lib-menu') && !e.target.closest('.lib-more')) closeLibraryMenu(); }
+
+/** Small pop-up menu: items = [{ label, icon, danger, run } | 'sep']. */
+function OpenLibraryMenu(anchor, items) {
+  closeLibraryMenu();
+  const menu = document.createElement('div');
+  menu.className = 'lib-menu';
+  menu.setAttribute('role', 'menu');
+  items.forEach((it) => {
+    if (it === 'sep') { const d = document.createElement('div'); d.className = 'lib-menu-sep'; menu.appendChild(d); return; }
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('role', 'menuitem');
+    if (it.danger) b.classList.add('is-danger');
+    b.innerHTML = `${it.icon ? Icon(it.icon, { size: 14 }) : ''}<span>${escapeHtml(it.label)}</span>`;
+    b.addEventListener('click', (e) => { e.stopPropagation(); closeLibraryMenu(); it.run(); });
+    menu.appendChild(b);
+  });
+  document.body.appendChild(menu);
+  const r = anchor.getBoundingClientRect();
+  const top = r.bottom + 4 + menu.offsetHeight > window.innerHeight - 8 ? r.top - menu.offsetHeight - 4 : r.bottom + 4;
+  menu.style.top = `${Math.max(8, Math.round(top))}px`;
+  menu.style.left = `${Math.round(Math.max(8, Math.min(window.innerWidth - menu.offsetWidth - 8, r.right - menu.offsetWidth)))}px`;
+  setTimeout(() => document.addEventListener('mousedown', onLibraryMenuOutside, true), 0);
+}
 
 const libraryExtensions = [];
 function RegisterLibraryExtension(ext) {
@@ -5848,27 +6005,27 @@ function OpenLibraryModal({ onUpdate = null } = {}) {
 
   const backdrop = document.createElement('div');
   backdrop.id = 'notes-library-modal-backdrop';
-  backdrop.className = 'fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn';
+  backdrop.className = 'fixed inset-0 z-[200] bg-black/65 backdrop-blur-sm flex items-center justify-center p-4 animate-fadeIn';
   backdrop.innerHTML = `
     <div class="bg-[var(--card,#1c1f2e)] border border-[var(--border,#2a2e40)] rounded-2xl shadow-2xl w-full max-w-3xl flex flex-col overflow-hidden max-h-[92vh]">
       <!-- Top Bar -->
       <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-[var(--border)] bg-[var(--surface,#181b27)]">
         <div class="flex items-center gap-2 flex-shrink-0">
-          <span class="text-lg leading-none">📚</span>
+          <span class="text-purple-400 leading-none">${Icon('book', { size: 18 })}</span>
           <span class="text-sm font-bold text-[var(--text)] tracking-wide">Library</span>
           <span class="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-400 border border-purple-500/30" id="library-count-badge">0</span>
         </div>
         <div class="flex items-center gap-2 flex-1 justify-end min-w-0">
           <div class="relative w-full max-w-[260px] hidden sm:block">
             <input type="text" id="library-search-input" placeholder="Search key, title, author..."
-              class="w-full h-8 pl-7 pr-2 text-xs rounded-lg bg-[var(--background,#0d0f16)] border border-[var(--border)] text-[var(--text)] placeholder-[var(--text-secondary)] outline-none focus:border-purple-500/60" />
+              class="w-full h-8 pl-7 pr-2 text-xs rounded-lg bg-[var(--card,#1c1f2e)] border border-[var(--border)] text-[var(--text)] placeholder-[var(--text-secondary)] outline-none focus:border-purple-500/60" />
             <svg class="absolute left-2 top-1.5 w-4 h-4 text-[var(--text-secondary)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
           </div>
           <select id="library-style-select" title="Citation reference style"
-            class="h-8 text-xs rounded-lg bg-[var(--background,#0d0f16)] border border-[var(--border)] text-[var(--text)] outline-none cursor-pointer focus:border-purple-500/60">
-            <option value="numeric">Style: [1]</option>
-            <option value="authoryear">Style: [name_year]</option>
-            <option value="authortitle">Style: [(name)_title]</option>
+            class="lib-style-select h-8 pl-2 pr-1 text-xs rounded-lg bg-[var(--card,#1c1f2e)] border border-[var(--border)] text-[var(--text)] outline-none cursor-pointer focus:border-purple-500/60">
+            <option value="numeric">Style: Numeric [1]</option>
+            <option value="authoryear">Style: Author–year</option>
+            <option value="authortitle">Style: Author–title</option>
           </select>
           <button type="button" id="library-add-toggle-btn"
             class="h-8 px-3 text-xs font-semibold rounded-full flex items-center gap-1.5 bg-purple-600 hover:bg-purple-500 text-white transition-all cursor-pointer flex-shrink-0">
@@ -5885,7 +6042,7 @@ function OpenLibraryModal({ onUpdate = null } = {}) {
       <div id="library-ext-bar"></div>
 
       <!-- Add / Edit Paste Panel (hidden by default) -->
-      <div id="library-paste-panel" class="hidden border-b border-[var(--border)] bg-[var(--background,#0d0f16)] px-4 py-3">
+      <div id="library-paste-panel" class="hidden border-b border-[var(--border)] bg-[var(--surface,#181b27)] px-4 py-3">
         <div class="flex items-center justify-between mb-2">
           <span class="text-xs font-semibold text-[var(--text)]" id="library-paste-title">Paste BibTeX</span>
           <div class="flex items-center gap-2">
@@ -5949,7 +6106,7 @@ function OpenLibraryModal({ onUpdate = null } = {}) {
     if (!parsed.length) return;
     const rows = parsed.map(p => {
       const dup = FindLibraryEntryByKey(p.key);
-      const dupNote = dup ? `<span class="text-amber-400">⚠ key exists</span>` : '';
+      const dupNote = dup ? `<span class="text-amber-400">${Icon('alert-triangle', { size: 12 })} key exists</span>` : '';
       return `<li class="flex items-center gap-2 py-0.5">
         <code class="text-[11px] text-purple-400">${escapeHtml(p.key)}</code>
         <span class="text-[11px] text-[var(--text-secondary)] truncate">${escapeHtml((p.fields.title || p.key).slice(0, 60))}</span>
@@ -5981,34 +6138,47 @@ function OpenLibraryModal({ onUpdate = null } = {}) {
     const badge = TYPE_BADGE[entry.type] || TYPE_BADGE.misc;
     const surnames = getAuthorSurnames(entry);
     const authors = surnames.length
-      ? surnames.map(s => s.charAt(0).toUpperCase() + s.slice(1)).join(', ')
+      ? surnames.map(sn => sn.charAt(0).toUpperCase() + sn.slice(1)).join(', ')
       : '';
-    const yearJournal = [entry.year, entry.journal].filter(Boolean).join(' · ');
+    const meta = [authors, entry.year, bibDisplayText(entry.journal)].filter(Boolean).join(' · ');
     const preview = formatCitationLabel(entry, GetCitationStyle(), null);
     return `
-      <div class="library-entry-row group flex items-start gap-3 px-3 py-2.5 rounded-xl border border-transparent hover:border-[var(--border)] hover:bg-[var(--surface,#181b27)] transition-all" data-entry-id="${escapeHtml(entry.id)}">
-        <div class="flex-1 min-w-0">
-          <div class="flex items-center gap-2 flex-wrap">
-            <code class="text-xs font-bold text-purple-400">${escapeHtml(entry.key)}</code>
-            <span class="text-[10px] px-1.5 py-0.5 rounded border ${badge} uppercase">${escapeHtml(entry.type)}</span>
-            <span class="text-[10px] px-1.5 py-0.5 rounded bg-[var(--surface-hover)] text-[var(--text-secondary)]" title="Preview with the current style">cite: [${escapeHtml(preview)}]</span>
-            ${extHtml('entryBadgeHTML', entry)}
-          </div>
-          <div class="text-sm text-[var(--text)] mt-0.5 leading-snug">${escapeHtml(entry.title || '(no title)')}</div>
-          <div class="text-[11px] text-[var(--text-secondary)] mt-0.5 truncate">
-            ${escapeHtml(authors)}${authors && yearJournal ? ' — ' : ''}${escapeHtml(yearJournal)}
-          </div>
+      <div class="library-entry-row lib-entry" data-entry-id="${escapeHtml(entry.id)}">
+        <div class="lib-entry-top">
+          <code class="lib-entry-key" title="Cites as [${escapeHtml(preview)}] with the current style">${escapeHtml(entry.key)}</code>
+          <span class="lib-entry-type ${badge}">${escapeHtml(entry.type)}</span>
+          ${extHtml('entryStatusHTML', entry)}
+          <span class="lib-entry-actions">
+            ${extHtml('entryPrimaryHTML', entry)}
+            <button type="button" class="lib-more library-more-btn" title="More actions" aria-label="More actions for ${escapeHtml(entry.key)}">${Icon('more', { size: 16 })}</button>
+          </span>
         </div>
-        <div class="flex items-center gap-1 flex-shrink-0 opacity-60 group-hover:opacity-100 transition-opacity">
-          ${extHtml('entryActionsHTML', entry)}
-          <button type="button" class="library-edit-btn w-7 h-7 rounded-md flex items-center justify-center text-[var(--text-secondary)] hover:text-purple-400 hover:bg-purple-500/10 transition-all cursor-pointer" title="Edit BibTeX">
-            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
-          </button>
-          <button type="button" class="library-delete-btn w-7 h-7 rounded-md flex items-center justify-center text-[var(--text-secondary)] hover:text-red-400 hover:bg-red-500/10 transition-all cursor-pointer" title="Delete entry">
-            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
-          </button>
-        </div>
+        <div class="lib-entry-title">${escapeHtml(bibDisplayText(entry.title) || '(no title)')}</div>
+        ${meta ? `<div class="lib-entry-meta">${escapeHtml(meta)}</div>` : ''}
       </div>`;
+  };
+
+  const copyText = (text) => {
+    try { navigator.clipboard.writeText(text); } catch (_) {
+      const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (__) {} ta.remove();
+    }
+  };
+
+  const entryMenuItems = (entry) => {
+    const extItems = [];
+    libraryExtensions.forEach(x => { try { if (typeof x.entryMenuItems === 'function') extItems.push(...(x.entryMenuItems(entry, extCtx) || [])); } catch (e) { console.warn(e); } });
+    return [
+      ...extItems,
+      ...(extItems.length ? ['sep'] : []),
+      { label: 'Copy cite', icon: 'copy', run: () => copyText(`$\\cite{${entry.key}}$`) },
+      { label: 'Edit BibTeX', icon: 'pencil', run: () => openPastePanel(entry) },
+      { label: 'Delete', icon: 'trash', danger: true, run: () => {
+        if (!confirm(`Delete "${entry.key}" from the library?\n\nExisting \\cite{${entry.key}} references in notes will render as unresolved.`)) return;
+        DeleteLibraryEntry(entry.id);
+        commitAndRefresh();
+      } }
+    ];
   };
 
   const renderList = () => {
@@ -6026,7 +6196,7 @@ function OpenLibraryModal({ onUpdate = null } = {}) {
     if (!filtered.length) {
       listEl.innerHTML = `
         <div class="flex flex-col items-center justify-center py-14 text-center select-none">
-          <span class="text-3xl mb-3 opacity-40">📚</span>
+          <span class="mb-3 opacity-40">${Icon('book', { size: 34, stroke: 1.5 })}</span>
           <div class="text-sm text-[var(--text-secondary)]">${entries.length === 0
             ? 'The library is empty. Click <b class="text-[var(--text)]">+ Add BibTeX</b> to paste your first entry.'
             : 'No entries match your search.'}</div>
@@ -6040,11 +6210,10 @@ function OpenLibraryModal({ onUpdate = null } = {}) {
       const id = row.getAttribute('data-entry-id');
       const entry = entries.find(e => e.id === id);
       if (!entry) return;
-      row.querySelector('.library-edit-btn').addEventListener('click', () => openPastePanel(entry));
-      row.querySelector('.library-delete-btn').addEventListener('click', () => {
-        if (!confirm(`Delete "${entry.key}" from the library?\n\nExisting \\cite{${entry.key}} references in notes will render as unresolved.`)) return;
-        DeleteLibraryEntry(entry.id);
-        commitAndRefresh();
+      row.querySelector('.library-more-btn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (document.querySelector('.lib-menu')) { closeLibraryMenu(); return; }
+        OpenLibraryMenu(e.currentTarget, entryMenuItems(entry));
       });
     });
     libraryExtensions.forEach(x => { try { if (typeof x.wire === 'function') x.wire(extCtx); } catch (e) { console.warn(e); } });
@@ -6110,6 +6279,7 @@ function OpenLibraryModal({ onUpdate = null } = {}) {
   document.addEventListener('keydown', onModalKeydown);
 
   function closeModal() {
+    closeLibraryMenu();
     document.removeEventListener('keydown', onModalKeydown);
     backdrop.classList.add('opacity-0');
     setTimeout(() => backdrop.remove(), 150);
@@ -6421,7 +6591,7 @@ const BLOCK_DEFINITIONS = [
   {
     type: 'image',
     label: 'Image',
-    shortLabel: '🖼',
+    shortLabel: 'Img',
     badge: 'Media',
     icon: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>`,
     description: 'Linked or uploaded graphic with caption',
@@ -10197,7 +10367,7 @@ if (typeof document !== 'undefined' && !document.getElementById('structure-histo
   const style = document.createElement('style');
   style.id = 'structure-history-styles';
   style.textContent = `
-    .sh-toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 140; display: flex;
+    .sh-toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 400; display: flex;
       align-items: center; gap: 12px; padding: 9px 12px 9px 14px; border-radius: 10px; font-size: 12.5px; font-weight: 600;
       color: #fff; background: #374151; box-shadow: 0 10px 30px rgba(0,0,0,0.35); max-width: min(92vw, 560px); }
     .sh-toast.is-warn { background: #b45309; }
@@ -11961,6 +12131,7 @@ function DeleteCustomTableTemplate(id) {
  */
 
 
+
 /**
  * Returns HTML markup for the Table Template Browser & Save Template Modal.
  */
@@ -11996,7 +12167,7 @@ function GetTableTemplatesModalHTML() {
     </div>
 
     <!-- Save Template Modal Window -->
-    <div class="save-template-modal hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="save-template-modal hidden fixed inset-0 z-[200] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
       <div class="bg-[var(--surface,#181b27)] border border-[var(--border,#2a2e40)] rounded-xl max-w-md w-full p-4 shadow-2xl flex flex-col gap-3">
         <div class="flex items-center justify-between border-b border-[var(--border)] pb-2">
           <h4 class="text-xs font-bold text-[var(--text)]">Save Table Template</h4>
@@ -12131,7 +12302,7 @@ function InitTableTemplatesLogic(parentEl, { onInsert = null, getCurrentCode = (
               <button type="button" class="btn-insert-tpl px-2 h-6 rounded text-[10.5px] font-semibold bg-[var(--accent,#8b6dff)] hover:opacity-90 text-white cursor-pointer" title="Insert snippet into editor">+ Insert</button>
               <button type="button" class="btn-replace-tpl px-1.5 h-6 rounded text-[10.5px] font-medium border border-[var(--border)] text-[var(--text-secondary)] hover:text-white hover:border-[var(--text-secondary)] cursor-pointer" title="Replace entire editor with this template">Replace</button>
             </div>
-            ${!t.isBuiltin ? `<button type="button" class="btn-delete-tpl w-6 h-6 rounded text-xs text-[var(--text-secondary)] hover:text-red-400 hover:bg-red-950/20 flex items-center justify-center transition-colors cursor-pointer" title="Delete custom template">🗑</button>` : ''}
+            ${!t.isBuiltin ? `<button type="button" class="btn-delete-tpl w-6 h-6 rounded text-xs text-[var(--text-secondary)] hover:text-red-400 hover:bg-red-950/20 flex items-center justify-center transition-colors cursor-pointer" title="Delete custom template">${Icon('trash', { size: 12 })}</button>` : ''}
           </div>
         </div>
       `).join('');
@@ -12480,6 +12651,7 @@ function DeleteCustomTikzTemplate(templateId) {
  */
 
 
+
 /**
  * Returns HTML markup for the TikZ Template Browser & Save Template Modal.
  */
@@ -12515,7 +12687,7 @@ function GetTikzTemplatesModalHTML() {
     </div>
 
     <!-- Save Template Modal Window -->
-    <div class="save-template-modal hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="save-template-modal hidden fixed inset-0 z-[200] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
       <div class="bg-[var(--surface,#181b27)] border border-[var(--border,#2a2e40)] rounded-xl max-w-md w-full p-4 shadow-2xl flex flex-col gap-3">
         <div class="flex items-center justify-between border-b border-[var(--border)] pb-2">
           <h4 class="text-xs font-bold text-[var(--text)]">Save TikZ Template</h4>
@@ -12653,7 +12825,7 @@ function InitTikzTemplatesLogic(parentEl, { onInsert = null, getCurrentCode = ()
               <button type="button" class="btn-insert-tpl px-2 h-6 rounded text-[10.5px] font-semibold bg-[var(--accent,#8b6dff)] hover:opacity-90 text-white cursor-pointer" title="Insert snippet into editor">+ Insert</button>
               <button type="button" class="btn-replace-tpl px-1.5 h-6 rounded text-[10.5px] font-medium border border-[var(--border)] text-[var(--text-secondary)] hover:text-white hover:border-[var(--text-secondary)] cursor-pointer" title="Replace entire editor with this template">Replace</button>
             </div>
-            ${!t.isBuiltin ? `<button type="button" class="btn-delete-tpl w-6 h-6 rounded text-xs text-[var(--text-secondary)] hover:text-red-400 hover:bg-red-950/20 flex items-center justify-center transition-colors cursor-pointer" title="Delete custom template">🗑</button>` : ''}
+            ${!t.isBuiltin ? `<button type="button" class="btn-delete-tpl w-6 h-6 rounded text-xs text-[var(--text-secondary)] hover:text-red-400 hover:bg-red-950/20 flex items-center justify-center transition-colors cursor-pointer" title="Delete custom template">${Icon('trash', { size: 12 })}</button>` : ''}
           </div>
         </div>
       `).join('');
@@ -16230,7 +16402,7 @@ function buildEntryHtml(entry, keysRaw) {
           <code class="text-xs font-bold text-amber-400">${escapeHtml(keysRaw)}</code>
           <span class="text-[10px] px-1.5 py-0.5 rounded border border-amber-500/40 text-amber-400 uppercase">unresolved</span>
         </div>
-        <div class="text-[11px] text-[var(--text-secondary,#a0a4b8)]">No library entry with this citation key. Open the 📚 Library to add it.</div>
+        <div class="text-[11px] text-[var(--text-secondary,#a0a4b8)]">No library entry with this citation key. Open the Library to add it.</div>
       </div>`;
   }
 
@@ -16680,6 +16852,7 @@ function handleWikiAutocompleteKeydown(e, liveSurface, editModeOptions, triggerU
 
 
 
+
 const WIKI_NOTE_POPUP_ID = 'wiki-note-popup-panel';
 let wikiNotePanelEl = null;
 
@@ -16828,7 +17001,7 @@ function openWikiNotePopup(noteId, blockRef = '') {
       </div>
       <div class="flex items-center gap-1 flex-shrink-0">
         <button type="button" id="wiki-popup-tab" class="h-6 px-2 rounded text-[10px] font-medium text-[var(--text-secondary)] hover:text-sky-400 hover:bg-sky-500/10 border border-[var(--border)] cursor-pointer" title="Open this note in a new browser tab">↗ Tab</button>
-        <button type="button" id="wiki-popup-close" class="h-6 w-6 rounded text-[var(--text-secondary)] hover:text-red-400 hover:bg-red-500/10 border border-[var(--border)] cursor-pointer flex items-center justify-center" title="Close (Esc)">✕</button>
+        <button type="button" id="wiki-popup-close" class="h-6 w-6 rounded text-[var(--text-secondary)] hover:text-red-400 hover:bg-red-500/10 border border-[var(--border)] cursor-pointer flex items-center justify-center" title="Close (Esc)">${Icon('x', { size: 12 })}</button>
       </div>
     </div>
     <div id="wiki-popup-body" class="flex-1 overflow-y-auto px-3 py-2" style="scrollbar-width: thin;"></div>
@@ -17570,6 +17743,7 @@ function renderObsidianMarkdown(markdownText = '', options = {}) {
  * - 4-Space Tab/Shift+Tab nested indentation
  * - Selection auto-wrapping and toolbar actions
  */
+
 
 
 
@@ -18476,7 +18650,7 @@ function renderTextBlock(
             <span class="w-4 text-center font-bold text-purple-400">${renderBulletIcon(opt.prefix)}</span>
             <span>${escapeHtml(opt.label)}</span>
           </div>
-          ${isSelected ? '<span class="text-xs text-purple-400">✓</span>' : ''}
+          ${isSelected ? `<span class="text-xs text-purple-400">${Icon('check', { size: 12 })}</span>` : ''}
         </button>
       `;
     });
@@ -18719,7 +18893,7 @@ function renderEquationBlock(block, isEditing = false, onUpdate = null, { onDone
   const dupWarningHtml = (info) => {
     if (!info || !Array.isArray(info.dupTags) || !info.dupTags.length) return '';
     const names = [...new Set(info.dupTags.map(t => String(t)))].map(t => escapeHtml(t)).join(', ');
-    return `<div class="w-full text-[11px] font-semibold text-amber-400 bg-amber-500/10 border border-amber-500/40 rounded-lg px-2.5 py-1.5 mt-1.5 select-none" title="Tag names must be unique among equations — references resolve to the first equation claiming the tag">⚠ Tag${info.dupTags.length > 1 ? 's' : ''} ${names} already used by another equation — \\eq{} resolves to the first one</div>`;
+    return `<div class="w-full text-[11px] font-semibold text-amber-400 bg-amber-500/10 border border-amber-500/40 rounded-lg px-2.5 py-1.5 mt-1.5 select-none" title="Tag names must be unique among equations — references resolve to the first equation claiming the tag">${Icon('alert-triangle', { size: 12 })} Tag${info.dupTags.length > 1 ? 's' : ''} ${names} already used by another equation — \\eq{} resolves to the first one</div>`;
   };
 
   const getRenderedEquationHtml = (tex) => {
@@ -19157,8 +19331,8 @@ function createTikzRenderPanel(block, { fitPercent = 100, hasBorder = false, get
     const code = currentCode().trim();
     if (lastError) {
       const head = block.svg
-        ? '⚠ Render failed — showing the last saved diagram.'
-        : '⚠ Render failed — nothing could be drawn.';
+        ? 'Render failed — showing the last saved diagram.'
+        : 'Render failed — nothing could be drawn.';
       setStatus(block.svg ? 'warn' : 'error',
         `<strong>${head}</strong><pre>${escapeHtml(lastError)}</pre>${unavailableNote(code)}`,
         { label: '↻ Retry', onClick: () => compile({ force: true }) });
@@ -21173,6 +21347,7 @@ Ampere-Maxwell & Magnetism & $\nabla \times \mathbf{B} = \mu_0 \mathbf{J} + \mu_
 
 
 
+
 // Inject code card styling once
 if (typeof document !== 'undefined' && !document.getElementById('notes-code-block-styles')) {
   const style = document.createElement('style');
@@ -21383,7 +21558,7 @@ function renderCodeBlock(
     delBtn.type = 'button';
     delBtn.className = 'code-header-btn code-header-del-btn w-6 h-6 rounded flex items-center justify-center text-xs cursor-pointer del-btn shadow-2xs';
     delBtn.title = 'Delete code block';
-    delBtn.textContent = '✕';
+    delBtn.innerHTML = Icon('x', { size: 13 });
     delBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       if (onDelete) onDelete();
@@ -21407,7 +21582,7 @@ function renderCodeBlock(
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(textToCopy);
     }
-    copyBtn.innerHTML = '<span class="text-emerald-400 font-bold">✓ Copied</span>';
+    copyBtn.innerHTML = `<span class="text-emerald-400 font-bold">${Icon('check', { size: 12 })} Copied</span>`;
     setTimeout(() => {
       copyBtn.innerHTML = `
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
@@ -22041,15 +22216,16 @@ function renderMultiColumnBlock(
 
 
 
+
 const TYPE_ICONS = {
   heading: 'H',
   text: '¶',
   equation: '∑',
   tikz: '△',
-  image: '🖼',
+  image: Icon('image', { size: 13 }),
   table: '▦',
   code: '{ }',
-  block: '❝',
+  block: Icon('quote', { size: 13 }),
   columns: '⧉'
 };
 
@@ -22070,7 +22246,7 @@ function ensureOrientationModalStyles() {
   style.id = 'orientation-modal-styles';
   style.textContent = `
     .orientation-modal-backdrop {
-      position: fixed; inset: 0; z-index: 90;
+      position: fixed; inset: 0; z-index: 200;
       background: rgba(0,0,0,0.55); backdrop-filter: blur(2px);
       display: flex; align-items: center; justify-content: center; padding: 16px;
     }
@@ -22191,7 +22367,7 @@ function OpenOrientationModal(containerBlock, note = null, { onCommit = null } =
                     <button type="button" data-act="right" data-row="${rIdx}" data-col="${cIdx}" title="Move right">▶</button>
                     <button type="button" data-act="up"    data-row="${rIdx}" data-col="${cIdx}" title="Move to previous row">▲</button>
                     <button type="button" data-act="down"  data-row="${rIdx}" data-col="${cIdx}" title="Move to next row">▼</button>
-                    <button type="button" data-act="remove" data-row="${rIdx}" data-col="${cIdx}" title="Remove from container (block stays in the note)">✕</button>
+                    <button type="button" data-act="remove" data-row="${rIdx}" data-col="${cIdx}" title="Remove from container (block stays in the note)">${Icon('x', { size: 12 })}</button>
                   </span>
                 `;
               }).join('')}
@@ -22208,7 +22384,7 @@ function OpenOrientationModal(containerBlock, note = null, { onCommit = null } =
             <div class="text-sm font-bold text-[var(--text)]">Orientation Manager</div>
             <div class="text-[11px] text-[var(--text-dim)]">Dock blocks into this container and customize column widths per row. Removing them here never deletes the blocks themselves.</div>
           </div>
-          <button type="button" class="orientation-close notes-ghost-btn h-8 w-8 text-sm" title="Close">✕</button>
+          <button type="button" class="orientation-close notes-ghost-btn h-8 w-8 text-sm" title="Close">${Icon('x', { size: 14 })}</button>
         </div>
 
         <div class="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-4" style="scrollbar-width: thin;">
@@ -22787,14 +22963,14 @@ function OpenSidebarLogoModal(note, onSaveCallback = null) {
 
   const modalOverlay = document.createElement('div');
   modalOverlay.id = 'sidebar-logo-modal';
-  modalOverlay.className = 'fixed inset-0 z-[120] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4';
+  modalOverlay.className = 'fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4';
 
   modalOverlay.innerHTML = `
     <div class="relative w-full max-w-md bg-[var(--surface)] border border-[var(--border)] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
       <!-- Header -->
       <div class="flex items-center justify-between px-5 py-4 border-b border-[var(--border)] bg-[var(--card)]">
         <div class="flex items-center gap-2">
-          <span class="text-base font-bold text-[var(--text)]">🎨 Sidebar Logo & Icon</span>
+          <span class="text-base font-bold text-[var(--text)]">${Icon('palette', { size: 15 })} Sidebar Logo & Icon</span>
         </div>
         <button type="button" class="close-modal-btn text-[var(--text-secondary)] hover:text-[var(--text)] text-lg p-1">&times;</button>
       </div>
@@ -22844,7 +23020,7 @@ function OpenSidebarLogoModal(note, onSaveCallback = null) {
                 
                 <div id="image-upload-panel" class="${tempLogo.type === 'image' ? 'block' : 'hidden'} space-y-2">
                   <div id="dropzone-paste-box" class="p-3 rounded-lg border border-dashed border-[var(--border)] bg-[var(--surface)] text-center cursor-pointer hover:border-purple-400 transition-colors">
-                    <span class="text-[11px] text-[var(--text-secondary)] block">📁 Click to choose file or press <b>Ctrl+V</b> to paste</span>
+                    <span class="text-[11px] text-[var(--text-secondary)] block">${Icon('folder', { size: 12 })} Click to choose file or press <b>Ctrl+V</b> to paste</span>
                     <input type="file" id="logo-file-input" accept="image/png, image/jpeg, image/webp, image/svg+xml" class="hidden" />
                   </div>
                 </div>
@@ -23563,7 +23739,7 @@ function OpenMacrosModal({ onSave = null } = {}) {
   // Create Modal Backdrop
   const backdrop = document.createElement('div');
   backdrop.id = 'notes-macros-modal-backdrop';
-  backdrop.className = 'fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 select-none transition-opacity duration-200 animate-fadeIn';
+  backdrop.className = 'fixed inset-0 z-[200] bg-black/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 select-none transition-opacity duration-200 animate-fadeIn';
 
   // Modal Dialog Container
   const modal = document.createElement('div');
@@ -23588,7 +23764,7 @@ function OpenMacrosModal({ onSave = null } = {}) {
 
       <!-- Far Right: Close Button -->
       <button type="button" class="btn-close-modal w-7 h-7 rounded-lg border border-[var(--border)] hover:bg-[var(--card-hover)] flex items-center justify-center text-xs transition-colors text-[var(--text-secondary)] hover:text-[var(--text)] flex-shrink-0 cursor-pointer" title="Close">
-        ✕
+        ${Icon('x', { size: 14 })}
       </button>
     </div>
 
@@ -23602,7 +23778,7 @@ function OpenMacrosModal({ onSave = null } = {}) {
 
       <!-- Tab 2: TikZ Macros -->
       <button type="button" class="tab-btn tab-btn-tikz flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-t-lg border-t-2 transition-all cursor-pointer" title="TikZ Diagram Styles & Preamble (TikZJax)">
-        <span class="text-purple-400 font-bold text-sm leading-none">🎨</span>
+        <span class="text-purple-400 leading-none">${Icon('palette', { size: 14 })}</span>
         <span>TikZ Macros & Styles</span>
       </button>
     </div>
@@ -24495,7 +24671,7 @@ function RenderLaTeXEditor(container, noteId, isEditMode = true) {
           <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
           <span>Insert Block ${targetIndex < (note.blocks || []).length ? `at Position #${targetIndex + 1}` : 'at End of Document'}</span>
         </span>
-        <button type="button" class="close-selector-btn text-[var(--text-dim)] hover:text-red-400 text-xs px-1.5 py-0.5 rounded transition-colors cursor-pointer" title="Cancel">✕</button>
+        <button type="button" class="close-selector-btn text-[var(--text-dim)] hover:text-red-400 text-xs px-1.5 py-0.5 rounded transition-colors cursor-pointer" title="Cancel">${Icon('x', { size: 13 })}</button>
       </div>
       <div class="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-9 gap-1.5">
         ${BLOCK_DEFINITIONS.map(def => `
@@ -25662,7 +25838,7 @@ if (typeof document !== 'undefined' && !document.getElementById('note-picker-sty
   const style = document.createElement('style');
   style.id = 'note-picker-styles';
   style.textContent = `
-    .np-overlay { position: fixed; inset: 0; z-index: 135; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .np-overlay { position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; padding: 16px; }
     .np-dialog { width: 100%; max-width: 440px; max-height: min(80vh, 620px); display: flex; flex-direction: column; border-radius: 16px;
       border: 1px solid var(--border, #2a2e40); background: var(--card, #1c1f2e); color: var(--text, #e8eaf2); box-shadow: 0 24px 64px rgba(0,0,0,0.6); overflow: hidden; }
     .np-head { padding: 16px 18px 10px; }
@@ -25817,7 +25993,7 @@ if (typeof document !== 'undefined' && !document.getElementById('note-menu-style
   const style = document.createElement('style');
   style.id = 'note-menu-styles';
   style.textContent = `
-    .nm-menu { position: fixed; z-index: 125; min-width: 200px; padding: 5px; border-radius: 11px; border: 1px solid var(--border, #2a2e40);
+    .nm-menu { position: fixed; z-index: 150; min-width: 200px; padding: 5px; border-radius: 11px; border: 1px solid var(--border, #2a2e40);
       background: var(--card, #1c1f2e); color: var(--text, #e8eaf2); box-shadow: 0 16px 40px rgba(0,0,0,0.45); font-size: 12.5px; }
     .nm-menu button { display: block; width: 100%; text-align: left; padding: 7px 9px; border: 0; border-radius: 7px; background: transparent;
       color: inherit; font: inherit; cursor: pointer; }
@@ -26323,6 +26499,7 @@ function PasteBlocksFromClipboard() {
 
 
 
+
 if (typeof document !== 'undefined' && !document.getElementById('block-selection-bar-styles')) {
   const style = document.createElement('style');
   style.id = 'block-selection-bar-styles';
@@ -26358,7 +26535,7 @@ function renderBlockSelectionBar(ids) {
       <button type="button" data-op="move" title="Move to another note">Move to note…</button>
       <button type="button" data-op="delete" class="bsel-danger" title="Delete (Del)">Delete</button>
       <span class="bsel-sep"></span>
-      <button type="button" data-op="clear" title="Clear selection (Esc)">✕</button>`;
+      <button type="button" data-op="clear" title="Clear selection (Esc)">${Icon('x', { size: 14 })}</button>`;
     blockBarEl.addEventListener('click', (e) => {
       const op = e.target.closest('[data-op]')?.getAttribute('data-op');
       if (op === 'copy') CopySelectedBlocks();
@@ -26699,6 +26876,7 @@ function InitViewToggle(onViewChange) {
 
 
 /* --- 03_Notes/A_Notes_Card_View/01_Navbar/02_Group_Filter.js --- */
+
 
 let ActiveGroup = 'ALL';
 let DropdownCols = 2;
@@ -27109,7 +27287,7 @@ function RenderGroupsDropdownGrid(state, onGroupSelect, onOrderUpdate) {
          data-group="${f}"
          draggable="${f !== 'ALL' ? 'true' : 'false'}"
          style="${DropdownCols === 1 ? 'width: 100%;' : `width: ${tileWidth}px;`}">
-      <span class="group-tile-title">${f === 'ALL' ? '📁 ALL GROUPS' : f}</span>
+      <span class="group-tile-title">${f === 'ALL' ? `${Icon('folder', { size: 13 })} ALL GROUPS` : f}</span>
       <span class="count-badge">${counts[f] || 0}</span>
     </div>
   `).join('');
@@ -27592,7 +27770,7 @@ function DeleteNoteById(delNoteId, onDeleted) {
   const target = allNotes.find(n => n.id === delNoteId);
   const name = target ? target.title : 'this note';
 
-  const warning = `⚠️ WARNING: Are you sure you want to permanently delete "${name}"?\n\nThis action cannot be undone.`;
+  const warning = `WARNING: Are you sure you want to permanently delete "${name}"?\n\nThis action cannot be undone.`;
   if (!confirm(warning)) {
     return false;
   }
@@ -27613,7 +27791,7 @@ function DeleteSelectedNotes(onDeleted) {
   const count = SelectedNoteIds.size;
   if (count === 0) return false;
 
-  const warning = `⚠️ WARNING: You have selected ${count} note${count > 1 ? 's' : ''} for deletion.\n\nAre you sure you want to permanently delete ${count > 1 ? 'these ' + count + ' notes' : 'this note'}?\nThis action cannot be undone.`;
+  const warning = `WARNING: You have selected ${count} note${count > 1 ? 's' : ''} for deletion.\n\nAre you sure you want to permanently delete ${count > 1 ? 'these ' + count + ' notes' : 'this note'}?\nThis action cannot be undone.`;
   if (!confirm(warning)) {
     return false;
   }
@@ -27780,18 +27958,19 @@ function InitDeleteButton(onDeleteCallback) {
 /* --- 03_Notes/A_Notes_Card_View/01_Navbar/06_Add_Edit_Button.js --- */
 
 
+
 let EditingNoteId = null;
 let OnModalUpdate = null;
 let ModalProperties = [];
 
 // Property types (Obsidian-style). 'automatic' infers number/checkbox/date on save.
 const PROPERTY_TYPES = [
-  { id: 'automatic', label: 'Automatic (Text)', icon: '✨' },
+  { id: 'automatic', label: 'Automatic (Text)', icon: Icon('sparkles', { size: 13 }) },
   { id: 'text', label: 'Text', icon: '≡' },
   { id: 'number', label: 'Number', icon: '#' },
   { id: 'checkbox', label: 'Checkbox', icon: '☑' },
-  { id: 'date', label: 'Date', icon: '📅' },
-  { id: 'datetime', label: 'Date & time', icon: '🕐' },
+  { id: 'date', label: 'Date', icon: Icon('calendar', { size: 13 }) },
+  { id: 'datetime', label: 'Date & time', icon: Icon('clock', { size: 13 }) },
   { id: 'list', label: 'List', icon: '≣' }
 ];
 
@@ -28213,7 +28392,7 @@ function renderFolderComboDropdown(filterText = '') {
   filtered.forEach(f => {
     const item = document.createElement('div');
     item.className = `notes-folder-dropdown-item ${folderInput.value.trim() === f ? 'selected' : ''}`;
-    item.innerHTML = `<span>📁</span> <span>${escapeHtml(f)}</span>`;
+    item.innerHTML = `<span>${Icon('folder', { size: 13 })}</span> <span class="np-folder-name">${escapeHtml(f)}</span>`;
     item.addEventListener('click', (e) => {
       e.stopPropagation();
       folderInput.value = f;
@@ -28245,12 +28424,12 @@ function renderModalProperties() {
       <button type="button" class="note-prop-type-chip" title="Property type (${meta.label})">${meta.icon}<span class="note-prop-type-caret">▾</span></button>
       <input type="checkbox" class="note-prop-value-cb" ${(p.value === true || p.value === 'true') ? 'checked' : ''} title="Task done?" />
       <input type="text" class="note-prop-text-input note-prop-value-input" placeholder="task — $math$, links…" value="${escapeHtml(p.text || '')}" autocomplete="off" />
-      <button type="button" class="note-prop-remove-btn" title="Remove task">✕</button>
+      <button type="button" class="note-prop-remove-btn" title="Remove task">${Icon('x', { size: 12 })}</button>
     ` : `
       <button type="button" class="note-prop-type-chip" title="Property type (${meta.label})">${meta.icon}<span class="note-prop-type-caret">▾</span></button>
       <input type="text" class="note-prop-key-input" placeholder="Name" value="${escapeHtml(p.key)}" autocomplete="off" />
       <div class="note-prop-value-host"></div>
-      <button type="button" class="note-prop-remove-btn" title="Remove property">✕</button>
+      <button type="button" class="note-prop-remove-btn" title="Remove property">${Icon('x', { size: 12 })}</button>
     `;
     if (!isCheck) row.querySelector('.note-prop-value-host').appendChild(buildPropertyValueControl(p));
     list.appendChild(row);
@@ -28528,7 +28707,7 @@ function InitNoteModal(onUpdate) {
     const folderItem = e.target.closest('.notes-folder-dropdown-item');
     if (folderItem && folderInput) {
       e.stopPropagation();
-      folderInput.value = folderItem.textContent.replace('📁', '').trim();
+      folderInput.value = folderItem.textContent.trim();
       if (folderDropdown) folderDropdown.classList.add('hidden');
       return;
     }
@@ -29367,6 +29546,7 @@ function InitNavbar(state, { onViewChange, onGroupSelect, onOrderUpdate, onSearc
 
 
 
+
 // Returns complete stylesheet for cards container, group titles, card items, and empty state
 function GetNotesCardsContainerStyles() {
   return `
@@ -30135,7 +30315,7 @@ function RenderNotesGrid(container, state) {
     titleEl.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
     titleEl.setAttribute('title', 'Click to toggle collapse');
     titleEl.innerHTML = `
-      <span class="notes-group-title-label">📁 ${escapeHtml(groupName)}</span>
+      <span class="notes-group-title-label">${Icon('folder', { size: 13 })} ${escapeHtml(groupName)}</span>
       <span class="count-pill">${groupNotes.length}</span>
       <svg class="notes-group-collapse-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
         <polyline points="6 9 12 15 18 9"></polyline>
@@ -30516,6 +30696,7 @@ function CreateGraphSimulation(nodes, links) {
 
 
 
+
 const GRAPH_VIEW_MIN_SCALE = 0.12;
 const GRAPH_VIEW_MAX_SCALE = 4;
 const GRAPH_VIEW_LABEL_FONT = 12;        // world units (scales with zoom)
@@ -30610,7 +30791,7 @@ function renderGraphView() {
   controls.innerHTML = `
     <button class="notes-ghost-btn text-xs w-8 h-8 p-0 flex items-center justify-center font-bold" id="zoomInBtn" title="Zoom In">+</button>
     <button class="notes-ghost-btn text-xs w-8 h-8 p-0 flex items-center justify-center font-bold" id="zoomOutBtn" title="Zoom Out">&minus;</button>
-    <button class="notes-ghost-btn text-xs w-8 h-8 p-0 flex items-center justify-center" id="fitGraphBtn" title="Center / Fit Graph">⛶</button>
+    <button class="notes-ghost-btn text-xs w-8 h-8 p-0 flex items-center justify-center" id="fitGraphBtn" title="Center / Fit Graph">${Icon('maximize', { size: 15 })}</button>
   `;
   container.appendChild(controls);
 
@@ -32497,6 +32678,7 @@ function GetDriveMenuItems(state) {
 
 
 
+
 // A data file kept in Google Drive (H_Google_Drive/04_Drive_Handle.js) rather than on this computer.
 const isDriveFile = (state) => Boolean(state && state.handle && state.handle.storage === 'google-drive');
 
@@ -32515,7 +32697,7 @@ if (typeof document !== 'undefined' && !document.getElementById('data-file-ui-st
     .df-chip.is-attention { color: #f59e0b; border-color: rgba(245,158,11,0.5); }
     .df-chip.is-attention .df-dot { background: #f59e0b; }
     .df-chip .df-name { overflow: hidden; text-overflow: ellipsis; }
-    .df-menu { position: fixed; z-index: 120; min-width: 260px; max-width: 320px; padding: 6px; border-radius: 12px;
+    .df-menu { position: fixed; z-index: 150; min-width: 260px; max-width: 320px; padding: 6px; border-radius: 12px;
       border: 1px solid var(--border, #2a2e40); background: var(--card, #1c1f2e); color: var(--text, #e8eaf2);
       box-shadow: 0 18px 48px rgba(0,0,0,0.45); font-size: 12.5px; }
     .df-menu .df-menu-head { padding: 6px 8px 8px; font-size: 11px; color: var(--text-dim, #6b7088); line-height: 1.45;
@@ -32525,7 +32707,7 @@ if (typeof document !== 'undefined' && !document.getElementById('data-file-ui-st
       background: transparent; color: inherit; font: inherit; cursor: pointer; }
     .df-menu button:hover { background: var(--accent-soft, rgba(139,109,255,0.1)); color: var(--accent, #8b6dff); }
     .df-menu .df-sep { height: 1px; background: var(--border, #2a2e40); margin: 4px 2px; }
-    .df-overlay { position: fixed; inset: 0; z-index: 130; background: rgba(0,0,0,0.6); display: flex;
+    .df-overlay { position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,0.6); display: flex;
       align-items: center; justify-content: center; padding: 16px; }
     .df-dialog { width: 100%; max-width: 420px; border-radius: 16px; border: 1px solid var(--border, #2a2e40);
       background: var(--card, #1c1f2e); color: var(--text, #e8eaf2); padding: 20px; box-shadow: 0 24px 64px rgba(0,0,0,0.6); }
@@ -32536,7 +32718,7 @@ if (typeof document !== 'undefined' && !document.getElementById('data-file-ui-st
       color: var(--text, #e8eaf2); font-weight: 600; font-size: 13px; cursor: pointer; }
     .df-dialog .df-btn.df-primary { background: var(--accent, #8b6dff); border-color: var(--accent, #8b6dff); color: #fff; }
     .df-dialog .df-error { color: #f87171; font-size: 12px; margin-top: 10px; min-height: 1em; }
-    .df-toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 140; padding: 9px 14px;
+    .df-toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 400; padding: 9px 14px;
       border-radius: 10px; font-size: 12.5px; font-weight: 600; color: #fff; background: #16a34a;
       box-shadow: 0 10px 30px rgba(0,0,0,0.35); max-width: min(92vw, 520px); }
     .df-toast.is-error { background: #dc2626; }
@@ -32675,9 +32857,9 @@ function renderDataFileChip(state = GetDataFileState()) {
   if (!slot) return;
   let label = 'In this HTML';
   let cls = '';
-  if (state.status === 'connected') { label = (isDriveFile(state) ? '☁ ' : '') + state.name; cls = 'is-connected'; }
+  if (state.status === 'connected') { label = state.name; cls = 'is-connected' + (isDriveFile(state) ? ' is-drive' : ''); }
   else if (state.status === 'needs-permission') { label = `Reconnect ${state.name}`; cls = 'is-attention'; }
-  slot.innerHTML = `<button type="button" class="df-chip ${cls}" title="Where your notes are saved"><span class="df-dot"></span><span class="df-name">${escapeHtml(label)}</span></button>`;
+  slot.innerHTML = `<button type="button" class="df-chip ${cls}" title="Where your notes are saved"><span class="df-dot"></span>${cls.includes('is-drive') ? Icon('cloud', { size: 13 }) : ''}<span class="df-name">${escapeHtml(label)}</span></button>`;
   slot.querySelector('.df-chip').addEventListener('click', (e) => {
     e.stopPropagation();
     if (document.querySelector('.df-menu')) closeDataFileMenu(); else openDataFileMenu(e.currentTarget);
@@ -33184,7 +33366,7 @@ if (typeof document !== 'undefined' && !document.getElementById('pdf-export-styl
   const style = document.createElement('style');
   style.id = 'pdf-export-styles';
   style.textContent = `
-    .pdx-overlay { position: fixed; inset: 0; z-index: 140; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .pdx-overlay { position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; padding: 16px; }
     .pdx-dialog { width: 100%; max-width: 520px; max-height: calc(100vh - 32px); overflow-y: auto; border-radius: 16px; padding: 18px 18px 14px;
       border: 1px solid var(--border, #2a2e40); background: var(--card, #1c1f2e); color: var(--text, #e8eaf2); box-shadow: 0 24px 60px rgba(0,0,0,0.5); font-size: 13px; }
     .pdx-dialog h3 { margin: 0 0 2px; font-size: 16px; font-weight: 700; }
@@ -33911,12 +34093,14 @@ function DownloadBibtex(text, fileName) {
  * PDF features in the BibTeX library (via RegisterLibraryExtension) and the cite popup
  * (via RegisterCitePreviewExtension):
  *   bar     : Paper folders · Find PDFs · Export .bib · Export cited .bib · [x] add file = links
- *   entry   : 📄 open (Drive → local → DOI → URL) · badges (PDF ☁ / PDF local / PDF missing) ·
+ *   entry   : status chip (Drive / Local / Missing / None) · one main button (Open PDF / Add PDF /
+ *             Open DOI) · PDF items in the ⋯ menu (Change, Upload, Unlink) — icons are SVG (04_Icons.js) ·
  *             Link PDF / Change PDF · Upload PDF · Unlink   (Drive buttons only while Drive is active)
  *   dialogs : paper folders (Drive folders + labels, local folder), upload target, find PDFs
- *   popup   : 📄 Open paper when the entry has a PDF
+ *   popup   : Open PDF when the entry has a PDF
  * Offline / signed out / file:// — links and badges still show; Drive actions are hidden.
  */
+
 
 
 
@@ -33949,10 +34133,23 @@ if (typeof document !== 'undefined' && !document.getElementById('paper-pdf-style
       font: inherit; font-size: 10.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
     .pp-act:hover { color: var(--accent, #8b6dff); border-color: var(--accent, #8b6dff); }
     .pp-badge { font-size: 10px; padding: 1px 6px; border-radius: 5px; border: 1px solid; }
+    .pp-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px; border: 1px solid; white-space: nowrap; }
+    .pp-chip.drive { color: #059669; background: rgba(16,185,129,.12); border-color: rgba(16,185,129,.45); }
+    .pp-chip.local { color: #0284c7; background: rgba(14,165,233,.12); border-color: rgba(14,165,233,.45); }
+    .pp-chip.missing { color: #dc2626; background: rgba(239,68,68,.12); border-color: rgba(239,68,68,.5); }
+    .pp-chip.none { color: var(--text-dim, #6b7088); background: transparent; border-color: var(--border, #2a2e40); }
+    :root:not([data-theme="light"]) .pp-chip.drive { color: #34d399; } :root:not([data-theme="light"]) .pp-chip.local { color: #38bdf8; }
+    :root:not([data-theme="light"]) .pp-chip.missing { color: #f87171; }
+    .pp-main { height: 28px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border, #2a2e40); background: transparent; color: var(--text, #e8eaf2);
+      font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+    .pp-main:hover { border-color: var(--accent, #8b6dff); color: var(--accent, #8b6dff); }
+    .pp-main.is-open { background: var(--accent, #8b6dff); border-color: transparent; color: #fff; }
+    .pp-main.is-open:hover { filter: brightness(1.1); color: #fff; }
+    .pp-main:disabled, .pp-btn:disabled { opacity: .45; cursor: not-allowed; }
     .pp-badge.ok { color: #34d399; border-color: rgba(52,211,153,0.4); }
     .pp-badge.local { color: #38bdf8; border-color: rgba(56,189,248,0.4); }
     .pp-badge.missing { color: #f87171; border-color: rgba(248,113,113,0.45); }
-    .pp-overlay { position: fixed; inset: 0; z-index: 160; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .pp-overlay { position: fixed; inset: 0; z-index: 300; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; padding: 16px; }
     .pp-dialog { width: 100%; max-width: 560px; max-height: calc(100vh - 32px); overflow-y: auto; border-radius: 16px; padding: 16px 18px;
       border: 1px solid var(--border, #2a2e40); background: var(--card, #1c1f2e); color: var(--text, #e8eaf2); box-shadow: 0 24px 60px rgba(0,0,0,0.5); font-size: 12.5px; }
     .pp-dialog h3 { margin: 0 0 4px; font-size: 15px; font-weight: 700; }
@@ -33999,40 +34196,60 @@ function barHTML() {
   const drive = IsDriveActive() ? 'Drive: on' : 'Drive: off';
   const local = ppLocal.connected ? `Local: ${escapeHtml(ppLocal.name)}` : 'Local: —';
   return `<div class="pp-bar">
-    <button type="button" class="pp-btn" data-pp-bar="folders" title="Drive paper folders and the local PDF folder">📁 Paper folders</button>
-    <button type="button" class="pp-btn" data-pp-bar="find" title="Suggest PDFs for entries without one">🔎 Find PDFs</button>
-    <button type="button" class="pp-btn" data-pp-bar="export" title="Download the whole library as .bib">⬇ Export .bib</button>
-    ${note ? `<button type="button" class="pp-btn" data-pp-bar="export-cited" title="Only the entries cited in “${escapeHtml(note.title || '')}”">⬇ Export cited .bib</button>` : ''}
+    <button type="button" class="pp-btn" data-pp-bar="folders" title="Drive paper folders and the local PDF folder">${Icon('folder', { size: 14 })} Paper folders</button>
+    <button type="button" class="pp-btn" data-pp-bar="find" title="Suggest PDFs for entries without one">${Icon('search', { size: 14 })} Find PDFs</button>
+    <button type="button" class="pp-btn" data-pp-bar="export" title="Download the whole library as .bib">${Icon('download', { size: 14 })} Export .bib</button>
+    ${note ? `<button type="button" class="pp-btn" data-pp-bar="export-cited" title="Only the entries cited in “${escapeHtml(note.title || '')}”">${Icon('download', { size: 14 })} Export cited .bib</button>` : ''}
     <label class="pp-check" title="Adds file = {Drive link} to entries with a linked PDF"><input type="checkbox" data-pp-bar="file-links" ${readFileLinksPref() ? 'checked' : ''} /> add file = links</label>
-    <span class="pp-status">${drive} · ${local}</span>
+    <span class="pp-status">${Icon('cloud', { size: 13 })} ${drive} · ${Icon('laptop', { size: 13 })} ${local}</span>
   </div>`;
 }
 
-function entryBadgeHTML(entry) {
-  const parts = [];
+// Status next to the key — colour AND text: Drive / Local / Missing / None.
+function entryStatusHTML(entry) {
+  const chips = [];
   if (entry.pdf && entry.pdf.driveId) {
-    parts.push(KnownDrivePdfStatus(entry) === 'missing'
-      ? `<span class="pp-badge missing" title="The linked Drive file was deleted or is in the trash">PDF missing</span>`
-      : `<span class="pp-badge ok" title="${escapeHtml(`${entry.pdf.name || ''}${entry.pdf.folderLabel ? ` · ${entry.pdf.folderLabel}` : ''}`)}">PDF ☁</span>`);
+    chips.push(KnownDrivePdfStatus(entry) === 'missing'
+      ? `<span class="pp-chip missing" title="The linked Drive file was deleted or is in the trash">${Icon('alert-triangle', { size: 12 })} Missing</span>`
+      : `<span class="pp-chip drive" title="${escapeHtml(`${entry.pdf.name || ''}${entry.pdf.folderLabel ? ` · ${entry.pdf.folderLabel}` : ''}`)}">${Icon('cloud', { size: 12 })} Drive</span>`);
   }
   const local = ppLocal.connected ? PeekLocalPdf(entry) : null;
-  if (local) parts.push(`<span class="pp-badge local" title="${escapeHtml(local.path)}">PDF local</span>`);
-  return parts.join(' ');
+  if (local) chips.push(`<span class="pp-chip local" title="${escapeHtml(local.path)}">${Icon('laptop', { size: 12 })} Local</span>`);
+  if (!chips.length) chips.push(`<span class="pp-chip none" title="No PDF linked or found">${Icon('file', { size: 12 })} None</span>`);
+  return chips.join('');
 }
 
-function entryActionsHTML(entry) {
+// One main button: Open PDF (linked or found) · Add PDF (Drive active) · Open link (DOI/URL only).
+function entryPrimaryHTML(entry) {
   const id = escapeHtml(entry.id);
   const target = DescribePaperTarget(entry, { localFolderConnected: ppLocal.connected });
-  const icon = target.kind === 'drive' || target.kind === 'local' ? '📄' : (target.kind ? '🔗' : '');
-  const out = [];
-  if (icon) out.push(`<button type="button" class="pp-ico" data-pp-act="open" data-entry-id="${id}" title="${escapeHtml(target.label)}">${icon}</button>`);
-  if (IsDriveActive()) {
-    const linked = entry.pdf && entry.pdf.driveId;
-    out.push(`<button type="button" class="pp-act" data-pp-act="link" data-entry-id="${id}" title="Choose the PDF in your paper folders">${linked ? 'Change PDF' : 'Link PDF'}</button>`);
-    out.push(`<button type="button" class="pp-act" data-pp-act="upload" data-entry-id="${id}" title="Upload a PDF from this computer as ${escapeHtml(PaperFileName(entry))}">Upload PDF</button>`);
-    if (linked) out.push(`<button type="button" class="pp-act" data-pp-act="unlink" data-entry-id="${id}" title="Remove the Drive link (the file stays in Drive)">Unlink</button>`);
+  if (target.kind === 'drive' || target.kind === 'local') {
+    return `<button type="button" class="pp-main is-open" data-pp-act="open" data-entry-id="${id}" title="${escapeHtml(target.label)}">${Icon('file', { size: 14 })} Open PDF</button>`;
   }
-  return out.join('');
+  if (IsDriveActive()) {
+    return `<button type="button" class="pp-main" data-pp-act="add" data-entry-id="${id}" title="Link a PDF from your paper folders or upload one">${Icon('plus', { size: 14 })} Add PDF ${Icon('chevron-down', { size: 12 })}</button>`;
+  }
+  if (target.kind) {
+    return `<button type="button" class="pp-main" data-pp-act="open" data-entry-id="${id}" title="${escapeHtml(target.label)}">${Icon('external', { size: 14 })} ${target.kind === 'doi' ? 'Open DOI' : 'Open link'}</button>`;
+  }
+  return '';
+}
+
+// PDF items of the ⋯ menu (core adds Copy cite / Edit / Delete).
+function entryMenuItems(entry, ctx) {
+  const target = DescribePaperTarget(entry, { localFolderConnected: ppLocal.connected });
+  const items = [];
+  // DOI / link reachable from the menu whenever the main button is not already "Open …"
+  if ((target.kind === 'doi' || target.kind === 'url') && IsDriveActive()) {
+    items.push({ label: target.kind === 'doi' ? 'Open DOI' : 'Open link', icon: 'external', run: () => runEntryAction('open', entry, ctx) });
+  }
+  if (!IsDriveActive()) return items;
+  const linked = entry.pdf && entry.pdf.driveId;
+  if (linked) items.push({ label: 'Change PDF', icon: 'link', run: () => runEntryAction('link', entry, ctx) });
+  else items.push({ label: 'Link PDF from Drive', icon: 'link', run: () => runEntryAction('link', entry, ctx) });
+  items.push({ label: 'Upload PDF', icon: 'upload', run: () => runEntryAction('upload', entry, ctx) });
+  if (linked) items.push({ label: 'Unlink PDF', icon: 'x', run: () => runEntryAction('unlink', entry, ctx) });
+  return items;
 }
 
 async function runEntryAction(act, entry, ctx) {
@@ -34055,6 +34272,12 @@ async function runEntryAction(act, entry, ctx) {
       return;
     }
     if (act === 'upload') ShowUploadDialog(entry, ctx);
+    if (act === 'add-menu') {
+      OpenLibraryMenu(ctx.anchor, [
+        { label: 'Link PDF from Drive', icon: 'link', run: () => runEntryAction('link', entry, ctx) },
+        { label: 'Upload PDF', icon: 'upload', run: () => runEntryAction('upload', entry, ctx) }
+      ]);
+    }
   } catch (e) {
     ppToast(e.message || String(e), 'error', 5000);
   }
@@ -34084,7 +34307,8 @@ function wire(ctx) {
     if (act) {
       e.stopPropagation();
       const entry = GetLibraryEntries().find(x => x.id === act.getAttribute('data-entry-id'));
-      if (entry) runEntryAction(act.getAttribute('data-pp-act'), entry, ctx);
+      const what = act.getAttribute('data-pp-act');
+      if (entry) runEntryAction(what === 'add' ? 'add-menu' : what, entry, what === 'add' ? { ...ctx, anchor: act } : ctx);
     }
   });
   ctx.backdrop.addEventListener('change', (e) => {
@@ -34112,7 +34336,7 @@ async function onOpen(ctx) {
   if (document.body.contains(ctx.backdrop)) ctx.refresh();
 }
 
-RegisterLibraryExtension({ barHTML, entryBadgeHTML, entryActionsHTML, wire, onOpen });
+RegisterLibraryExtension({ barHTML, entryStatusHTML, entryPrimaryHTML, entryMenuItems, wire, onOpen });
 
 // ---- cite popup --------------------------------------------------------------
 
@@ -34123,7 +34347,7 @@ RegisterCitePreviewExtension({
     const hasPdf = (entry.pdf && entry.pdf.driveId) || t.kind === 'local';
     if (!hasPdf) return '';
     const missing = entry.pdf && KnownDrivePdfStatus(entry) === 'missing';
-    return `<div class="mt-2"><button type="button" data-pp-cite-open class="text-[11px] text-emerald-400 hover:text-emerald-300 underline decoration-dotted" title="${escapeHtml(t.label || 'Open')}">📄 ${missing ? 'PDF missing — open DOI / link' : 'Open PDF'}</button></div>`;
+    return `<div class="mt-2"><button type="button" data-pp-cite-open class="text-[11px] text-emerald-400 hover:text-emerald-300 underline decoration-dotted" title="${escapeHtml(t.label || 'Open')}">${Icon('file', { size: 12 })} ${missing ? 'PDF missing — open DOI / link' : 'Open PDF'}</button></div>`;
   },
   onClick(e, entry) {
     if (!e.target.closest('[data-pp-cite-open]')) return;
@@ -34138,20 +34362,20 @@ async function ShowPaperFoldersDialog(ctx) {
   ppLocal = await GetLocalPaperFolderState().catch(() => ppLocal);
   const folders = GetDrivePaperFolders();
   const driveRows = folders.length
-    ? folders.map(f => `<div class="pp-row" data-fid="${escapeHtml(f.id)}"><span>☁</span><input type="text" value="${escapeHtml(f.label)}" title="Label" />
+    ? folders.map(f => `<div class="pp-row" data-fid="${escapeHtml(f.id)}"><span>${Icon('cloud', { size: 14 })}</span><input type="text" value="${escapeHtml(f.label)}" title="Label" />
         <button type="button" class="pp-act" data-act="remove">Remove</button></div>`).join('')
     : '<p class="pp-note">No Drive paper folders yet.</p>';
   const localState = !ppLocal.supported ? '<p class="pp-note">This browser cannot open local folders (Chrome/Edge, or Brave with the File System Access flag).</p>'
     : ppLocal.connected
-      ? `<div class="pp-row"><span>💻</span><span style="flex:1">${escapeHtml(ppLocal.name)}${ppLocal.permission === 'granted' ? '' : ' — needs one click to allow'}</span>
+      ? `<div class="pp-row"><span>${Icon('laptop', { size: 14 })}</span><span style="flex:1">${escapeHtml(ppLocal.name)}${ppLocal.permission === 'granted' ? '' : ' — needs one click to allow'}</span>
           ${ppLocal.permission === 'granted' ? '<button type="button" class="pp-act" data-act="rescan">Rescan</button>' : '<button type="button" class="pp-act" data-act="allow">Allow</button>'}
           <button type="button" class="pp-act" data-act="local-change">Change…</button><button type="button" class="pp-act" data-act="local-off">Disconnect</button></div>`
-      : '<button type="button" class="pp-btn" data-act="local-connect">💻 Choose local PDF folder…</button>';
+      : `<button type="button" class="pp-btn" data-act="local-connect">${Icon('laptop', { size: 14 })} Choose local PDF folder…</button>`;
   ppDialog('Paper folders', `
     <div class="pp-sec">Google Drive (saved in your notes file)</div>
     <p class="pp-note">Add your main papers folder (sub-folders are included) or several folders, each with a label. Labels can be edited here; Save keeps them.</p>
     ${driveRows}
-    ${IsDriveActive() ? '<button type="button" class="pp-btn" data-act="add" style="margin-top:8px">☁ Add Drive folder…</button>' : '<p class="pp-note">Open TeXidian through localhost with Google Drive set up to add Drive folders.</p>'}
+    ${IsDriveActive() ? `<button type="button" class="pp-btn" data-act="add" style="margin-top:8px">${Icon('cloud', { size: 14 })} Add Drive folder…</button>` : '<p class="pp-note">Open TeXidian through localhost with Google Drive set up to add Drive folders.</p>'}
     <div class="pp-sec">Local PDF folder (this computer only)</div>
     <p class="pp-note">PDFs here are found by name, e.g. <code>(Shekhar_&amp;_Pillai_et_al)_Level_Setbased_Topology_….pdf</code>, in the folder and all its sub-folders. Works offline.</p>
     ${localState}
@@ -34192,13 +34416,13 @@ function ShowUploadDialog(entry, ctx) {
     if (!file) return;
     const folders = GetDrivePaperFolders();
     const choices = folders.length
-      ? folders.map((f, i) => `<label class="pp-row" style="cursor:pointer"><input type="radio" name="pp-up" value="${escapeHtml(f.id)}" ${i === 0 ? 'checked' : ''} /> ☁ ${escapeHtml(f.label)}</label>`).join('')
-      : '<label class="pp-row"><input type="radio" name="pp-up" value="" checked /> ☁ My Drive (no paper folders yet)</label>';
+      ? folders.map((f, i) => `<label class="pp-row" style="cursor:pointer"><input type="radio" name="pp-up" value="${escapeHtml(f.id)}" ${i === 0 ? 'checked' : ''} /> ${Icon('cloud', { size: 13 })} ${escapeHtml(f.label)}</label>`).join('')
+      : `<label class="pp-row"><input type="radio" name="pp-up" value="" checked /> ${Icon('cloud', { size: 13 })} My Drive (no paper folders yet)</label>`;
     ppDialog('Upload PDF to Google Drive', `
       <p class="pp-note"><strong>${escapeHtml(file.name)}</strong> will be uploaded as<br><code>${escapeHtml(PaperFileName(entry))}</code><br>and linked to <strong>${escapeHtml(entry.key)}</strong>.</p>
       <div class="pp-sec">Folder</div>
       ${choices}
-      ${folders.length ? '<button type="button" class="pp-btn" data-act="sub" style="margin-top:8px">📂 Choose a sub-folder…</button> <span class="pp-note" data-sub></span>' : ''}
+      ${folders.length ? `<button type="button" class="pp-btn" data-act="sub" style="margin-top:8px">${Icon('folder-open', { size: 14 })} Choose a sub-folder…</button> <span class="pp-note" data-sub></span>` : ''}
       <div class="pp-actions"><button type="button" class="pp-btn" data-act="cancel">Cancel</button><button type="button" class="pp-btn pp-primary" data-act="go">Upload</button></div>`,
     (dialog, close, showError, overlay) => {
       let sub = null;
@@ -34262,18 +34486,21 @@ async function ShowFindPdfsDialog(ctx, { searchDrive = false } = {}) {
     <div class="pp-entry" data-row="${i}">
       <label><input type="checkbox" data-pick="${i}" /> <code>${escapeHtml(entry.key)}</code> <span style="font-weight:400;color:var(--text-secondary)">${escapeHtml((entry.title || '').slice(0, 70))}</span></label>
       ${cands.map((c, j) => `<label class="pp-cand"><input type="radio" name="pp-c${i}" value="${j}" ${j === 0 ? 'checked' : ''} />
-        <span>${c.kind === 'drive' ? '☁' : '💻'} ${escapeHtml(c.kind === 'drive' ? c.name : c.path)}${c.kind === 'drive' && c.folderLabel ? ` <em style="color:var(--text-dim)">(${escapeHtml(c.folderLabel)})</em>` : ''}${c.score === 3 ? ' ✓' : ''}</span></label>`).join('')}
+        <span>${c.kind === 'drive' ? Icon('cloud', { size: 13 }) : Icon('laptop', { size: 13 })} ${escapeHtml(c.kind === 'drive' ? c.name : c.path)}${c.kind === 'drive' && c.folderLabel ? ` <em style="color:var(--text-dim)">(${escapeHtml(c.folderLabel)})</em>` : ''}${c.score === 3 ? ` <span title="Exact name match" style="color:#10b981">${Icon('check', { size: 13 })}</span>` : ''}</span></label>`).join('')}
     </div>`).join('')
     : '<p class="pp-note">No suggestions. Entries already linked, or no file name matched.</p>';
   ppDialog('Find PDFs', `
-    <p class="pp-note">Tick the entries to link, check the file, then confirm. ✓ = the name matches your naming scheme exactly. Nothing is linked without your confirmation; Save keeps the links.</p>
+    <p class="pp-note">Tick the entries to link, check the file, then confirm. A check mark means the name matches your naming scheme exactly. Nothing is linked without your confirmation; Save keeps the links.</p>
     ${!canDrive ? '<p class="pp-note">Google Drive is not searched (open through localhost with Drive set up and at least one Drive paper folder).</p>'
-      : (haveDrive ? '' : '<button type="button" class="pp-btn" data-act="drive" style="margin-bottom:6px">☁ Search Google Drive too</button><p class="pp-note">Google asks once for permission to see your Drive <em>file names</em> (not contents).</p>')}
+      : (haveDrive ? '' : `<button type="button" class="pp-btn" data-act="drive" style="margin-bottom:6px">${Icon('cloud', { size: 14 })} Search Google Drive too</button><p class="pp-note">Google asks once for permission to see your Drive <em>file names</em> (not contents).</p>`)}
     ${!ppLocal.connected ? '<p class="pp-note">No local PDF folder (Paper folders → Choose local PDF folder…).</p>' : (ppLocal.permission === 'granted' ? '' : '<p class="pp-note">The local folder needs one click: Paper folders → Allow.</p>')}
     ${driveError ? `<p class="pp-error">${escapeHtml(driveError)}</p>` : ''}
     ${list}
-    <div class="pp-actions"><button type="button" class="pp-btn" data-act="cancel">Cancel</button><button type="button" class="pp-btn pp-primary" data-act="link" ${rows.length ? '' : 'disabled'}>Link ticked</button></div>`,
+    <div class="pp-actions"><button type="button" class="pp-btn" data-act="cancel">Cancel</button><button type="button" class="pp-btn pp-primary" data-act="link" disabled title="Tick at least one suggestion">Link ticked</button></div>`,
   (dialog, close) => {
+    // "Link ticked" only while something is ticked
+    const linkBtn = dialog.querySelector('[data-act="link"]');
+    dialog.addEventListener('change', () => { linkBtn.disabled = !dialog.querySelector('[data-pick]:checked'); });
     dialog.addEventListener('click', async (e) => {
       const act = e.target.closest('[data-act]')?.getAttribute('data-act');
       if (act === 'cancel') { close(); return; }

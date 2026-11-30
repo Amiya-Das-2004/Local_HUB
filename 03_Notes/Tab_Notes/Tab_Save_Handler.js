@@ -197,6 +197,7 @@ const tabModuleFiles = [
   '03_Notes/Writing_Engine/Asset_Migrate.js',
   '03_Notes/00_State.js',
   '03_Notes/02_Utils.js',
+  '03_Notes/04_Icons.js',
   '03_Notes/Writing_Engine/BibTeX_Parser.js',
   '03_Notes/03_Library.js',
   '03_Notes/Writing_Engine/Bullet_Engine.js',

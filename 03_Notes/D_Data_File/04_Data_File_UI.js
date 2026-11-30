@@ -13,6 +13,7 @@ import {
 } from './03_Data_File_Mode.js';
 import { GetImageInboxState, GetImageInboxMenuItems } from '../G_Automation/01_Image_Inbox.js';
 import { GetDriveMenuItems } from '../H_Google_Drive/05_Drive_UI.js';
+import { Icon } from '../04_Icons.js';
 
 // A data file kept in Google Drive (H_Google_Drive/04_Drive_Handle.js) rather than on this computer.
 const isDriveFile = (state) => Boolean(state && state.handle && state.handle.storage === 'google-drive');
@@ -32,7 +33,7 @@ if (typeof document !== 'undefined' && !document.getElementById('data-file-ui-st
     .df-chip.is-attention { color: #f59e0b; border-color: rgba(245,158,11,0.5); }
     .df-chip.is-attention .df-dot { background: #f59e0b; }
     .df-chip .df-name { overflow: hidden; text-overflow: ellipsis; }
-    .df-menu { position: fixed; z-index: 120; min-width: 260px; max-width: 320px; padding: 6px; border-radius: 12px;
+    .df-menu { position: fixed; z-index: 150; min-width: 260px; max-width: 320px; padding: 6px; border-radius: 12px;
       border: 1px solid var(--border, #2a2e40); background: var(--card, #1c1f2e); color: var(--text, #e8eaf2);
       box-shadow: 0 18px 48px rgba(0,0,0,0.45); font-size: 12.5px; }
     .df-menu .df-menu-head { padding: 6px 8px 8px; font-size: 11px; color: var(--text-dim, #6b7088); line-height: 1.45;
@@ -42,7 +43,7 @@ if (typeof document !== 'undefined' && !document.getElementById('data-file-ui-st
       background: transparent; color: inherit; font: inherit; cursor: pointer; }
     .df-menu button:hover { background: var(--accent-soft, rgba(139,109,255,0.1)); color: var(--accent, #8b6dff); }
     .df-menu .df-sep { height: 1px; background: var(--border, #2a2e40); margin: 4px 2px; }
-    .df-overlay { position: fixed; inset: 0; z-index: 130; background: rgba(0,0,0,0.6); display: flex;
+    .df-overlay { position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,0.6); display: flex;
       align-items: center; justify-content: center; padding: 16px; }
     .df-dialog { width: 100%; max-width: 420px; border-radius: 16px; border: 1px solid var(--border, #2a2e40);
       background: var(--card, #1c1f2e); color: var(--text, #e8eaf2); padding: 20px; box-shadow: 0 24px 64px rgba(0,0,0,0.6); }
@@ -53,7 +54,7 @@ if (typeof document !== 'undefined' && !document.getElementById('data-file-ui-st
       color: var(--text, #e8eaf2); font-weight: 600; font-size: 13px; cursor: pointer; }
     .df-dialog .df-btn.df-primary { background: var(--accent, #8b6dff); border-color: var(--accent, #8b6dff); color: #fff; }
     .df-dialog .df-error { color: #f87171; font-size: 12px; margin-top: 10px; min-height: 1em; }
-    .df-toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 140; padding: 9px 14px;
+    .df-toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 400; padding: 9px 14px;
       border-radius: 10px; font-size: 12.5px; font-weight: 600; color: #fff; background: #16a34a;
       box-shadow: 0 10px 30px rgba(0,0,0,0.35); max-width: min(92vw, 520px); }
     .df-toast.is-error { background: #dc2626; }
@@ -193,9 +194,9 @@ function renderDataFileChip(state = GetDataFileState()) {
   if (!slot) return;
   let label = 'In this HTML';
   let cls = '';
-  if (state.status === 'connected') { label = (isDriveFile(state) ? '☁ ' : '') + state.name; cls = 'is-connected'; }
+  if (state.status === 'connected') { label = state.name; cls = 'is-connected' + (isDriveFile(state) ? ' is-drive' : ''); }
   else if (state.status === 'needs-permission') { label = `Reconnect ${state.name}`; cls = 'is-attention'; }
-  slot.innerHTML = `<button type="button" class="df-chip ${cls}" title="Where your notes are saved"><span class="df-dot"></span><span class="df-name">${escapeHtml(label)}</span></button>`;
+  slot.innerHTML = `<button type="button" class="df-chip ${cls}" title="Where your notes are saved"><span class="df-dot"></span>${cls.includes('is-drive') ? Icon('cloud', { size: 13 }) : ''}<span class="df-name">${escapeHtml(label)}</span></button>`;
   slot.querySelector('.df-chip').addEventListener('click', (e) => {
     e.stopPropagation();
     if (document.querySelector('.df-menu')) closeDataFileMenu(); else openDataFileMenu(e.currentTarget);

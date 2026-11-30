@@ -17,7 +17,7 @@ if (typeof document !== 'undefined' && !document.getElementById('structure-histo
   const style = document.createElement('style');
   style.id = 'structure-history-styles';
   style.textContent = `
-    .sh-toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 140; display: flex;
+    .sh-toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 400; display: flex;
       align-items: center; gap: 12px; padding: 9px 12px 9px 14px; border-radius: 10px; font-size: 12.5px; font-weight: 600;
       color: #fff; background: #374151; box-shadow: 0 10px 30px rgba(0,0,0,0.35); max-width: min(92vw, 560px); }
     .sh-toast.is-warn { background: #b45309; }

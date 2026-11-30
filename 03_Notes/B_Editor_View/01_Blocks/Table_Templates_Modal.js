@@ -9,6 +9,7 @@ import {
   DeleteCustomTableTemplate
 } from './Table_Templates.js';
 import { escapeHtml } from '../../02_Utils.js';
+import { Icon } from '../../04_Icons.js';
 
 /**
  * Returns HTML markup for the Table Template Browser & Save Template Modal.
@@ -45,7 +46,7 @@ export function GetTableTemplatesModalHTML() {
     </div>
 
     <!-- Save Template Modal Window -->
-    <div class="save-template-modal hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="save-template-modal hidden fixed inset-0 z-[200] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
       <div class="bg-[var(--surface,#181b27)] border border-[var(--border,#2a2e40)] rounded-xl max-w-md w-full p-4 shadow-2xl flex flex-col gap-3">
         <div class="flex items-center justify-between border-b border-[var(--border)] pb-2">
           <h4 class="text-xs font-bold text-[var(--text)]">Save Table Template</h4>
@@ -180,7 +181,7 @@ export function InitTableTemplatesLogic(parentEl, { onInsert = null, getCurrentC
               <button type="button" class="btn-insert-tpl px-2 h-6 rounded text-[10.5px] font-semibold bg-[var(--accent,#8b6dff)] hover:opacity-90 text-white cursor-pointer" title="Insert snippet into editor">+ Insert</button>
               <button type="button" class="btn-replace-tpl px-1.5 h-6 rounded text-[10.5px] font-medium border border-[var(--border)] text-[var(--text-secondary)] hover:text-white hover:border-[var(--text-secondary)] cursor-pointer" title="Replace entire editor with this template">Replace</button>
             </div>
-            ${!t.isBuiltin ? `<button type="button" class="btn-delete-tpl w-6 h-6 rounded text-xs text-[var(--text-secondary)] hover:text-red-400 hover:bg-red-950/20 flex items-center justify-center transition-colors cursor-pointer" title="Delete custom template">🗑</button>` : ''}
+            ${!t.isBuiltin ? `<button type="button" class="btn-delete-tpl w-6 h-6 rounded text-xs text-[var(--text-secondary)] hover:text-red-400 hover:bg-red-950/20 flex items-center justify-center transition-colors cursor-pointer" title="Delete custom template">${Icon('trash', { size: 12 })}</button>` : ''}
           </div>
         </div>
       `).join('');

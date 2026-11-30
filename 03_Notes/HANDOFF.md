@@ -71,6 +71,10 @@ single-HTML, Overleaf + Obsidian style notes app.
   scope), Export .bib / cited .bib with optional `file =`. TeXidianAPI v2. Library and cite popup get
   them through registered extensions. Library edits now count as unsaved changes (they did not before).
   Fixed: the cite popup never opened in a saved TeXidian.html (DOM marker saved into the file).
+- **UI polish (Dec 2026, part 1):** one stacking order (modals 200, dialogs over modals 300, toasts 400;
+  see Notes.md under `04_Icons.js`); every emoji used as an icon replaced by inline SVG (`04_Icons.js`);
+  Library entries are cards with a status chip (Drive / Local / Missing / None), one main button and a ⋯
+  menu (extension API: `entryStatusHTML`, `entryPrimaryHTML`, `entryMenuItems`).
 - **Columns:** new Columns blocks use `members`/`rows` (+ docked text blocks); legacy `cols` from
   outside edits is converted immediately; numeric heading levels are normalised.
 - **B1–B2 (`F_Share/`):** share one note as a read-only HTML; export everything as one HTML.
@@ -91,6 +95,12 @@ single-HTML, Overleaf + Obsidian style notes app.
 ## How the previous session tested (scripts were in a temporary scratchpad and are gone)
 
 - Serve the repo: `python3 -m http.server 8765 --bind 127.0.0.1`, then drive it with Playwright.
+- Use the real Tailwind **v3** Play CDN build for tests (npm `tailwindcss-cdn@3.4.10`, file
+  `3.4.10/tailwindcss.js`); Tailwind v4 lays the app out differently and hides real problems
+  (the Library-under-search-bar bug only showed with v3).
+- `Notes.md` line ranges can be re-checked with a small script: find each table row's function
+  (`function|const|let|class NAME`) in the file, count braces to its end; rows naming several
+  functions span all of them.
 - The sandbox can't reach CDNs, so route Tailwind, KaTeX and `@drgrice1/tikzjax` (from `npm pack`)
   to local copies.
 - Fake File System Access API: handles with `getFile`, `createWritable`, `queryPermission`,
