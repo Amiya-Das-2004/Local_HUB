@@ -14,8 +14,42 @@ import { NotesState } from '../00_State.js';
 import { BLOCK_DEFINITIONS, createNewBlock, createBlockWithMembers } from '../Writing_Engine/Block_Engine.js';
 import { GetImageInboxState, ListImageInbox, ReadImageInboxFile } from './01_Image_Inbox.js';
 import { ResolveApiNote, InsertApiBlocks, AddImageBlock, RerenderNotesApp } from './02_Image_Insert.js';
+import { GetDriveFileInfo } from '../H_Google_Drive/03_Drive_Files.js';
+import { SetEntryDrivePdf, UnlinkEntryPdf, HasDriveSearchPermission, FindDrivePdfCandidates } from '../J_Paper_PDFs/04_Drive_PDF_Link.js';
+import { FindLocalPdfCandidates } from '../J_Paper_PDFs/03_Local_PDF_Folder.js';
+import { GetLocalPaperFolderState } from '../J_Paper_PDFs/02_Paper_Folders.js';
+import { OpenEntryPaper } from '../J_Paper_PDFs/05_PDF_Open.js';
 
-export const TEXIDIAN_API_VERSION = 1;
+export const TEXIDIAN_API_VERSION = 2;
+
+// ---- BibTeX entries ↔ PDFs (J_Paper_PDFs/) ------------------------------------
+function bibEntryByKey(key) {
+  const k = String(key || '').trim().toLowerCase();
+  const e = (NotesState.bibliography || []).find(x => String(x.key || '').toLowerCase() === k);
+  if (!e) throw new Error(`No library entry with key "${key}".`);
+  return e;
+}
+
+async function linkApiPdf(key, driveFileId) {
+  const entry = bibEntryByKey(key);
+  const info = await GetDriveFileInfo(driveFileId, { interactive: false });
+  if (info.trashed) throw new Error(`${info.name} is in the Google Drive trash.`);
+  return SetEntryDrivePdf(entry, { id: info.id, name: info.name, parentId: info.parentId });
+}
+
+async function findApiPdfCandidates(key) {
+  const entry = bibEntryByKey(key);
+  const out = [];
+  const notes = [];
+  const local = await GetLocalPaperFolderState().catch(() => ({ connected: false }));
+  if (local.connected && local.permission === 'granted') {
+    (await FindLocalPdfCandidates(entry)).forEach(c => out.push({ source: 'local', name: c.name, path: c.path, score: c.score }));
+  } else notes.push(local.connected ? 'local folder needs one click (Paper folders → Allow)' : 'no local PDF folder');
+  if (HasDriveSearchPermission()) {
+    (await FindDrivePdfCandidates(entry)).forEach(c => out.push({ source: 'drive', driveId: c.id, name: c.name, folderLabel: c.folderLabel, score: c.score }));
+  } else notes.push('Drive not searched: press "Find PDFs → Search Google Drive too" once in the library');
+  return { candidates: out.sort((a, b) => b.score - a.score), notes };
+}
 
 /** { id, title, folder, blocks } summaries of every note (cheap to read). */
 function listApiNotes() {
@@ -60,7 +94,21 @@ export const TeXidianAPI = Object.freeze({
   /** addImageFromClipboard('My note', { caption, width, tag, at }) */
   addImageFromClipboard: async (noteRef, opts = {}) => AddImageBlock(noteRef, await readClipboardImage(), opts),
   /** For small images or SVG already in the page: addImageFromDataUrl(note, 'data:image/png;base64,…', opts) */
-  addImageFromDataUrl: (noteRef, dataUrl, opts = {}) => AddImageBlock(noteRef, dataUrl, opts)
+  addImageFromDataUrl: (noteRef, dataUrl, opts = {}) => AddImageBlock(noteRef, dataUrl, opts),
+
+  // ---- BibTeX library ↔ PDFs (version 2)
+  /** [{ key, title, year, hasPdf }] — hasPdf: a Drive link or a remembered local file. */
+  listBib: () => (NotesState.bibliography || []).map(e => ({ key: e.key, title: e.title || '', year: e.year || '', hasPdf: Boolean((e.pdf && e.pdf.driveId) || (e.localPdf && e.localPdf.path)) })),
+  /** The Drive link { driveId, name, folderId, folderLabel, linkedAt } or null. */
+  getBibPdf: (key) => bibEntryByKey(key).pdf || null,
+  /** Links a Drive file (needs a signed-in tab); unsaved until Save. */
+  linkPdf: (key, driveFileId) => linkApiPdf(key, driveFileId),
+  /** Removes the Drive link (the file stays in Drive). */
+  unlinkPdf: (key) => UnlinkEntryPdf(bibEntryByKey(key)),
+  /** { candidates: [{ source: 'local'|'drive', name, path|driveId, folderLabel?, score 1–3 }], notes } */
+  findPdfCandidates: (key) => findApiPdfCandidates(key),
+  /** Opens the paper (Drive → local → DOI → URL); returns which. Browsers may block it without a click. */
+  openBibPdf: (key) => OpenEntryPaper(bibEntryByKey(key))
 });
 
 if (typeof window !== 'undefined') window.TeXidianAPI = TeXidianAPI;

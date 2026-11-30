@@ -37,35 +37,50 @@ export function LoadDrivePicker() {
 }
 
 /**
- * Opens the picker. mode 'file' → a notes JSON; mode 'folder' → a folder.
- * Run from a click (it may first open the Google sign-in window).
- * @returns {Promise<{ id: string, name: string } | null>} null when cancelled
+ * Opens the picker. Run from a click (it may first open the Google sign-in window).
+ *   mode 'file'   → a notes JSON          mode 'folder' → a folder
+ *   mode 'pdf'    → a PDF (J_Paper_PDFs): opts.folders = [{ id, label }] shows one tab per paper
+ *                   folder (sub-folders browsable), opts.query pre-fills Google's search
+ *   opts.title    → window title; opts.folders also limits mode 'folder' to those folders
+ * @returns {Promise<{ id, name, parentId } | null>} null when cancelled
  */
-export async function PickFromDrive(mode = 'file') {
+export async function PickFromDrive(mode = 'file', opts = {}) {
   if (!HasDrivePickerConfig()) throw new Error('Browsing Google Drive needs the API key and project number (storage menu → "Google Drive setup…").');
   const token = await GetDriveToken({ interactive: true });
   await LoadDrivePicker();
   const { apiKey, projectNumber } = GetDrivePickerConfig();
   const P = window.google.picker;
-  let view;
-  if (mode === 'folder') {
-    view = new P.DocsView(P.ViewId.FOLDERS).setIncludeFolders(true).setSelectFolderEnabled(true).setMimeTypes(DRIVE_FOLDER_MIME);
-  } else {
-    view = new P.DocsView(P.ViewId.DOCS).setIncludeFolders(true).setMimeTypes(DRIVE_JSON_MIMES);
-  }
+  const folders = Array.isArray(opts.folders) ? opts.folders.filter(f => f && f.id) : [];
+  const makeView = (parentId, label) => {
+    let v;
+    if (mode === 'folder') {
+      v = new P.DocsView(P.ViewId.FOLDERS).setIncludeFolders(true).setSelectFolderEnabled(true).setMimeTypes(DRIVE_FOLDER_MIME);
+    } else if (mode === 'pdf') {
+      v = new P.DocsView(P.ViewId.DOCS).setIncludeFolders(true).setMimeTypes('application/pdf');
+    } else {
+      v = new P.DocsView(P.ViewId.DOCS).setIncludeFolders(true).setMimeTypes(DRIVE_JSON_MIMES);
+    }
+    if (parentId && typeof v.setParent === 'function') v.setParent(parentId);
+    if (label && typeof v.setLabel === 'function') v.setLabel(label);
+    if (opts.query && typeof v.setQuery === 'function') v.setQuery(opts.query);
+    return v;
+  };
+  const views = folders.length ? folders.map(f => makeView(f.id, f.label)) : [makeView('', '')];
+  const defaultTitle = mode === 'folder' ? 'Choose the folder for your notes file' : (mode === 'pdf' ? 'Choose the PDF' : 'Choose your TeXidian notes file (.json)');
   return new Promise((resolve) => {
-    const picker = new P.PickerBuilder()
-      .addView(view)
+    let builder = new P.PickerBuilder();
+    views.forEach(v => { builder = builder.addView(v); });
+    const picker = builder
       .setOAuthToken(token)
       .setDeveloperKey(apiKey)
       .setAppId(projectNumber)
       .setOrigin(`${location.protocol}//${location.host}`)
-      .setTitle(mode === 'folder' ? 'Choose the folder for your notes file' : 'Choose your TeXidian notes file (.json)')
+      .setTitle(opts.title || defaultTitle)
       .setCallback((data) => {
         const action = data[P.Response.ACTION];
         if (action === P.Action.PICKED) {
           const doc = (data[P.Response.DOCUMENTS] || [])[0] || {};
-          resolve({ id: doc[P.Document.ID], name: doc[P.Document.NAME] });
+          resolve({ id: doc[P.Document.ID], name: doc[P.Document.NAME], parentId: (P.Document.PARENT_ID && doc[P.Document.PARENT_ID]) || '' });
         } else if (action === P.Action.CANCEL) {
           resolve(null);
         }

@@ -362,6 +362,30 @@ if (typeof window !== 'undefined') {
   window.__NOTES_UNSAVED__ = hasUnsavedNotesChanges;
 }
 
+// Library-level data outside the notes (BibTeX entries + their PDF links, citation style,
+// paper folders): each entry that is added, changed or removed counts as one unsaved change.
+let baselineLibraryMap = (typeof window !== 'undefined' && window.__NOTES_BASELINE_LIBRARY__) ? window.__NOTES_BASELINE_LIBRARY__ : new Map();
+if (typeof window !== 'undefined') window.__NOTES_BASELINE_LIBRARY__ = baselineLibraryMap;
+
+function libraryFingerprints(state) {
+  const map = new Map();
+  (Array.isArray(state && state.bibliography) ? state.bibliography : []).forEach((e, i) => {
+    if (!e) return;
+    try { map.set('bib:' + (e.id || e.key || i), JSON.stringify(e)); } catch (_) { map.set('bib:' + i, String(e.key)); }
+  });
+  map.set('style', String((state && state.citationStyle) || ''));
+  try { map.set('paperFolders', JSON.stringify((state && state.vaultMeta && state.vaultMeta.paperFolders) || [])); } catch (_) {}
+  return map;
+}
+
+function countLibraryChanges() {
+  const now = libraryFingerprints(NotesState);
+  let n = 0;
+  now.forEach((fp, k) => { if (baselineLibraryMap.get(k) !== fp) n++; });
+  baselineLibraryMap.forEach((_, k) => { if (!now.has(k)) n++; });
+  return n;
+}
+
 function getBlockFingerprint(block) {
   if (!block || typeof block !== 'object') return '';
   const copy = { ...block };
@@ -377,6 +401,8 @@ function getBlockFingerprint(block) {
 export function CaptureNotesBaseline(state = NotesState) {
   baselineBlocksMap.clear();
   baselineNotesMeta.clear();
+  baselineLibraryMap.clear();
+  libraryFingerprints(state).forEach((fp, k) => baselineLibraryMap.set(k, fp));
   if (state && Array.isArray(state.notes)) {
     state.notes.forEach(note => {
       if (!note) return;
@@ -476,6 +502,8 @@ export function CalculateNotesBlockChanges() {
       metadataChangesCount++;
     }
   }
+
+  metadataChangesCount += countLibraryChanges();
 
   const blockChangesCount = modifiedCount + addedCount + deletedCount;
   const totalCount = blockChangesCount + metadataChangesCount;

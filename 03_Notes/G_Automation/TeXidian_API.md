@@ -1,4 +1,4 @@
-# TeXidian automation API (`window.TeXidianAPI`, version 1)
+# TeXidian automation API (`window.TeXidianAPI`, version 2)
 
 For scripts and assistants that drive TeXidian in a browser tab (for example the
 `texidian-notes` Claude skill through Claude in Chrome). Source: `03_Notes/G_Automation/`.
@@ -61,6 +61,23 @@ data-file name) → **Connect image folder…** → pick a folder. After the bro
 **Allow image folder &lt;name&gt;** (one click, same menu). Needs Chrome/Edge (or Brave with
 `brave://flags/#file-system-access-api`). Folder pickers only open from a click, so scripts cannot
 connect it themselves; every error message says which menu item to click.
+
+## BibTeX library ↔ PDFs (version 2)
+
+`key` = a citation key (any letter case). Changes are unsaved until Save, like any edit.
+
+| Call | Does |
+| :--- | :--- |
+| `listBib()` | `[{ key, title, year, hasPdf }]` — short, no abstracts. `hasPdf`: a Drive link or a confirmed local file. |
+| `getBibPdf(key)` | The Drive link `{ driveId, name, folderId, folderLabel, linkedAt }` or `null`. |
+| `linkPdf(key, driveFileId)` | Links a Drive file (name + folder read from Drive; refused if trashed). Needs a tab signed in to Google (any Drive action by the user once). Returns the link. |
+| `unlinkPdf(key)` | Removes the Drive link (the file stays in Drive). `true` when there was one. |
+| `findPdfCandidates(key)` | `{ candidates: [{ source: 'local' \| 'drive', name, path \| driveId, folderLabel?, score }], notes }` — score 3 = the owner's exact file name, 2 = title + first author, 1 = cite key in the name. Drive is searched only after the user pressed *Find PDFs → Search Google Drive too* once in this tab; `notes` says what was not searched. |
+| `openBibPdf(key)` | Opens the paper: Drive PDF → local PDF → DOI → URL; returns `'drive' \| 'local' \| 'doi' \| 'url' \| ''`. Browsers may block the new tab when not called from a click. |
+
+Naming scheme the owner uses for PDFs: `(Shekhar)_Title.pdf`, `(Shekhar_&_Pillai)_Title.pdf`,
+`(Shekhar_&_Pillai_et_al)_Level_Setbased_Topology_Optimization_….pdf` (title words capitalised,
+`_` between words, hyphens and punctuation dropped).
 
 ## Example
 

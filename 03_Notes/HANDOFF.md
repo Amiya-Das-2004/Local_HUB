@@ -65,6 +65,12 @@ single-HTML, Overleaf + Obsidian style notes app.
   Pagella, Libertinus, Charter; licences in `I_PDF_Export/Font_Licenses.md`), 10/11/12 pt, LaTeX or
   narrow margins, title block, blocks kept whole. Fonts add ~830 KB to the HTML (owner's choice).
   Test with Playwright's `page.pdf()` after `PrepareNotePdf()` (stub `window.print`).
+- **Paper PDFs (`J_Paper_PDFs/`):** BibTeX entries link to their PDF in Drive (`entry.pdf`) or a local
+  PDF folder (found by the owner's naming scheme); 📄 opens Drive → local → DOI → URL; Link (picker,
+  pre-searched), Upload (renamed), Find PDFs (local + Drive with the extra `drive.metadata.readonly`
+  scope), Export .bib / cited .bib with optional `file =`. TeXidianAPI v2. Library and cite popup get
+  them through registered extensions. Library edits now count as unsaved changes (they did not before).
+  Fixed: the cite popup never opened in a saved TeXidian.html (DOM marker saved into the file).
 - **Columns:** new Columns blocks use `members`/`rows` (+ docked text blocks); legacy `cols` from
   outside edits is converted immediately; numeric heading levels are normalised.
 - **B1–B2 (`F_Share/`):** share one note as a read-only HTML; export everything as one HTML.

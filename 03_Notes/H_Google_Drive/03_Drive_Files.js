@@ -12,11 +12,11 @@ import { GetDriveToken, ForgetDriveToken } from './02_Drive_Auth.js';
 
 const DRIVE_API = 'https://www.googleapis.com/drive/v3/files';
 const DRIVE_UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3/files';
-const DRIVE_FILE_FIELDS = 'id,name,modifiedTime,size,trashed';
+const DRIVE_FILE_FIELDS = 'id,name,modifiedTime,size,trashed,parents';
 
-async function driveFetch(url, init = {}, { interactive = true } = {}) {
+async function driveFetch(url, init = {}, { interactive = true, extraScopes = [] } = {}) {
   for (let attempt = 0; attempt < 2; attempt++) {
-    const token = await GetDriveToken({ interactive });
+    const token = await GetDriveToken({ interactive, extraScopes });
     if (!token) throw new Error('Google Drive needs one click to sign in again.');
     const res = await fetch(url, { ...init, headers: { ...(init.headers || {}), Authorization: `Bearer ${token}` } });
     if (res.status === 401 && attempt === 0) { ForgetDriveToken(); continue; }
@@ -32,7 +32,7 @@ async function driveFetch(url, init = {}, { interactive = true } = {}) {
 }
 
 function driveFileInfo(f) {
-  return { id: f.id, name: f.name, modifiedTime: f.modifiedTime, lastModified: Date.parse(f.modifiedTime) || 0, size: Number(f.size) || 0, trashed: Boolean(f.trashed) };
+  return { id: f.id, name: f.name, modifiedTime: f.modifiedTime, lastModified: Date.parse(f.modifiedTime) || 0, size: Number(f.size) || 0, trashed: Boolean(f.trashed), parentId: (Array.isArray(f.parents) && f.parents[0]) || '' };
 }
 
 /** TeXidian's JSON files in Drive, newest first. */
@@ -74,4 +74,38 @@ export async function CreateDriveJsonFile(name, text, folderId = '') {
     body
   });
   return driveFileInfo(await res.json());
+}
+
+/** Uploads a binary file (e.g. a PDF) as `name` into folderId (My Drive when empty). */
+export async function CreateDriveBinaryFile(name, blob, mimeType = 'application/octet-stream', folderId = '') {
+  const boundary = 'tixidian' + Math.random().toString(36).slice(2);
+  const meta = { name, mimeType, ...(folderId ? { parents: [folderId] } : {}) };
+  const body = new Blob([
+    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n`,
+    `--${boundary}\r\nContent-Type: ${mimeType}\r\n\r\n`, blob, `\r\n--${boundary}--`
+  ]);
+  const res = await driveFetch(`${DRIVE_UPLOAD_API}?uploadType=multipart&fields=${DRIVE_FILE_FIELDS}`, {
+    method: 'POST',
+    headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
+    body
+  });
+  return driveFileInfo(await res.json());
+}
+
+/**
+ * Files and folders directly inside folderId: [{ id, name, mimeType }].
+ * opts: { extraScopes, interactive } — listing folders the user did not pick file by file needs
+ * the read-only metadata scope (J_Paper_PDFs "Find PDFs").
+ */
+export async function ListDriveFolderChildren(folderId, opts = {}) {
+  const out = [];
+  let pageToken = '';
+  do {
+    const q = encodeURIComponent(`'${String(folderId).replace(/'/g, "\\'")}' in parents and trashed = false`);
+    const res = await driveFetch(`${DRIVE_API}?q=${q}&pageSize=1000&fields=nextPageToken,files(id,name,mimeType)&spaces=drive${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`, {}, opts);
+    const json = await res.json();
+    (json.files || []).forEach(f => out.push({ id: f.id, name: f.name, mimeType: f.mimeType }));
+    pageToken = json.nextPageToken || '';
+  } while (pageToken);
+  return out;
 }

@@ -2545,6 +2545,13 @@ async function SaveAndDownloadApp() {
       '03_Notes/I_PDF_Export/02_PDF_Fonts.js',
       '03_Notes/I_PDF_Export/03_PDF_Print_Layout.js',
       '03_Notes/I_PDF_Export/04_PDF_Export_Dialog.js',
+      '03_Notes/J_Paper_PDFs/01_Paper_Name.js',
+      '03_Notes/J_Paper_PDFs/02_Paper_Folders.js',
+      '03_Notes/J_Paper_PDFs/03_Local_PDF_Folder.js',
+      '03_Notes/J_Paper_PDFs/04_Drive_PDF_Link.js',
+      '03_Notes/J_Paper_PDFs/05_PDF_Open.js',
+      '03_Notes/J_Paper_PDFs/06_Bib_Export.js',
+      '03_Notes/J_Paper_PDFs/07_Library_PDF_UI.js',
       '03_Notes/01_Header.js',
       '03_Notes/Notes.js'
     ];
@@ -4015,6 +4022,13 @@ const tabModuleFiles = [
   '03_Notes/I_PDF_Export/02_PDF_Fonts.js',
   '03_Notes/I_PDF_Export/03_PDF_Print_Layout.js',
   '03_Notes/I_PDF_Export/04_PDF_Export_Dialog.js',
+  '03_Notes/J_Paper_PDFs/01_Paper_Name.js',
+  '03_Notes/J_Paper_PDFs/02_Paper_Folders.js',
+  '03_Notes/J_Paper_PDFs/03_Local_PDF_Folder.js',
+  '03_Notes/J_Paper_PDFs/04_Drive_PDF_Link.js',
+  '03_Notes/J_Paper_PDFs/05_PDF_Open.js',
+  '03_Notes/J_Paper_PDFs/06_Bib_Export.js',
+  '03_Notes/J_Paper_PDFs/07_Library_PDF_UI.js',
   '03_Notes/01_Header.js',
   '03_Notes/Notes.js'
 ];
@@ -4900,6 +4914,30 @@ if (typeof window !== 'undefined') {
   window.__NOTES_UNSAVED__ = hasUnsavedNotesChanges;
 }
 
+// Library-level data outside the notes (BibTeX entries + their PDF links, citation style,
+// paper folders): each entry that is added, changed or removed counts as one unsaved change.
+let baselineLibraryMap = (typeof window !== 'undefined' && window.__NOTES_BASELINE_LIBRARY__) ? window.__NOTES_BASELINE_LIBRARY__ : new Map();
+if (typeof window !== 'undefined') window.__NOTES_BASELINE_LIBRARY__ = baselineLibraryMap;
+
+function libraryFingerprints(state) {
+  const map = new Map();
+  (Array.isArray(state && state.bibliography) ? state.bibliography : []).forEach((e, i) => {
+    if (!e) return;
+    try { map.set('bib:' + (e.id || e.key || i), JSON.stringify(e)); } catch (_) { map.set('bib:' + i, String(e.key)); }
+  });
+  map.set('style', String((state && state.citationStyle) || ''));
+  try { map.set('paperFolders', JSON.stringify((state && state.vaultMeta && state.vaultMeta.paperFolders) || [])); } catch (_) {}
+  return map;
+}
+
+function countLibraryChanges() {
+  const now = libraryFingerprints(NotesState);
+  let n = 0;
+  now.forEach((fp, k) => { if (baselineLibraryMap.get(k) !== fp) n++; });
+  baselineLibraryMap.forEach((_, k) => { if (!now.has(k)) n++; });
+  return n;
+}
+
 function getBlockFingerprint(block) {
   if (!block || typeof block !== 'object') return '';
   const copy = { ...block };
@@ -4914,6 +4952,8 @@ function getBlockFingerprint(block) {
 function CaptureNotesBaseline(state = NotesState) {
   baselineBlocksMap.clear();
   baselineNotesMeta.clear();
+  baselineLibraryMap.clear();
+  libraryFingerprints(state).forEach((fp, k) => baselineLibraryMap.set(k, fp));
   if (state && Array.isArray(state.notes)) {
     state.notes.forEach(note => {
       if (!note) return;
@@ -5012,6 +5052,8 @@ function CalculateNotesBlockChanges() {
       metadataChangesCount++;
     }
   }
+
+  metadataChangesCount += countLibraryChanges();
 
   const blockChangesCount = modifiedCount + addedCount + deletedCount;
   const totalCount = blockChangesCount + metadataChangesCount;
@@ -5766,6 +5808,19 @@ function ImportBibtexToLibrary(rawBibtex) {
 }
 
 // ---------------------------------------------------------------------------
+// Extensions (e.g. J_Paper_PDFs/): extra bar, per-entry buttons / badges — registered by the
+// feature module itself, so the library does not import it.
+//   { barHTML(ctx), entryBadgeHTML(entry), entryActionsHTML(entry), wire(ctx), onOpen(ctx) }
+//   ctx = { backdrop, listEl, refresh(), commit() }
+// ---------------------------------------------------------------------------
+
+const libraryExtensions = [];
+function RegisterLibraryExtension(ext) {
+  if (ext && !libraryExtensions.includes(ext)) libraryExtensions.push(ext);
+}
+const extHtml = (fn, ...args) => libraryExtensions.map(x => { try { return typeof x[fn] === 'function' ? (x[fn](...args) || '') : ''; } catch (e) { console.warn(e); return ''; } }).join('');
+
+// ---------------------------------------------------------------------------
 // Modal
 // ---------------------------------------------------------------------------
 
@@ -5825,6 +5880,9 @@ function OpenLibraryModal({ onUpdate = null } = {}) {
           </button>
         </div>
       </div>
+
+      <!-- Extension bar (paper folders, find PDFs, export …) -->
+      <div id="library-ext-bar"></div>
 
       <!-- Add / Edit Paste Panel (hidden by default) -->
       <div id="library-paste-panel" class="hidden border-b border-[var(--border)] bg-[var(--background,#0d0f16)] px-4 py-3">
@@ -5934,6 +5992,7 @@ function OpenLibraryModal({ onUpdate = null } = {}) {
             <code class="text-xs font-bold text-purple-400">${escapeHtml(entry.key)}</code>
             <span class="text-[10px] px-1.5 py-0.5 rounded border ${badge} uppercase">${escapeHtml(entry.type)}</span>
             <span class="text-[10px] px-1.5 py-0.5 rounded bg-[var(--surface-hover)] text-[var(--text-secondary)]" title="Preview with the current style">cite: [${escapeHtml(preview)}]</span>
+            ${extHtml('entryBadgeHTML', entry)}
           </div>
           <div class="text-sm text-[var(--text)] mt-0.5 leading-snug">${escapeHtml(entry.title || '(no title)')}</div>
           <div class="text-[11px] text-[var(--text-secondary)] mt-0.5 truncate">
@@ -5941,6 +6000,7 @@ function OpenLibraryModal({ onUpdate = null } = {}) {
           </div>
         </div>
         <div class="flex items-center gap-1 flex-shrink-0 opacity-60 group-hover:opacity-100 transition-opacity">
+          ${extHtml('entryActionsHTML', entry)}
           <button type="button" class="library-edit-btn w-7 h-7 rounded-md flex items-center justify-center text-[var(--text-secondary)] hover:text-purple-400 hover:bg-purple-500/10 transition-all cursor-pointer" title="Edit BibTeX">
             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
           </button>
@@ -5987,7 +6047,17 @@ function OpenLibraryModal({ onUpdate = null } = {}) {
         commitAndRefresh();
       });
     });
+    libraryExtensions.forEach(x => { try { if (typeof x.wire === 'function') x.wire(extCtx); } catch (e) { console.warn(e); } });
   };
+
+  const extCtx = {
+    backdrop,
+    listEl,
+    refresh: () => { renderList(); if (typeof _modalOnUpdate === 'function') _modalOnUpdate(); },
+    commit: () => commitAndRefresh()
+  };
+  const extBar = backdrop.querySelector('#library-ext-bar');
+  extBar.innerHTML = extHtml('barHTML', extCtx);
 
   // --- Events ---
   backdrop.querySelector('#library-close-btn').addEventListener('click', closeModal);
@@ -6046,6 +6116,7 @@ function OpenLibraryModal({ onUpdate = null } = {}) {
   }
 
   renderList();
+  libraryExtensions.forEach(x => { try { if (typeof x.onOpen === 'function') x.onOpen(extCtx); } catch (e) { console.warn(e); } });
 }
 
 
@@ -16100,10 +16171,18 @@ function handleCiteAutocompleteKeydown(e, liveSurface, editModeOptions, hideKate
  * Hovering (and, in view mode, clicking to pin) any `.note-bib-citation` chip —
  * the live edit-mode widget or the view/study-mode span — opens a floating dock
  * with the referenced Library entry's details. Delegated document-level listeners
- * are registered once (marker-guarded), so no per-block cleanup is required.
+ * are registered once per page (window flag), so no per-block cleanup is required.
  */
 
 
+
+// Extensions add a line to the dock (e.g. J_Paper_PDFs: 📄 open the paper):
+//   { html(entry) → string, onClick(event, entry) } — registered by the feature module.
+const citePreviewExtensions = [];
+function RegisterCitePreviewExtension(ext) {
+  if (ext && !citePreviewExtensions.includes(ext)) citePreviewExtensions.push(ext);
+}
+let dockEntry = null;
 
 let dockEl = null;
 let hideTimer = null;
@@ -16119,6 +16198,9 @@ function ensureDock() {
     border: 1px solid var(--border, #2a2e40); background: var(--card, #1c1f2e);
     box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55); font-size: 12px;`;
   document.body.appendChild(dockEl);
+  dockEl.addEventListener('click', (e) => {
+    citePreviewExtensions.forEach(x => { try { if (dockEntry && typeof x.onClick === 'function') x.onClick(e, dockEntry); } catch (err) { console.warn(err); } });
+  });
 
   window.addEventListener('hashchange', hideCitePreview);
   document.addEventListener('scroll', () => {
@@ -16184,6 +16266,7 @@ function buildEntryHtml(entry, keysRaw) {
       ${authors ? `<div class="text-[11px] text-[var(--text-secondary)] mt-1">${escapeHtml(authors)}</div>` : ''}
       ${metaLine ? `<div class="text-[11px] text-[var(--text-secondary)] mt-0.5 italic">${escapeHtml(metaLine)}</div>` : ''}
       ${linkHtml ? `<div class="mt-2">${linkHtml}</div>` : ''}
+      ${citePreviewExtensions.map(x => { try { return typeof x.html === 'function' ? (x.html(entry) || '') : ''; } catch (_) { return ''; } }).join('')}
       ${abstractHtml}
     </div>`;
 }
@@ -16198,6 +16281,7 @@ function showDockFor(citationEl, pin) {
   const firstKey = keysRaw.split(/[\s,]+/)[0].trim();
   const entry = firstKey ? FindLibraryEntryByKey(firstKey) : null;
 
+  dockEntry = entry;
   dock.innerHTML = buildEntryHtml(entry, keysRaw || '(empty key)');
   dock.style.visibility = 'hidden';
   dock.style.display = 'block';
@@ -16221,12 +16305,12 @@ function hideCitePreview() {
   if (dockEl) dockEl.style.display = 'none';
 }
 
-// --- Delegated listeners (registered once per document) ---
-if (typeof document !== 'undefined' && !document.getElementById('note-cite-preview-handler')) {
-  const marker = document.createElement('div');
-  marker.id = 'note-cite-preview-handler';
-  marker.style.display = 'none';
-  document.head.appendChild(marker);
+// --- Delegated listeners (registered once per page) ---
+// A window flag, not a DOM marker: Save copies the page's DOM into the saved TeXidian.html, so a
+// marker element came back at the next start and the listeners were never registered there.
+if (typeof document !== 'undefined' && !window.__TIX_CITE_PREVIEW_LISTENERS__) {
+  window.__TIX_CITE_PREVIEW_LISTENERS__ = true;
+  document.getElementById('note-cite-preview-handler')?.remove(); // left behind by older saves
 
   document.addEventListener('mouseover', (e) => {
     const citation = e.target.closest('.note-bib-citation');
@@ -31570,7 +31654,36 @@ async function AddImageBlock(noteRef, source, opts = {}) {
  * window.SaveNotesState, window.initNotesApp, window.GetNotesUnsavedChangesCount.
  * Reference for skill authors: 03_Notes/G_Automation/TeXidian_API.md
  */
-const TEXIDIAN_API_VERSION = 1;
+const TEXIDIAN_API_VERSION = 2;
+
+// ---- BibTeX entries ↔ PDFs (J_Paper_PDFs/) ------------------------------------
+function bibEntryByKey(key) {
+  const k = String(key || '').trim().toLowerCase();
+  const e = (NotesState.bibliography || []).find(x => String(x.key || '').toLowerCase() === k);
+  if (!e) throw new Error(`No library entry with key "${key}".`);
+  return e;
+}
+
+async function linkApiPdf(key, driveFileId) {
+  const entry = bibEntryByKey(key);
+  const info = await GetDriveFileInfo(driveFileId, { interactive: false });
+  if (info.trashed) throw new Error(`${info.name} is in the Google Drive trash.`);
+  return SetEntryDrivePdf(entry, { id: info.id, name: info.name, parentId: info.parentId });
+}
+
+async function findApiPdfCandidates(key) {
+  const entry = bibEntryByKey(key);
+  const out = [];
+  const notes = [];
+  const local = await GetLocalPaperFolderState().catch(() => ({ connected: false }));
+  if (local.connected && local.permission === 'granted') {
+    (await FindLocalPdfCandidates(entry)).forEach(c => out.push({ source: 'local', name: c.name, path: c.path, score: c.score }));
+  } else notes.push(local.connected ? 'local folder needs one click (Paper folders → Allow)' : 'no local PDF folder');
+  if (HasDriveSearchPermission()) {
+    (await FindDrivePdfCandidates(entry)).forEach(c => out.push({ source: 'drive', driveId: c.id, name: c.name, folderLabel: c.folderLabel, score: c.score }));
+  } else notes.push('Drive not searched: press "Find PDFs → Search Google Drive too" once in the library');
+  return { candidates: out.sort((a, b) => b.score - a.score), notes };
+}
 
 /** { id, title, folder, blocks } summaries of every note (cheap to read). */
 function listApiNotes() {
@@ -31614,7 +31727,21 @@ const TeXidianAPI = Object.freeze({
   /** addImageFromClipboard('My note', { caption, width, tag, at }) */
   addImageFromClipboard: async (noteRef, opts = {}) => AddImageBlock(noteRef, await readClipboardImage(), opts),
   /** For small images or SVG already in the page: addImageFromDataUrl(note, 'data:image/png;base64,…', opts) */
-  addImageFromDataUrl: (noteRef, dataUrl, opts = {}) => AddImageBlock(noteRef, dataUrl, opts)
+  addImageFromDataUrl: (noteRef, dataUrl, opts = {}) => AddImageBlock(noteRef, dataUrl, opts),
+
+  // ---- BibTeX library ↔ PDFs (version 2)
+  /** [{ key, title, year, hasPdf }] — hasPdf: a Drive link or a remembered local file. */
+  listBib: () => (NotesState.bibliography || []).map(e => ({ key: e.key, title: e.title || '', year: e.year || '', hasPdf: Boolean((e.pdf && e.pdf.driveId) || (e.localPdf && e.localPdf.path)) })),
+  /** The Drive link { driveId, name, folderId, folderLabel, linkedAt } or null. */
+  getBibPdf: (key) => bibEntryByKey(key).pdf || null,
+  /** Links a Drive file (needs a signed-in tab); unsaved until Save. */
+  linkPdf: (key, driveFileId) => linkApiPdf(key, driveFileId),
+  /** Removes the Drive link (the file stays in Drive). */
+  unlinkPdf: (key) => UnlinkEntryPdf(bibEntryByKey(key)),
+  /** { candidates: [{ source: 'local'|'drive', name, path|driveId, folderLabel?, score 1–3 }], notes } */
+  findPdfCandidates: (key) => findApiPdfCandidates(key),
+  /** Opens the paper (Drive → local → DOI → URL); returns which. Browsers may block it without a click. */
+  openBibPdf: (key) => OpenEntryPaper(bibEntryByKey(key))
 });
 
 if (typeof window !== 'undefined') window.TeXidianAPI = TeXidianAPI;
@@ -31740,25 +31867,30 @@ function GetHostLocallyCommands(port = DRIVE_LOCAL_PORT) {
  * working; a new tab or an expired token needs one click (the Google popup).
  */
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+// Asked for only when the user presses "Find PDFs" (J_Paper_PDFs/): names/folders, never contents.
+const DRIVE_METADATA_SCOPE = 'https://www.googleapis.com/auth/drive.metadata.readonly';
 const DRIVE_GIS_SRC = 'https://accounts.google.com/gsi/client';
 const DRIVE_TOKEN_KEY = 'tixidian-drive-token';
 
 let driveGisPromise = null;
-let driveTokenClient = null;
+const driveTokenClients = new Map(); // scope string → GIS token client
 let driveTokenClientId = '';
 let driveTokenPending = null; // { onResponse, onError } of the request waiting for the popup
 
-function readStoredToken() {
+function readStoredToken(extraScopes = []) {
   try {
     const t = JSON.parse(sessionStorage.getItem(DRIVE_TOKEN_KEY) || 'null');
-    if (t && t.token && t.expiresAt > Date.now() + 60000 && t.clientId === GetDriveClientId()) return t;
+    if (t && t.token && t.expiresAt > Date.now() + 60000 && t.clientId === GetDriveClientId()) {
+      const granted = String(t.scope || DRIVE_SCOPE).split(/\s+/);
+      if (extraScopes.every(sc => granted.includes(sc))) return t;
+    }
   } catch (_) {}
   return null;
 }
 
-/** A valid token without any popup, or null. */
-function GetCachedDriveToken() {
-  const t = readStoredToken();
+/** A valid token without any popup (with these extra scopes, if given), or null. */
+function GetCachedDriveToken(extraScopes = []) {
+  const t = readStoredToken(extraScopes);
   return t ? t.token : null;
 }
 function ForgetDriveToken() {
@@ -31784,29 +31916,37 @@ function LoadGoogleSignIn() {
 /**
  * A Drive access token. interactive=false → only a cached one (null when none);
  * interactive=true → the Google popup when needed (must run from a click).
+ * extraScopes: also require these (incremental authorisation, e.g. DRIVE_METADATA_SCOPE);
+ * the new token keeps drive.file too.
  */
-async function GetDriveToken({ interactive = true } = {}) {
-  const cached = GetCachedDriveToken();
+async function GetDriveToken({ interactive = true, extraScopes = [] } = {}) {
+  const cached = GetCachedDriveToken(extraScopes);
   if (cached || !interactive) return cached;
   if (!IsDriveCapableOrigin()) throw new Error('Google Drive works only when TeXidian is opened from http://localhost (use "Host locally" in the storage menu).');
   const clientId = GetDriveClientId();
   if (!clientId) throw new Error('Add your Google client ID first (storage menu → "Set up Google Drive…").');
   await LoadGoogleSignIn();
-  if (!driveTokenClient || driveTokenClientId !== clientId) {
-    driveTokenClientId = clientId;
+  const scope = [DRIVE_SCOPE, ...extraScopes].join(' ');
+  if (driveTokenClientId !== clientId) { driveTokenClients.clear(); driveTokenClientId = clientId; }
+  let driveTokenClient = driveTokenClients.get(scope);
+  if (!driveTokenClient) {
     driveTokenClient = window.google.accounts.oauth2.initTokenClient({
       client_id: clientId,
-      scope: DRIVE_SCOPE,
+      scope,
+      include_granted_scopes: true,
       callback: (resp) => { const p = driveTokenPending; driveTokenPending = null; if (p) p.onResponse(resp); },
       error_callback: (err) => { const p = driveTokenPending; driveTokenPending = null; if (p) p.onError(err); }
     });
+    driveTokenClients.set(scope, driveTokenClient);
   }
   return new Promise((resolve, reject) => {
     driveTokenPending = {
       onResponse: (resp) => {
         if (!resp || resp.error || !resp.access_token) { reject(new Error(resp && resp.error ? `Google sign-in: ${resp.error_description || resp.error}` : 'Google sign-in failed.')); return; }
+        const granted = String(resp.scope || scope).split(/\s+/);
+        if (extraScopes.some(sc => !granted.includes(sc))) { reject(new Error('Google did not grant the extra permission (untick nothing in the Google window, and add the scope on the consent screen — see Google_Drive_Setup.md).')); return; }
         const expiresAt = Date.now() + (Number(resp.expires_in) || 3600) * 1000;
-        try { sessionStorage.setItem(DRIVE_TOKEN_KEY, JSON.stringify({ token: resp.access_token, expiresAt, clientId })); } catch (_) {}
+        try { sessionStorage.setItem(DRIVE_TOKEN_KEY, JSON.stringify({ token: resp.access_token, expiresAt, clientId, scope: granted.join(' ') })); } catch (_) {}
         resolve(resp.access_token);
       },
       onError: (err) => reject(new Error(err && err.type === 'popup_closed' ? 'The Google window was closed — nothing was changed.' : 'Google sign-in could not open (allow pop-ups for this page).'))
@@ -31829,11 +31969,11 @@ async function GetDriveToken({ interactive = true } = {}) {
 
 const DRIVE_API = 'https://www.googleapis.com/drive/v3/files';
 const DRIVE_UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3/files';
-const DRIVE_FILE_FIELDS = 'id,name,modifiedTime,size,trashed';
+const DRIVE_FILE_FIELDS = 'id,name,modifiedTime,size,trashed,parents';
 
-async function driveFetch(url, init = {}, { interactive = true } = {}) {
+async function driveFetch(url, init = {}, { interactive = true, extraScopes = [] } = {}) {
   for (let attempt = 0; attempt < 2; attempt++) {
-    const token = await GetDriveToken({ interactive });
+    const token = await GetDriveToken({ interactive, extraScopes });
     if (!token) throw new Error('Google Drive needs one click to sign in again.');
     const res = await fetch(url, { ...init, headers: { ...(init.headers || {}), Authorization: `Bearer ${token}` } });
     if (res.status === 401 && attempt === 0) { ForgetDriveToken(); continue; }
@@ -31849,7 +31989,7 @@ async function driveFetch(url, init = {}, { interactive = true } = {}) {
 }
 
 function driveFileInfo(f) {
-  return { id: f.id, name: f.name, modifiedTime: f.modifiedTime, lastModified: Date.parse(f.modifiedTime) || 0, size: Number(f.size) || 0, trashed: Boolean(f.trashed) };
+  return { id: f.id, name: f.name, modifiedTime: f.modifiedTime, lastModified: Date.parse(f.modifiedTime) || 0, size: Number(f.size) || 0, trashed: Boolean(f.trashed), parentId: (Array.isArray(f.parents) && f.parents[0]) || '' };
 }
 
 /** TeXidian's JSON files in Drive, newest first. */
@@ -31889,6 +32029,40 @@ async function CreateDriveJsonFile(name, text, folderId = '') {
     body
   });
   return driveFileInfo(await res.json());
+}
+
+/** Uploads a binary file (e.g. a PDF) as `name` into folderId (My Drive when empty). */
+async function CreateDriveBinaryFile(name, blob, mimeType = 'application/octet-stream', folderId = '') {
+  const boundary = 'tixidian' + Math.random().toString(36).slice(2);
+  const meta = { name, mimeType, ...(folderId ? { parents: [folderId] } : {}) };
+  const body = new Blob([
+    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n`,
+    `--${boundary}\r\nContent-Type: ${mimeType}\r\n\r\n`, blob, `\r\n--${boundary}--`
+  ]);
+  const res = await driveFetch(`${DRIVE_UPLOAD_API}?uploadType=multipart&fields=${DRIVE_FILE_FIELDS}`, {
+    method: 'POST',
+    headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
+    body
+  });
+  return driveFileInfo(await res.json());
+}
+
+/**
+ * Files and folders directly inside folderId: [{ id, name, mimeType }].
+ * opts: { extraScopes, interactive } — listing folders the user did not pick file by file needs
+ * the read-only metadata scope (J_Paper_PDFs "Find PDFs").
+ */
+async function ListDriveFolderChildren(folderId, opts = {}) {
+  const out = [];
+  let pageToken = '';
+  do {
+    const q = encodeURIComponent(`'${String(folderId).replace(/'/g, "\\'")}' in parents and trashed = false`);
+    const res = await driveFetch(`${DRIVE_API}?q=${q}&pageSize=1000&fields=nextPageToken,files(id,name,mimeType)&spaces=drive${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`, {}, opts);
+    const json = await res.json();
+    (json.files || []).forEach(f => out.push({ id: f.id, name: f.name, mimeType: f.mimeType }));
+    pageToken = json.nextPageToken || '';
+  } while (pageToken);
+  return out;
 }
 
 
@@ -32005,35 +32179,50 @@ function LoadDrivePicker() {
 }
 
 /**
- * Opens the picker. mode 'file' → a notes JSON; mode 'folder' → a folder.
- * Run from a click (it may first open the Google sign-in window).
- * @returns {Promise<{ id: string, name: string } | null>} null when cancelled
+ * Opens the picker. Run from a click (it may first open the Google sign-in window).
+ *   mode 'file'   → a notes JSON          mode 'folder' → a folder
+ *   mode 'pdf'    → a PDF (J_Paper_PDFs): opts.folders = [{ id, label }] shows one tab per paper
+ *                   folder (sub-folders browsable), opts.query pre-fills Google's search
+ *   opts.title    → window title; opts.folders also limits mode 'folder' to those folders
+ * @returns {Promise<{ id, name, parentId } | null>} null when cancelled
  */
-async function PickFromDrive(mode = 'file') {
+async function PickFromDrive(mode = 'file', opts = {}) {
   if (!HasDrivePickerConfig()) throw new Error('Browsing Google Drive needs the API key and project number (storage menu → "Google Drive setup…").');
   const token = await GetDriveToken({ interactive: true });
   await LoadDrivePicker();
   const { apiKey, projectNumber } = GetDrivePickerConfig();
   const P = window.google.picker;
-  let view;
-  if (mode === 'folder') {
-    view = new P.DocsView(P.ViewId.FOLDERS).setIncludeFolders(true).setSelectFolderEnabled(true).setMimeTypes(DRIVE_FOLDER_MIME);
-  } else {
-    view = new P.DocsView(P.ViewId.DOCS).setIncludeFolders(true).setMimeTypes(DRIVE_JSON_MIMES);
-  }
+  const folders = Array.isArray(opts.folders) ? opts.folders.filter(f => f && f.id) : [];
+  const makeView = (parentId, label) => {
+    let v;
+    if (mode === 'folder') {
+      v = new P.DocsView(P.ViewId.FOLDERS).setIncludeFolders(true).setSelectFolderEnabled(true).setMimeTypes(DRIVE_FOLDER_MIME);
+    } else if (mode === 'pdf') {
+      v = new P.DocsView(P.ViewId.DOCS).setIncludeFolders(true).setMimeTypes('application/pdf');
+    } else {
+      v = new P.DocsView(P.ViewId.DOCS).setIncludeFolders(true).setMimeTypes(DRIVE_JSON_MIMES);
+    }
+    if (parentId && typeof v.setParent === 'function') v.setParent(parentId);
+    if (label && typeof v.setLabel === 'function') v.setLabel(label);
+    if (opts.query && typeof v.setQuery === 'function') v.setQuery(opts.query);
+    return v;
+  };
+  const views = folders.length ? folders.map(f => makeView(f.id, f.label)) : [makeView('', '')];
+  const defaultTitle = mode === 'folder' ? 'Choose the folder for your notes file' : (mode === 'pdf' ? 'Choose the PDF' : 'Choose your TeXidian notes file (.json)');
   return new Promise((resolve) => {
-    const picker = new P.PickerBuilder()
-      .addView(view)
+    let builder = new P.PickerBuilder();
+    views.forEach(v => { builder = builder.addView(v); });
+    const picker = builder
       .setOAuthToken(token)
       .setDeveloperKey(apiKey)
       .setAppId(projectNumber)
       .setOrigin(`${location.protocol}//${location.host}`)
-      .setTitle(mode === 'folder' ? 'Choose the folder for your notes file' : 'Choose your TeXidian notes file (.json)')
+      .setTitle(opts.title || defaultTitle)
       .setCallback((data) => {
         const action = data[P.Response.ACTION];
         if (action === P.Action.PICKED) {
           const doc = (data[P.Response.DOCUMENTS] || [])[0] || {};
-          resolve({ id: doc[P.Document.ID], name: doc[P.Document.NAME] });
+          resolve({ id: doc[P.Document.ID], name: doc[P.Document.NAME], parentId: (P.Document.PARENT_ID && doc[P.Document.PARENT_ID]) || '' });
         } else if (action === P.Action.CANCEL) {
           resolve(null);
         }
@@ -33115,6 +33304,999 @@ function OpenPdfExportDialog(noteId) {
 }
 
 if (typeof window !== 'undefined') window.OpenPdfExportDialog = OpenPdfExportDialog;
+
+
+/* --- 03_Notes/J_Paper_PDFs/01_Paper_Name.js --- */
+/**
+ * 03_Notes/J_Paper_PDFs/01_Paper_Name.js
+ * The owner's PDF naming scheme and tolerant matching of file names to BibTeX entries.
+ *   1 author : (Shekhar)_Title_Words.pdf
+ *   2 authors: (Shekhar_&_Pillai)_Title_Words.pdf
+ *   3+       : (Shekhar_&_Pillai_et_al)_Title_Words.pdf
+ * Title: every word capitalised, words joined by "_", punctuation and hyphens dropped
+ * ("set-based" → "Setbased"). Example:
+ *   (Shekhar_&_Pillai_et_al)_Level_Setbased_Topology_Optimization_Of_Micropolar_Solids_Under_Thermomechanical_Loading.pdf
+ * Matching ignores case, accents, spaces, "_", punctuation, and treats "&" and "and" alike.
+ */
+
+// TeX accents / braces → plain letters ({\"o} → o, \'{e} → e, {Ó} → Ó).
+function stripTex(text) {
+  return String(text || '')
+    .replace(/\\[a-zA-Z]+\s*\{([^{}]*)\}/g, '$1')   // \emph{x}, \c{c}
+    .replace(/\\[`'^"~=.uvHtcdbk]\s*\{?([a-zA-Z])\}?/g, '$1') // \"o, \'{e}
+    .replace(/\\[a-zA-Z]+/g, '')                     // other commands (\ss, \o …)
+    .replace(/[{}$]/g, '')
+    .replace(/~/g, ' ')
+    .trim();
+}
+
+/** Author surnames in BibTeX order, capitalised as written ("Shekhar", "van der Berg" → "Berg"). */
+function PaperSurnames(entry) {
+  const raw = stripTex(entry && (entry.author || entry.editor) || '');
+  if (!raw) return [];
+  return raw.split(/\s+and\s+/i).map((name) => {
+    const n = name.trim();
+    if (!n || /^others$/i.test(n)) return '';
+    const surname = n.includes(',') ? n.split(',')[0].trim().split(/\s+/).pop() : n.split(/\s+/).pop();
+    const clean = String(surname || '').replace(/[^\p{L}\p{N}'-]/gu, '').replace(/^['-]+|['-]+$/g, '');
+    return clean ? clean.charAt(0).toUpperCase() + clean.slice(1) : '';
+  }).filter(Boolean);
+}
+
+function titleWords(entry) {
+  return stripTex(entry && entry.title || '')
+    .replace(/[-‐‑–—]/g, '')                 // hyphens join words: set-based → setbased
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')       // other punctuation separates
+    .split(/\s+/).filter(Boolean)
+    .map(w => w.charAt(0).toUpperCase() + w.slice(1));
+}
+
+/** "(Shekhar_&_Pillai_et_al)_Level_Setbased_…" without extension ('' when no title). */
+function PaperBaseName(entry) {
+  const s = PaperSurnames(entry);
+  const words = titleWords(entry);
+  if (!words.length) return '';
+  const who = s.length === 0 ? '' : s.length === 1 ? s[0] : s.length === 2 ? `${s[0]}_&_${s[1]}` : `${s[0]}_&_${s[1]}_et_al`;
+  return `${who ? `(${who})_` : ''}${words.join('_')}`;
+}
+
+/** The PDF file name for an entry (falls back to the cite key). */
+function PaperFileName(entry) {
+  return `${PaperBaseName(entry) || String(entry && entry.key || 'paper').replace(/[^\w.-]+/g, '_')}.pdf`;
+}
+
+/** Comparable form: lower case letters/digits only, accents removed, & = and, no .pdf. */
+function NormalizePaperName(name) {
+  return String(name || '')
+    .replace(/\.pdf$/i, '')
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/&/g, 'and')
+    .replace(/[^a-z0-9]/g, '');
+}
+
+/**
+ * How well a file name fits an entry: 3 = the expected name (tolerant), 2 = title + first author,
+ * 1 = the cite key in the name, 0 = no match.
+ */
+function ScorePaperFile(entry, fileName) {
+  const f = NormalizePaperName(fileName);
+  if (!f) return 0;
+  const expected = NormalizePaperName(PaperBaseName(entry));
+  if (expected && f === expected) return 3;
+  const title = NormalizePaperName(titleWords(entry).join(''));
+  const first = NormalizePaperName((PaperSurnames(entry)[0]) || '');
+  if (title.length >= 12 && f.includes(title) && (!first || f.includes(first))) return 2;
+  const key = NormalizePaperName(entry && entry.key);
+  if (key.length >= 6 && f.includes(key)) return 1;
+  return 0;
+}
+
+/** Search text for Google's picker: first author + the first title words. */
+function PaperSearchText(entry) {
+  const s = PaperSurnames(entry)[0] || '';
+  const words = stripTex(entry && entry.title || '').replace(/[^\p{L}\p{N}]+/gu, ' ').split(/\s+/).filter(w => w.length > 2).slice(0, 4);
+  return [s, ...words].filter(Boolean).join(' ');
+}
+
+
+/* --- 03_Notes/J_Paper_PDFs/02_Paper_Folders.js --- */
+/**
+ * 03_Notes/J_Paper_PDFs/02_Paper_Folders.js
+ * Where the paper PDFs live:
+ *   - Drive paper folders: [{ id, label }] in NotesState.vaultMeta.paperFolders — saved in the
+ *     notes file (Diary.json), so every computer knows them. Chosen with Google's picker.
+ *   - The local PDF folder: one folder on this computer (File System Access API), remembered
+ *     per browser in the data-file IndexedDB store (key 'paperPdfFolder'); a file cannot hold it.
+ * Changes are normal unsaved edits (SaveNotesState); they reach the file on Save.
+ */
+
+
+const PAPER_LOCAL_FOLDER_KEY = 'paperPdfFolder';
+let paperLocalHandle = null;
+let paperLocalLoaded = false;
+const paperFolderListeners = new Set();
+function OnPaperFoldersChange(fn) { paperFolderListeners.add(fn); return () => paperFolderListeners.delete(fn); }
+function notifyPaperFolders() { paperFolderListeners.forEach(fn => { try { fn(); } catch (_) {} }); }
+
+/** Drive paper folders: [{ id, label }]. */
+function GetDrivePaperFolders() {
+  const list = NotesState.vaultMeta && Array.isArray(NotesState.vaultMeta.paperFolders) ? NotesState.vaultMeta.paperFolders : [];
+  return list.filter(f => f && f.id).map(f => ({ id: String(f.id), label: String(f.label || 'Papers') }));
+}
+
+function setDrivePaperFolders(list) {
+  if (!NotesState.vaultMeta || typeof NotesState.vaultMeta !== 'object') NotesState.vaultMeta = {};
+  NotesState.vaultMeta.paperFolders = list.map(f => ({ id: f.id, label: f.label }));
+  SaveNotesState();
+  notifyPaperFolders();
+}
+function AddDrivePaperFolder(folder, label = '') {
+  if (!folder || !folder.id) return false;
+  const list = GetDrivePaperFolders().filter(f => f.id !== folder.id);
+  list.push({ id: folder.id, label: String(label || folder.name || 'Papers').trim() || 'Papers' });
+  setDrivePaperFolders(list);
+  return true;
+}
+function RenameDrivePaperFolder(id, label) {
+  setDrivePaperFolders(GetDrivePaperFolders().map(f => (f.id === id ? { ...f, label: String(label || '').trim() || f.label } : f)));
+}
+function RemoveDrivePaperFolder(id) {
+  setDrivePaperFolders(GetDrivePaperFolders().filter(f => f.id !== id));
+}
+
+/** Label of the paper folder with this id ('' when it is a sub-folder or unknown). */
+function DrivePaperFolderLabel(id) {
+  const f = GetDrivePaperFolders().find(x => x.id === id);
+  return f ? f.label : '';
+}
+
+// ---- local PDF folder ------------------------------------------------------
+function IsLocalPaperFolderSupported() {
+  return typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function';
+}
+async function GetLocalPaperFolderHandle() {
+  if (!paperLocalLoaded) {
+    paperLocalLoaded = true;
+    try { paperLocalHandle = await RecallHandle(PAPER_LOCAL_FOLDER_KEY); } catch (_) { paperLocalHandle = null; }
+  }
+  return paperLocalHandle;
+}
+
+/** { supported, connected, name, permission } */
+async function GetLocalPaperFolderState() {
+  const supported = IsLocalPaperFolderSupported();
+  const h = await GetLocalPaperFolderHandle();
+  if (!h) return { supported, connected: false, name: '', permission: '' };
+  let permission = 'granted';
+  try { if (typeof h.queryPermission === 'function') permission = await h.queryPermission({ mode: 'read' }); } catch (_) { permission = 'prompt'; }
+  return { supported, connected: true, name: h.name, permission };
+}
+
+/** Folder picker for the local PDF folder (run from a click). @returns folder name */
+async function ConnectLocalPaperFolder() {
+  if (!IsLocalPaperFolderSupported()) throw new Error('This browser cannot open folders (Chrome/Edge, or Brave with brave://flags/#file-system-access-api).');
+  const h = await window.showDirectoryPicker({ id: 'tixidian-paper-pdfs', mode: 'read' });
+  paperLocalHandle = h;
+  paperLocalLoaded = true;
+  await RememberHandle(PAPER_LOCAL_FOLDER_KEY, h);
+  notifyPaperFolders();
+  return h.name;
+}
+async function DisconnectLocalPaperFolder() {
+  paperLocalHandle = null;
+  paperLocalLoaded = true;
+  await ForgetHandle(PAPER_LOCAL_FOLDER_KEY);
+  notifyPaperFolders();
+}
+
+/**
+ * The local folder with read access. request=true may ask the browser (needs a click);
+ * returns null when not connected or not allowed.
+ */
+async function RequireLocalPaperFolder({ request = false } = {}) {
+  const h = await GetLocalPaperFolderHandle();
+  if (!h) return null;
+  if (typeof h.queryPermission !== 'function') return h;
+  let state = await h.queryPermission({ mode: 'read' });
+  if (state !== 'granted' && request) state = await h.requestPermission({ mode: 'read' });
+  return state === 'granted' ? h : null;
+}
+
+
+/* --- 03_Notes/J_Paper_PDFs/03_Local_PDF_Folder.js --- */
+/**
+ * 03_Notes/J_Paper_PDFs/03_Local_PDF_Folder.js
+ * The local PDF folder (and every sub-folder): a list of its PDFs, built once per session
+ * (Rescan rebuilds it), finding an entry's PDF by the naming scheme (tolerant), and reading
+ * a PDF by its path to show it in a new tab. Works offline.
+ */
+
+
+const LOCAL_PDF_SCAN_LIMIT = 20000;
+let localPdfIndex = null;      // [{ name, path, norm }]
+let localPdfIndexPromise = null;
+
+/** Every PDF under the folder: [{ name, path: 'Sub/Sub2/file.pdf', norm }]. */
+async function GetLocalPdfIndex({ request = false, rescan = false } = {}) {
+  if (rescan) { localPdfIndex = null; localPdfIndexPromise = null; }
+  if (localPdfIndex) return localPdfIndex;
+  if (localPdfIndexPromise) return localPdfIndexPromise;
+  const root = await RequireLocalPaperFolder({ request });
+  if (!root) return null;
+  localPdfIndexPromise = (async () => {
+    const out = [];
+    const walk = async (dir, prefix) => {
+      for await (const entry of dir.values()) {
+        if (out.length >= LOCAL_PDF_SCAN_LIMIT) return;
+        if (entry.kind === 'directory') await walk(entry, `${prefix}${entry.name}/`);
+        else if (/\.pdf$/i.test(entry.name)) out.push({ name: entry.name, path: `${prefix}${entry.name}`, norm: NormalizePaperName(entry.name) });
+      }
+    };
+    await walk(root, '');
+    localPdfIndex = out;
+    localPdfIndexPromise = null;
+    return out;
+  })();
+  return localPdfIndexPromise;
+}
+
+/**
+ * Without any file access: the entry's local PDF from the list built earlier this session
+ * (remembered path, else an unambiguous name match). null when unknown.
+ */
+function PeekLocalPdf(entry) {
+  if (!localPdfIndex || !entry) return null;
+  const remembered = entry.localPdf && entry.localPdf.path;
+  if (remembered) { const hit = localPdfIndex.find(f => f.path === remembered); if (hit) return hit; }
+  const scored = localPdfIndex.map(f => ({ f, s: ScorePaperFile(entry, f.name) })).filter(x => x.s >= 2).sort((a, b) => b.s - a.s);
+  if (!scored.length) return null;
+  if (scored[0].s === 3 || scored.length === 1 || scored[1].s < 2) return scored[0].f;
+  return null;
+}
+function ForgetLocalPdfIndex() {
+  localPdfIndex = null;
+  localPdfIndexPromise = null;
+}
+
+/** Candidates for an entry, best first: [{ name, path, score }]. */
+async function FindLocalPdfCandidates(entry, opts = {}) {
+  const index = await GetLocalPdfIndex(opts);
+  if (!index) return [];
+  return index.map(f => ({ name: f.name, path: f.path, score: ScorePaperFile(entry, f.name) }))
+    .filter(c => c.score > 0)
+    .sort((a, b) => b.score - a.score || a.path.length - b.path.length)
+    .slice(0, 8);
+}
+
+/**
+ * The local PDF for an entry: the remembered path (entry.localPdf.path) when it still exists,
+ * else the single best name match (score 3, or a lone score-2 match). null when none / ambiguous.
+ */
+async function ResolveLocalPdf(entry, opts = {}) {
+  const index = await GetLocalPdfIndex(opts);
+  if (!index) return null;
+  const remembered = entry && entry.localPdf && entry.localPdf.path;
+  if (remembered) {
+    const hit = index.find(f => f.path === remembered);
+    if (hit) return { name: hit.name, path: hit.path, score: 3 };
+  }
+  const cands = await FindLocalPdfCandidates(entry, opts);
+  if (!cands.length) return null;
+  if (cands[0].score === 3) return cands[0];
+  if (cands[0].score === 2 && (cands.length === 1 || cands[1].score < 2)) return cands[0];
+  return null;
+}
+
+/** The File at a path inside the local folder. */
+async function ReadLocalPdfFile(path, opts = {}) {
+  const root = await RequireLocalPaperFolder(opts);
+  if (!root) throw new Error('The local PDF folder is not connected or not allowed.');
+  const parts = String(path || '').split('/').filter(Boolean);
+  let dir = root;
+  for (let i = 0; i < parts.length - 1; i++) dir = await dir.getDirectoryHandle(parts[i]);
+  return (await dir.getFileHandle(parts[parts.length - 1])).getFile();
+}
+
+
+/* --- 03_Notes/J_Paper_PDFs/04_Drive_PDF_Link.js --- */
+/**
+ * 03_Notes/J_Paper_PDFs/04_Drive_PDF_Link.js
+ * BibTeX entry ↔ PDF in Google Drive.
+ *   entry.pdf = { driveId, name, folderId, folderLabel, linkedAt }   (url / doi never touched)
+ * - Link: Google's picker on the paper folders (sub-folders browsable), PDFs only, pre-searched.
+ * - Upload: a local PDF → the chosen Drive folder, named by the naming scheme → linked.
+ *   Both use the existing drive.file permission.
+ * - Missing check: a trashed / deleted file shows "PDF missing" (looked up only while signed in).
+ * - Find PDFs: walks the paper folders (all sub-folders) with the read-only *metadata* scope,
+ *   asked for only when the user presses Find PDFs (incremental authorisation).
+ * Every change is an ordinary unsaved edit (SaveNotesState).
+ */
+
+
+
+
+
+
+const DRIVE_FOLDER_TYPE = 'application/vnd.google-apps.folder';
+const drivePdfStatus = new Map(); // driveId → 'ok' | 'missing'
+let drivePdfIndex = null;         // [{ id, name, folderId, folderLabel }]
+function DrivePdfViewUrl(driveId) {
+  return `https://drive.google.com/file/d/${encodeURIComponent(driveId)}/view`;
+}
+
+/** Saves the Drive link on the entry. file = { id, name, parentId } */
+function SetEntryDrivePdf(entry, file) {
+  if (!entry || !file || !file.id) return null;
+  entry.pdf = {
+    driveId: file.id,
+    name: file.name || '',
+    folderId: file.parentId || file.folderId || '',
+    folderLabel: file.folderLabel || DrivePaperFolderLabel(file.parentId || file.folderId || ''),
+    linkedAt: new Date().toISOString()
+  };
+  drivePdfStatus.set(file.id, 'ok');
+  SaveNotesState();
+  return entry.pdf;
+}
+function UnlinkEntryPdf(entry) {
+  if (!entry || !entry.pdf) return false;
+  delete entry.pdf;
+  SaveNotesState();
+  return true;
+}
+
+/** Link PDF / Change PDF: the picker on the paper folders, pre-searched for this paper. Run from a click. */
+async function LinkPdfWithPicker(entry) {
+  const picked = await PickFromDrive('pdf', {
+    folders: GetDrivePaperFolders(),
+    query: PaperSearchText(entry),
+    title: `PDF for ${entry.key}`
+  });
+  return picked ? SetEntryDrivePdf(entry, picked) : null;
+}
+
+/** Picker restricted to the paper folders, to choose a sub-folder for an upload. Run from a click. */
+async function PickDriveSubfolder(entry) {
+  return PickFromDrive('folder', { folders: GetDrivePaperFolders(), title: `Folder for ${PaperFileName(entry)}` });
+}
+
+/** Uploads a local PDF into folder { id, label } as the scheme's file name and links it. */
+async function UploadPdfToDrive(entry, file, folder) {
+  if (!file) throw new Error('No PDF chosen.');
+  if (file.type && file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name || '')) throw new Error('That file is not a PDF.');
+  const info = await CreateDriveBinaryFile(PaperFileName(entry), file, 'application/pdf', folder && folder.id);
+  return SetEntryDrivePdf(entry, { id: info.id, name: info.name, parentId: folder && folder.id, folderLabel: folder && folder.label });
+}
+
+/**
+ * 'ok' | 'missing' | 'unknown' (force = look again; the library does on every opening) —
+ * looks the linked file up only while a Drive token is cached
+ * (never opens a sign-in window, never throws; offline / signed out → 'unknown').
+ */
+async function CheckDrivePdf(entry, { force = false } = {}) {
+  const id = entry && entry.pdf && entry.pdf.driveId;
+  if (!id) return 'unknown';
+  if (drivePdfStatus.has(id) && !force) return drivePdfStatus.get(id);
+  if (!GetCachedDriveToken() || (typeof navigator !== 'undefined' && navigator.onLine === false)) return 'unknown';
+  try {
+    const info = await GetDriveFileInfo(id, { interactive: false });
+    const st = info.trashed ? 'missing' : 'ok';
+    drivePdfStatus.set(id, st);
+    return st;
+  } catch (e) {
+    if (/no longer in your Google Drive/.test(e.message || '')) { drivePdfStatus.set(id, 'missing'); return 'missing'; }
+    return 'unknown';
+  }
+}
+function KnownDrivePdfStatus(entry) {
+  const id = entry && entry.pdf && entry.pdf.driveId;
+  return id ? (drivePdfStatus.get(id) || 'unknown') : 'unknown';
+}
+
+/** True when the read-only metadata permission is already granted in this tab. */
+function HasDriveSearchPermission() {
+  return Boolean(GetCachedDriveToken([DRIVE_METADATA_SCOPE]));
+}
+
+/**
+ * All PDFs in the paper folders and their sub-folders (needs the metadata scope;
+ * interactive=true asks for it — run from a click).
+ */
+async function GetDrivePdfIndex({ interactive = false, rescan = false } = {}) {
+  if (drivePdfIndex && !rescan) return drivePdfIndex;
+  const roots = GetDrivePaperFolders();
+  if (!roots.length) return [];
+  const opts = { interactive, extraScopes: [DRIVE_METADATA_SCOPE] };
+  const out = [];
+  const seen = new Set();
+  const walk = async (folderId, label, depth) => {
+    if (seen.has(folderId) || depth > 12 || out.length > 20000) return;
+    seen.add(folderId);
+    const children = await ListDriveFolderChildren(folderId, opts);
+    for (const c of children) {
+      if (c.mimeType === DRIVE_FOLDER_TYPE) await walk(c.id, label, depth + 1);
+      else if (c.mimeType === 'application/pdf' || /\.pdf$/i.test(c.name)) out.push({ id: c.id, name: c.name, folderId, folderLabel: label });
+    }
+  };
+  for (const r of roots) await walk(r.id, r.label, 0);
+  drivePdfIndex = out;
+  return out;
+}
+
+/** Drive candidates for an entry, best first: [{ id, name, folderId, folderLabel, score }]. */
+async function FindDrivePdfCandidates(entry, opts = {}) {
+  const index = await GetDrivePdfIndex(opts);
+  return index.map(f => ({ ...f, score: ScorePaperFile(entry, f.name) }))
+    .filter(c => c.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 8);
+}
+
+
+/* --- 03_Notes/J_Paper_PDFs/05_PDF_Open.js --- */
+/**
+ * 03_Notes/J_Paper_PDFs/05_PDF_Open.js
+ * Opens a reference's paper, in this order:
+ *   1. the linked Drive PDF — when Google Drive is active (TeXidian on http://localhost with
+ *      Drive set up, online) and the file is not known to be missing
+ *   2. the PDF in the local PDF folder (remembered path, else found by name) — works offline
+ *   3. the DOI link (https://doi.org/…)
+ *   4. the entry's URL (books, web pages, other material)
+ * A tab is opened at once (inside the click) and filled when the target is known, so the
+ * browser's pop-up blocker does not stop slow lookups.
+ */
+function IsDriveActive() {
+  return IsDriveCapableOrigin() && Boolean(GetDriveClientId()) && !(typeof navigator !== 'undefined' && navigator.onLine === false);
+}
+
+function doiUrl(entry) {
+  const doi = String(entry && entry.doi || '').trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i, '');
+  return doi ? `https://doi.org/${doi}` : '';
+}
+
+function plainUrl(entry) {
+  const url = String(entry && entry.url || '').trim();
+  return /^https?:\/\//i.test(url) ? url : '';
+}
+
+/**
+ * What a click would open, without opening anything (for the icon and its tooltip).
+ * kind: 'drive' | 'local' | 'doi' | 'url' | ''
+ */
+function DescribePaperTarget(entry, { localFolderConnected = false } = {}) {
+  if (!entry) return { kind: '', label: '' };
+  if (entry.pdf && entry.pdf.driveId && IsDriveActive() && KnownDrivePdfStatus(entry) !== 'missing') return { kind: 'drive', label: `Open PDF in Google Drive (${entry.pdf.name || 'linked'})` };
+  if (localFolderConnected && (PeekLocalPdf(entry) || (entry.localPdf && entry.localPdf.path))) return { kind: 'local', label: `Open the PDF from the local PDF folder (${(PeekLocalPdf(entry) || entry.localPdf).name})` };
+  if (doiUrl(entry)) return { kind: 'doi', label: 'Open via DOI' };
+  if (plainUrl(entry)) return { kind: 'url', label: 'Open link' };
+  return { kind: '', label: '' };
+}
+
+function openTab() {
+  try { return window.open('about:blank', '_blank'); } catch (_) { return null; }
+}
+
+function sendTab(tab, url) {
+  if (tab && !tab.closed) tab.location.href = url;
+  else window.open(url, '_blank', 'noopener');
+}
+
+/**
+ * Opens the paper. Call from a click. Returns what was opened:
+ * 'drive' | 'local' | 'doi' | 'url' | '' (nothing available — the tab is closed again).
+ */
+async function OpenEntryPaper(entry) {
+  if (!entry) return '';
+  if (entry.pdf && entry.pdf.driveId && IsDriveActive() && KnownDrivePdfStatus(entry) !== 'missing') {
+    window.open(DrivePdfViewUrl(entry.pdf.driveId), '_blank', 'noopener');
+    return 'drive';
+  }
+  const tab = openTab();
+  try {
+    if (await GetLocalPaperFolderHandle()) {
+      const hit = await ResolveLocalPdf(entry, { request: true });
+      if (hit) {
+        const file = await ReadLocalPdfFile(hit.path, { request: true });
+        const url = URL.createObjectURL(new Blob([file], { type: 'application/pdf' }));
+        sendTab(tab, url);
+        setTimeout(() => URL.revokeObjectURL(url), 10 * 60 * 1000);
+        return 'local';
+      }
+    }
+  } catch (_) { /* fall through to DOI / URL */ }
+  const doi = doiUrl(entry);
+  if (doi) { sendTab(tab, doi); return 'doi'; }
+  const url = plainUrl(entry);
+  if (url) { sendTab(tab, url); return 'url'; }
+  if (tab && !tab.closed) tab.close();
+  return '';
+}
+
+
+/* --- 03_Notes/J_Paper_PDFs/06_Bib_Export.js --- */
+/**
+ * 03_Notes/J_Paper_PDFs/06_Bib_Export.js
+ * BibTeX export: the whole library, or only the entries a note cites.
+ * Each entry is copied verbatim from the text it was pasted with (entry.raw may hold several
+ * entries — the one with this key is cut out, braces like {C}osserat kept); entries without
+ * raw text are rebuilt from their fields. Optionally adds
+ *   file = {https://drive.google.com/file/d/<driveId>/view}
+ * for entries with a linked Drive PDF (an existing file field is replaced).
+ */
+
+
+
+// Text of `@type{key, … }` inside raw (brace-matched), or ''.
+function cutEntryText(raw, key) {
+  const text = String(raw || '');
+  const re = new RegExp(`@\\s*\\w+\\s*\\{\\s*${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*,`, 'i');
+  const m = re.exec(text);
+  if (!m) return '';
+  let depth = 0;
+  for (let i = m.index + m[0].indexOf('{'); i < text.length; i++) {
+    if (text[i] === '{') depth++;
+    else if (text[i] === '}') { depth--; if (depth === 0) return text.slice(m.index, i + 1); }
+  }
+  return '';
+}
+
+function rebuildEntryText(entry) {
+  const fields = ['author', 'title', 'journal', 'year', 'volume', 'pages', 'doi', 'url', 'abstract'];
+  const lines = fields.filter(f => String(entry[f] || '').trim()).map(f => `  ${f} = {${String(entry[f]).trim()}}`);
+  return `@${entry.type || 'misc'}{${entry.key},\n${lines.join(',\n')}\n}`;
+}
+
+// Removes a top-level `file = {…}` / `file = "…"` field from an entry's text.
+function dropFileField(text) {
+  const m = /,\s*file\s*=\s*/i.exec(text);
+  if (!m) return text;
+  let i = m.index + m[0].length;
+  if (text[i] === '{') {
+    let depth = 0;
+    for (; i < text.length; i++) { if (text[i] === '{') depth++; else if (text[i] === '}') { depth--; if (depth === 0) { i++; break; } } }
+  } else if (text[i] === '"') {
+    i = text.indexOf('"', i + 1) + 1;
+  } else {
+    while (i < text.length && !/[,}\n]/.test(text[i])) i++;
+  }
+  return text.slice(0, m.index) + text.slice(i);
+}
+
+/** One entry as BibTeX text. opts.withFile adds the Drive link as `file`. */
+function EntryToBibtex(entry, { withFile = false } = {}) {
+  let text = cutEntryText(entry.raw, entry.key) || rebuildEntryText(entry);
+  if (withFile && entry.pdf && entry.pdf.driveId) {
+    text = dropFileField(text);
+    const close = text.lastIndexOf('}');
+    const body = text.slice(0, close).replace(/[\s,]+$/, '');
+    text = `${body},\n  file = {${DrivePdfViewUrl(entry.pdf.driveId)}}\n}`;
+  }
+  return text;
+}
+function LibraryToBibtex(entries, opts = {}) {
+  return (entries || []).map(e => EntryToBibtex(e, opts)).join('\n\n') + '\n';
+}
+
+/** Library entries cited by a note (\cite / \citet / \citep keys), in library order. */
+function CitedEntriesOfNote(note) {
+  if (!note) return [];
+  const keys = CollectCitedKeys(note);
+  return (NotesState.bibliography || []).filter(e => keys.has(String(e.key || '').trim().toLowerCase()));
+}
+
+/** The note shown in the editor / reading view right now (from the address), or null. */
+function CurrentRouteNote() {
+  const m = /[?&]id=([^&]+)/.exec((typeof location !== 'undefined' && location.hash) || '');
+  const id = m ? decodeURIComponent(m[1]) : '';
+  return id ? (NotesState.notes || []).find(n => n.id === id) || null : null;
+}
+
+/** Downloads text as a .bib file. */
+function DownloadBibtex(text, fileName) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/x-bibtex;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+
+/* --- 03_Notes/J_Paper_PDFs/07_Library_PDF_UI.js --- */
+/**
+ * 03_Notes/J_Paper_PDFs/07_Library_PDF_UI.js
+ * PDF features in the BibTeX library (via RegisterLibraryExtension) and the cite popup
+ * (via RegisterCitePreviewExtension):
+ *   bar     : Paper folders · Find PDFs · Export .bib · Export cited .bib · [x] add file = links
+ *   entry   : 📄 open (Drive → local → DOI → URL) · badges (PDF ☁ / PDF local / PDF missing) ·
+ *             Link PDF / Change PDF · Upload PDF · Unlink   (Drive buttons only while Drive is active)
+ *   dialogs : paper folders (Drive folders + labels, local folder), upload target, find PDFs
+ *   popup   : 📄 Open paper when the entry has a PDF
+ * Offline / signed out / file:// — links and badges still show; Drive actions are hidden.
+ */
+
+
+
+
+
+
+
+
+
+
+
+
+const PP_FILE_LINKS_KEY = 'tixidian-bib-export-file-links';
+let ppLocal = { supported: false, connected: false, name: '', permission: '' };
+
+if (typeof document !== 'undefined' && !document.getElementById('paper-pdf-styles')) {
+  const style = document.createElement('style');
+  style.id = 'paper-pdf-styles';
+  style.textContent = `
+    .pp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 7px 14px; border-bottom: 1px solid var(--border, #2a2e40);
+      background: var(--surface, #181b27); font-size: 11.5px; color: var(--text-secondary, #a0a4b8); }
+    .pp-btn { height: 26px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--border, #2a2e40); background: transparent; color: var(--text, #e8eaf2);
+      font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+    .pp-btn:hover { border-color: var(--accent, #8b6dff); color: var(--accent, #8b6dff); }
+    .pp-check { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; white-space: nowrap; }
+    .pp-status { margin-left: auto; white-space: nowrap; }
+    .pp-ico { width: 28px; height: 28px; border-radius: 7px; border: 0; background: transparent; cursor: pointer; font-size: 15px; line-height: 1; }
+    .pp-ico:hover { background: var(--accent-soft, rgba(139,109,255,0.12)); }
+    .pp-act { height: 24px; padding: 0 7px; border-radius: 6px; border: 1px solid var(--border, #2a2e40); background: transparent; color: var(--text-secondary, #a0a4b8);
+      font: inherit; font-size: 10.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .pp-act:hover { color: var(--accent, #8b6dff); border-color: var(--accent, #8b6dff); }
+    .pp-badge { font-size: 10px; padding: 1px 6px; border-radius: 5px; border: 1px solid; }
+    .pp-badge.ok { color: #34d399; border-color: rgba(52,211,153,0.4); }
+    .pp-badge.local { color: #38bdf8; border-color: rgba(56,189,248,0.4); }
+    .pp-badge.missing { color: #f87171; border-color: rgba(248,113,113,0.45); }
+    .pp-overlay { position: fixed; inset: 0; z-index: 160; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .pp-dialog { width: 100%; max-width: 560px; max-height: calc(100vh - 32px); overflow-y: auto; border-radius: 16px; padding: 16px 18px;
+      border: 1px solid var(--border, #2a2e40); background: var(--card, #1c1f2e); color: var(--text, #e8eaf2); box-shadow: 0 24px 60px rgba(0,0,0,0.5); font-size: 12.5px; }
+    .pp-dialog h3 { margin: 0 0 4px; font-size: 15px; font-weight: 700; }
+    .pp-note { color: var(--text-dim, #6b7088); font-size: 11.5px; line-height: 1.45; margin: 4px 0 8px; }
+    .pp-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border, #2a2e40); }
+    .pp-row input[type=text] { flex: 1; min-width: 0; padding: 5px 8px; border-radius: 7px; border: 1px solid var(--border, #2a2e40); background: var(--bg, #0e1018); color: inherit; font: inherit; }
+    .pp-sec { margin: 12px 0 4px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-dim, #6b7088); }
+    .pp-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+    .pp-primary { background: var(--accent, #8b6dff) !important; border-color: transparent !important; color: #fff !important; }
+    .pp-error { color: #f87171; font-size: 12px; margin-top: 6px; }
+    .pp-cand { display: flex; align-items: flex-start; gap: 6px; padding: 3px 0 3px 22px; font-size: 11.5px; word-break: break-all; }
+    .pp-entry { padding: 8px 0; border-bottom: 1px solid var(--border, #2a2e40); }
+    .pp-entry > label { display: flex; gap: 6px; font-weight: 600; cursor: pointer; }
+  `;
+  document.head.appendChild(style);
+}
+
+function ppToast(msg, kind = 'info', ms = 3600) {
+  if (typeof window.ShowDataFileToast === 'function') window.ShowDataFileToast(msg, kind, ms);
+  else console.info(msg);
+}
+
+function readFileLinksPref() {
+  try { return localStorage.getItem(PP_FILE_LINKS_KEY) !== '0'; } catch (_) { return true; }
+}
+
+function ppDialog(title, html, wire) {
+  document.querySelectorAll('.pp-overlay').forEach(o => o.remove());
+  const overlay = document.createElement('div');
+  overlay.className = 'pp-overlay';
+  overlay.innerHTML = `<div class="pp-dialog" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}"><h3>${escapeHtml(title)}</h3>${html}<div class="pp-error"></div></div>`;
+  const close = () => overlay.remove();
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+  document.body.appendChild(overlay);
+  const dialog = overlay.querySelector('.pp-dialog');
+  wire(dialog, close, (msg) => { dialog.querySelector('.pp-error').textContent = msg || ''; }, overlay);
+  return overlay;
+}
+
+// ---- library extension ------------------------------------------------------
+
+function barHTML() {
+  const note = CurrentRouteNote();
+  const drive = IsDriveActive() ? 'Drive: on' : 'Drive: off';
+  const local = ppLocal.connected ? `Local: ${escapeHtml(ppLocal.name)}` : 'Local: —';
+  return `<div class="pp-bar">
+    <button type="button" class="pp-btn" data-pp-bar="folders" title="Drive paper folders and the local PDF folder">📁 Paper folders</button>
+    <button type="button" class="pp-btn" data-pp-bar="find" title="Suggest PDFs for entries without one">🔎 Find PDFs</button>
+    <button type="button" class="pp-btn" data-pp-bar="export" title="Download the whole library as .bib">⬇ Export .bib</button>
+    ${note ? `<button type="button" class="pp-btn" data-pp-bar="export-cited" title="Only the entries cited in “${escapeHtml(note.title || '')}”">⬇ Export cited .bib</button>` : ''}
+    <label class="pp-check" title="Adds file = {Drive link} to entries with a linked PDF"><input type="checkbox" data-pp-bar="file-links" ${readFileLinksPref() ? 'checked' : ''} /> add file = links</label>
+    <span class="pp-status">${drive} · ${local}</span>
+  </div>`;
+}
+
+function entryBadgeHTML(entry) {
+  const parts = [];
+  if (entry.pdf && entry.pdf.driveId) {
+    parts.push(KnownDrivePdfStatus(entry) === 'missing'
+      ? `<span class="pp-badge missing" title="The linked Drive file was deleted or is in the trash">PDF missing</span>`
+      : `<span class="pp-badge ok" title="${escapeHtml(`${entry.pdf.name || ''}${entry.pdf.folderLabel ? ` · ${entry.pdf.folderLabel}` : ''}`)}">PDF ☁</span>`);
+  }
+  const local = ppLocal.connected ? PeekLocalPdf(entry) : null;
+  if (local) parts.push(`<span class="pp-badge local" title="${escapeHtml(local.path)}">PDF local</span>`);
+  return parts.join(' ');
+}
+
+function entryActionsHTML(entry) {
+  const id = escapeHtml(entry.id);
+  const target = DescribePaperTarget(entry, { localFolderConnected: ppLocal.connected });
+  const icon = target.kind === 'drive' || target.kind === 'local' ? '📄' : (target.kind ? '🔗' : '');
+  const out = [];
+  if (icon) out.push(`<button type="button" class="pp-ico" data-pp-act="open" data-entry-id="${id}" title="${escapeHtml(target.label)}">${icon}</button>`);
+  if (IsDriveActive()) {
+    const linked = entry.pdf && entry.pdf.driveId;
+    out.push(`<button type="button" class="pp-act" data-pp-act="link" data-entry-id="${id}" title="Choose the PDF in your paper folders">${linked ? 'Change PDF' : 'Link PDF'}</button>`);
+    out.push(`<button type="button" class="pp-act" data-pp-act="upload" data-entry-id="${id}" title="Upload a PDF from this computer as ${escapeHtml(PaperFileName(entry))}">Upload PDF</button>`);
+    if (linked) out.push(`<button type="button" class="pp-act" data-pp-act="unlink" data-entry-id="${id}" title="Remove the Drive link (the file stays in Drive)">Unlink</button>`);
+  }
+  return out.join('');
+}
+
+async function runEntryAction(act, entry, ctx) {
+  try {
+    if (act === 'open') {
+      const how = await OpenEntryPaper(entry);
+      if (!how) ppToast('No PDF, DOI or link for this entry.', 'error');
+      return;
+    }
+    if (act === 'link') {
+      if (!HasDrivePickerConfig()) { ppToast('Add the Google API key first (storage menu → Google Drive setup…).', 'error', 5000); return; }
+      const pdf = await LinkPdfWithPicker(entry);
+      if (pdf) { ctx.refresh(); ppToast(`Linked ${pdf.name} — Save to keep it`); }
+      return;
+    }
+    if (act === 'unlink') {
+      if (!window.confirm(`Remove the PDF link from ${entry.key}? The file stays in your Drive.`)) return;
+      UnlinkEntryPdf(entry);
+      ctx.refresh();
+      return;
+    }
+    if (act === 'upload') ShowUploadDialog(entry, ctx);
+  } catch (e) {
+    ppToast(e.message || String(e), 'error', 5000);
+  }
+}
+
+function wire(ctx) {
+  if (ctx.backdrop.__ppWired) return;
+  ctx.backdrop.__ppWired = true;
+  ctx.backdrop.addEventListener('click', (e) => {
+    const bar = e.target.closest('[data-pp-bar]');
+    if (bar) {
+      const what = bar.getAttribute('data-pp-bar');
+      if (what === 'folders') ShowPaperFoldersDialog(ctx);
+      else if (what === 'find') ShowFindPdfsDialog(ctx);
+      else if (what === 'export' || what === 'export-cited') {
+        const withFile = readFileLinksPref();
+        const note = CurrentRouteNote();
+        const entries = what === 'export' ? GetLibraryEntries() : CitedEntriesOfNote(note);
+        if (!entries.length) { ppToast(what === 'export' ? 'The library is empty.' : 'This note cites no library entries.', 'error'); return; }
+        const name = what === 'export' ? 'library.bib' : `${String((note && note.title) || 'note').replace(/[\\/:*?"<>|]+/g, '').trim().replace(/\s+/g, '_') || 'note'}.bib`;
+        DownloadBibtex(LibraryToBibtex(entries, { withFile }), name);
+        ppToast(`Downloaded ${name} (${entries.length} entr${entries.length === 1 ? 'y' : 'ies'})`);
+      }
+      return;
+    }
+    const act = e.target.closest('[data-pp-act]');
+    if (act) {
+      e.stopPropagation();
+      const entry = GetLibraryEntries().find(x => x.id === act.getAttribute('data-entry-id'));
+      if (entry) runEntryAction(act.getAttribute('data-pp-act'), entry, ctx);
+    }
+  });
+  ctx.backdrop.addEventListener('change', (e) => {
+    if (e.target.matches('[data-pp-bar="file-links"]')) {
+      try { localStorage.setItem(PP_FILE_LINKS_KEY, e.target.checked ? '1' : '0'); } catch (_) {}
+    }
+  });
+}
+
+function refreshBar(ctx) {
+  const bar = ctx.backdrop.querySelector('#library-ext-bar');
+  if (bar) bar.innerHTML = barHTML();
+}
+
+// When the library opens: local folder state + its PDF list, and missing checks for Drive links
+// (only with a cached token — never a sign-in window, never an error offline).
+async function onOpen(ctx) {
+  try {
+    ppLocal = await GetLocalPaperFolderState();
+    if (ppLocal.connected && ppLocal.permission === 'granted') await GetLocalPdfIndex();
+  } catch (_) { /* local folder unavailable */ }
+  refreshBar(ctx);
+  const linked = GetLibraryEntries().filter(e => e.pdf && e.pdf.driveId);
+  await Promise.all(linked.map(e => CheckDrivePdf(e, { force: true })));
+  if (document.body.contains(ctx.backdrop)) ctx.refresh();
+}
+
+RegisterLibraryExtension({ barHTML, entryBadgeHTML, entryActionsHTML, wire, onOpen });
+
+// ---- cite popup --------------------------------------------------------------
+
+RegisterCitePreviewExtension({
+  html(entry) {
+    if (!entry) return '';
+    const t = DescribePaperTarget(entry, { localFolderConnected: ppLocal.connected });
+    const hasPdf = (entry.pdf && entry.pdf.driveId) || t.kind === 'local';
+    if (!hasPdf) return '';
+    const missing = entry.pdf && KnownDrivePdfStatus(entry) === 'missing';
+    return `<div class="mt-2"><button type="button" data-pp-cite-open class="text-[11px] text-emerald-400 hover:text-emerald-300 underline decoration-dotted" title="${escapeHtml(t.label || 'Open')}">📄 ${missing ? 'PDF missing — open DOI / link' : 'Open PDF'}</button></div>`;
+  },
+  onClick(e, entry) {
+    if (!e.target.closest('[data-pp-cite-open]')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    OpenEntryPaper(entry).then(how => { if (!how) ppToast('No PDF, DOI or link for this entry.', 'error'); });
+  }
+});
+
+// ---- dialogs -----------------------------------------------------------------
+async function ShowPaperFoldersDialog(ctx) {
+  ppLocal = await GetLocalPaperFolderState().catch(() => ppLocal);
+  const folders = GetDrivePaperFolders();
+  const driveRows = folders.length
+    ? folders.map(f => `<div class="pp-row" data-fid="${escapeHtml(f.id)}"><span>☁</span><input type="text" value="${escapeHtml(f.label)}" title="Label" />
+        <button type="button" class="pp-act" data-act="remove">Remove</button></div>`).join('')
+    : '<p class="pp-note">No Drive paper folders yet.</p>';
+  const localState = !ppLocal.supported ? '<p class="pp-note">This browser cannot open local folders (Chrome/Edge, or Brave with the File System Access flag).</p>'
+    : ppLocal.connected
+      ? `<div class="pp-row"><span>💻</span><span style="flex:1">${escapeHtml(ppLocal.name)}${ppLocal.permission === 'granted' ? '' : ' — needs one click to allow'}</span>
+          ${ppLocal.permission === 'granted' ? '<button type="button" class="pp-act" data-act="rescan">Rescan</button>' : '<button type="button" class="pp-act" data-act="allow">Allow</button>'}
+          <button type="button" class="pp-act" data-act="local-change">Change…</button><button type="button" class="pp-act" data-act="local-off">Disconnect</button></div>`
+      : '<button type="button" class="pp-btn" data-act="local-connect">💻 Choose local PDF folder…</button>';
+  ppDialog('Paper folders', `
+    <div class="pp-sec">Google Drive (saved in your notes file)</div>
+    <p class="pp-note">Add your main papers folder (sub-folders are included) or several folders, each with a label. Labels can be edited here; Save keeps them.</p>
+    ${driveRows}
+    ${IsDriveActive() ? '<button type="button" class="pp-btn" data-act="add" style="margin-top:8px">☁ Add Drive folder…</button>' : '<p class="pp-note">Open TeXidian through localhost with Google Drive set up to add Drive folders.</p>'}
+    <div class="pp-sec">Local PDF folder (this computer only)</div>
+    <p class="pp-note">PDFs here are found by name, e.g. <code>(Shekhar_&amp;_Pillai_et_al)_Level_Setbased_Topology_….pdf</code>, in the folder and all its sub-folders. Works offline.</p>
+    ${localState}
+    <div class="pp-actions"><button type="button" class="pp-btn pp-primary" data-act="done">Done</button></div>`,
+  (dialog, close, showError) => {
+    dialog.addEventListener('change', (e) => {
+      const row = e.target.closest('[data-fid]');
+      if (row && e.target.matches('input[type=text]')) { RenameDrivePaperFolder(row.getAttribute('data-fid'), e.target.value); }
+    });
+    dialog.addEventListener('click', async (e) => {
+      const act = e.target.closest('[data-act]')?.getAttribute('data-act');
+      if (!act) return;
+      try {
+        if (act === 'done') { close(); if (ctx) { refreshBar(ctx); ctx.refresh(); } return; }
+        if (act === 'remove') { const row = e.target.closest('[data-fid]'); RemoveDrivePaperFolder(row.getAttribute('data-fid')); close(); ShowPaperFoldersDialog(ctx); return; }
+        if (act === 'add') {
+          if (!HasDrivePickerConfig()) { showError('Add the Google API key first (storage menu → Google Drive setup…).'); return; }
+          dialog.closest('.pp-overlay').style.display = 'none';
+          const picked = await PickFromDrive('folder', { title: 'Choose a paper folder' }).finally(() => { dialog.closest('.pp-overlay').style.display = ''; });
+          if (picked) { AddDrivePaperFolder(picked, picked.name); close(); ShowPaperFoldersDialog(ctx); }
+          return;
+        }
+        if (act === 'local-connect' || act === 'local-change') { await ConnectLocalPaperFolder(); ForgetLocalPdfIndex(); await GetLocalPdfIndex({ request: true }); close(); ShowPaperFoldersDialog(ctx); return; }
+        if (act === 'allow' || act === 'rescan') { ForgetLocalPdfIndex(); const idx = await GetLocalPdfIndex({ request: true, rescan: true }); close(); ShowPaperFoldersDialog(ctx); if (idx) ppToast(`${idx.length} PDF${idx.length === 1 ? '' : 's'} in the local folder`); return; }
+        if (act === 'local-off') { await DisconnectLocalPaperFolder(); ForgetLocalPdfIndex(); close(); ShowPaperFoldersDialog(ctx); }
+      } catch (err) { if (err && err.name !== 'AbortError') showError(err.message || String(err)); }
+    });
+  });
+}
+
+/** Upload: choose a local PDF, then the Drive folder (paper folder or a sub-folder). */
+function ShowUploadDialog(entry, ctx) {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = 'application/pdf,.pdf';
+  input.addEventListener('change', () => {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    const folders = GetDrivePaperFolders();
+    const choices = folders.length
+      ? folders.map((f, i) => `<label class="pp-row" style="cursor:pointer"><input type="radio" name="pp-up" value="${escapeHtml(f.id)}" ${i === 0 ? 'checked' : ''} /> ☁ ${escapeHtml(f.label)}</label>`).join('')
+      : '<label class="pp-row"><input type="radio" name="pp-up" value="" checked /> ☁ My Drive (no paper folders yet)</label>';
+    ppDialog('Upload PDF to Google Drive', `
+      <p class="pp-note"><strong>${escapeHtml(file.name)}</strong> will be uploaded as<br><code>${escapeHtml(PaperFileName(entry))}</code><br>and linked to <strong>${escapeHtml(entry.key)}</strong>.</p>
+      <div class="pp-sec">Folder</div>
+      ${choices}
+      ${folders.length ? '<button type="button" class="pp-btn" data-act="sub" style="margin-top:8px">📂 Choose a sub-folder…</button> <span class="pp-note" data-sub></span>' : ''}
+      <div class="pp-actions"><button type="button" class="pp-btn" data-act="cancel">Cancel</button><button type="button" class="pp-btn pp-primary" data-act="go">Upload</button></div>`,
+    (dialog, close, showError, overlay) => {
+      let sub = null;
+      dialog.addEventListener('click', async (e) => {
+        const act = e.target.closest('[data-act]')?.getAttribute('data-act');
+        if (!act) return;
+        if (act === 'cancel') { close(); return; }
+        try {
+          if (act === 'sub') {
+            overlay.style.display = 'none';
+            const picked = await PickDriveSubfolder(entry).finally(() => { overlay.style.display = ''; });
+            if (picked) { sub = { id: picked.id, label: picked.name }; dialog.querySelector('[data-sub]').textContent = `→ ${picked.name}`; dialog.querySelectorAll('input[name=pp-up]').forEach(r => { r.checked = false; }); }
+            return;
+          }
+          if (act === 'go') {
+            const radio = dialog.querySelector('input[name=pp-up]:checked');
+            const folder = sub || (radio ? { id: radio.value, label: (folders.find(f => f.id === radio.value) || {}).label || '' } : null);
+            e.target.disabled = true;
+            e.target.textContent = 'Uploading…';
+            const pdf = await UploadPdfToDrive(entry, file, folder);
+            close();
+            if (ctx) ctx.refresh();
+            ppToast(`Uploaded and linked ${pdf.name} — Save to keep the link`, 'ok', 4200);
+          }
+        } catch (err) {
+          showError(err.message || String(err));
+          const go = dialog.querySelector('[data-act="go"]'); go.disabled = false; go.textContent = 'Upload';
+        }
+      });
+    });
+  });
+  input.click();
+}
+
+/**
+ * Find PDFs: suggestions for entries without a Drive link (Drive needs the extra file-names
+ * permission, asked here) and entries whose local PDF is not certain. Nothing is linked until
+ * the user ticks and confirms.
+ */
+async function ShowFindPdfsDialog(ctx, { searchDrive = false } = {}) {
+  const entries = GetLibraryEntries();
+  ppLocal = await GetLocalPaperFolderState().catch(() => ppLocal);
+  let driveError = '';
+  if (searchDrive) {
+    try { await GetDrivePdfIndex({ interactive: true, rescan: true }); } catch (e) { driveError = e.message || String(e); }
+  }
+  const canDrive = IsDriveActive() && GetDrivePaperFolders().length > 0;
+  const haveDrive = canDrive && HasDriveSearchPermission();
+  const rows = [];
+  for (const entry of entries) {
+    const cands = [];
+    if (haveDrive && !(entry.pdf && entry.pdf.driveId && KnownDrivePdfStatus(entry) !== 'missing')) {
+      try { (await FindDrivePdfCandidates(entry)).forEach(c => cands.push({ kind: 'drive', ...c })); } catch (e) { driveError = driveError || e.message; }
+    }
+    if (ppLocal.connected && ppLocal.permission === 'granted' && !(entry.localPdf && entry.localPdf.path)) {
+      try { (await FindLocalPdfCandidates(entry)).forEach(c => cands.push({ kind: 'local', ...c })); } catch (_) {}
+    }
+    if (cands.length) rows.push({ entry, cands });
+  }
+  const list = rows.length ? rows.map(({ entry, cands }, i) => `
+    <div class="pp-entry" data-row="${i}">
+      <label><input type="checkbox" data-pick="${i}" /> <code>${escapeHtml(entry.key)}</code> <span style="font-weight:400;color:var(--text-secondary)">${escapeHtml((entry.title || '').slice(0, 70))}</span></label>
+      ${cands.map((c, j) => `<label class="pp-cand"><input type="radio" name="pp-c${i}" value="${j}" ${j === 0 ? 'checked' : ''} />
+        <span>${c.kind === 'drive' ? '☁' : '💻'} ${escapeHtml(c.kind === 'drive' ? c.name : c.path)}${c.kind === 'drive' && c.folderLabel ? ` <em style="color:var(--text-dim)">(${escapeHtml(c.folderLabel)})</em>` : ''}${c.score === 3 ? ' ✓' : ''}</span></label>`).join('')}
+    </div>`).join('')
+    : '<p class="pp-note">No suggestions. Entries already linked, or no file name matched.</p>';
+  ppDialog('Find PDFs', `
+    <p class="pp-note">Tick the entries to link, check the file, then confirm. ✓ = the name matches your naming scheme exactly. Nothing is linked without your confirmation; Save keeps the links.</p>
+    ${!canDrive ? '<p class="pp-note">Google Drive is not searched (open through localhost with Drive set up and at least one Drive paper folder).</p>'
+      : (haveDrive ? '' : '<button type="button" class="pp-btn" data-act="drive" style="margin-bottom:6px">☁ Search Google Drive too</button><p class="pp-note">Google asks once for permission to see your Drive <em>file names</em> (not contents).</p>')}
+    ${!ppLocal.connected ? '<p class="pp-note">No local PDF folder (Paper folders → Choose local PDF folder…).</p>' : (ppLocal.permission === 'granted' ? '' : '<p class="pp-note">The local folder needs one click: Paper folders → Allow.</p>')}
+    ${driveError ? `<p class="pp-error">${escapeHtml(driveError)}</p>` : ''}
+    ${list}
+    <div class="pp-actions"><button type="button" class="pp-btn" data-act="cancel">Cancel</button><button type="button" class="pp-btn pp-primary" data-act="link" ${rows.length ? '' : 'disabled'}>Link ticked</button></div>`,
+  (dialog, close) => {
+    dialog.addEventListener('click', async (e) => {
+      const act = e.target.closest('[data-act]')?.getAttribute('data-act');
+      if (act === 'cancel') { close(); return; }
+      if (act === 'drive') { close(); ShowFindPdfsDialog(ctx, { searchDrive: true }); return; }
+      if (act !== 'link') return;
+      let n = 0;
+      dialog.querySelectorAll('[data-pick]:checked').forEach((cb) => {
+        const i = Number(cb.getAttribute('data-pick'));
+        const { entry, cands } = rows[i];
+        const j = Number((dialog.querySelector(`input[name="pp-c${i}"]:checked`) || {}).value || 0);
+        const c = cands[j];
+        if (!c) return;
+        if (c.kind === 'drive') SetEntryDrivePdf(entry, { id: c.id, name: c.name, parentId: c.folderId, folderLabel: c.folderLabel });
+        else { entry.localPdf = { name: c.name, path: c.path }; }
+        n++;
+      });
+      if (n) SaveNotesState();
+      close();
+      if (ctx) ctx.refresh();
+      ppToast(n ? `Linked ${n} PDF${n === 1 ? '' : 's'} — Save to keep them` : 'Nothing ticked.', n ? 'ok' : 'info');
+    });
+  });
+}
 
 
 /* --- 03_Notes/01_Header.js --- */

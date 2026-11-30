@@ -125,6 +125,19 @@ export function ImportBibtexToLibrary(rawBibtex) {
 }
 
 // ---------------------------------------------------------------------------
+// Extensions (e.g. J_Paper_PDFs/): extra bar, per-entry buttons / badges — registered by the
+// feature module itself, so the library does not import it.
+//   { barHTML(ctx), entryBadgeHTML(entry), entryActionsHTML(entry), wire(ctx), onOpen(ctx) }
+//   ctx = { backdrop, listEl, refresh(), commit() }
+// ---------------------------------------------------------------------------
+
+const libraryExtensions = [];
+export function RegisterLibraryExtension(ext) {
+  if (ext && !libraryExtensions.includes(ext)) libraryExtensions.push(ext);
+}
+const extHtml = (fn, ...args) => libraryExtensions.map(x => { try { return typeof x[fn] === 'function' ? (x[fn](...args) || '') : ''; } catch (e) { console.warn(e); return ''; } }).join('');
+
+// ---------------------------------------------------------------------------
 // Modal
 // ---------------------------------------------------------------------------
 
@@ -185,6 +198,9 @@ export function OpenLibraryModal({ onUpdate = null } = {}) {
           </button>
         </div>
       </div>
+
+      <!-- Extension bar (paper folders, find PDFs, export …) -->
+      <div id="library-ext-bar"></div>
 
       <!-- Add / Edit Paste Panel (hidden by default) -->
       <div id="library-paste-panel" class="hidden border-b border-[var(--border)] bg-[var(--background,#0d0f16)] px-4 py-3">
@@ -294,6 +310,7 @@ export function OpenLibraryModal({ onUpdate = null } = {}) {
             <code class="text-xs font-bold text-purple-400">${escapeHtml(entry.key)}</code>
             <span class="text-[10px] px-1.5 py-0.5 rounded border ${badge} uppercase">${escapeHtml(entry.type)}</span>
             <span class="text-[10px] px-1.5 py-0.5 rounded bg-[var(--surface-hover)] text-[var(--text-secondary)]" title="Preview with the current style">cite: [${escapeHtml(preview)}]</span>
+            ${extHtml('entryBadgeHTML', entry)}
           </div>
           <div class="text-sm text-[var(--text)] mt-0.5 leading-snug">${escapeHtml(entry.title || '(no title)')}</div>
           <div class="text-[11px] text-[var(--text-secondary)] mt-0.5 truncate">
@@ -301,6 +318,7 @@ export function OpenLibraryModal({ onUpdate = null } = {}) {
           </div>
         </div>
         <div class="flex items-center gap-1 flex-shrink-0 opacity-60 group-hover:opacity-100 transition-opacity">
+          ${extHtml('entryActionsHTML', entry)}
           <button type="button" class="library-edit-btn w-7 h-7 rounded-md flex items-center justify-center text-[var(--text-secondary)] hover:text-purple-400 hover:bg-purple-500/10 transition-all cursor-pointer" title="Edit BibTeX">
             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
           </button>
@@ -347,7 +365,17 @@ export function OpenLibraryModal({ onUpdate = null } = {}) {
         commitAndRefresh();
       });
     });
+    libraryExtensions.forEach(x => { try { if (typeof x.wire === 'function') x.wire(extCtx); } catch (e) { console.warn(e); } });
   };
+
+  const extCtx = {
+    backdrop,
+    listEl,
+    refresh: () => { renderList(); if (typeof _modalOnUpdate === 'function') _modalOnUpdate(); },
+    commit: () => commitAndRefresh()
+  };
+  const extBar = backdrop.querySelector('#library-ext-bar');
+  extBar.innerHTML = extHtml('barHTML', extCtx);
 
   // --- Events ---
   backdrop.querySelector('#library-close-btn').addEventListener('click', closeModal);
@@ -406,4 +434,5 @@ export function OpenLibraryModal({ onUpdate = null } = {}) {
   }
 
   renderList();
+  libraryExtensions.forEach(x => { try { if (typeof x.onOpen === 'function') x.onOpen(extCtx); } catch (e) { console.warn(e); } });
 }

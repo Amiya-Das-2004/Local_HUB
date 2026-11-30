@@ -75,3 +75,20 @@ write to that file in Drive.
 
 Needs internet while opening and saving. Works in Chrome, Edge, Brave and Firefox
 (the Drive part does not need the File System Access API).
+
+## Paper PDFs for BibTeX entries (Library)
+
+In the BibTeX Library: **📁 Paper folders** → add your main papers folder from Drive (sub-folders
+are included) and, optionally, a **local PDF folder** on this computer. Each entry then has
+**Link PDF** (Google's picker, PDFs only, already searched for the paper), **Upload PDF**
+(renamed to your scheme, e.g. `(Shekhar_&_Pillai_et_al)_Level_Setbased_….pdf`) and a 📄 button
+that opens the Drive PDF, else the local PDF, else the DOI, else the link. These need no new
+Google setup.
+
+**Find PDFs → Search Google Drive too** needs one more permission, *see file names*
+(`drive.metadata.readonly`, not contents). Add it once in Google Cloud:
+1. **Google Auth Platform → Data Access → Add or remove scopes**.
+2. Tick `.../auth/drive.metadata.readonly` (search "drive.metadata") → **Update** → **Save**.
+   (Keep `.../auth/drive.file`.) Your app stays in *Testing*; you are a test user, so no review.
+3. The first time you press **Search Google Drive too**, Google asks you to allow it — tick the box.
+

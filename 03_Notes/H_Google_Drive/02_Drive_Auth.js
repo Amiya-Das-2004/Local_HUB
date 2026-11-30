@@ -11,25 +11,30 @@
 import { GetDriveClientId, IsDriveCapableOrigin } from './01_Drive_Config.js';
 
 export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+// Asked for only when the user presses "Find PDFs" (J_Paper_PDFs/): names/folders, never contents.
+export const DRIVE_METADATA_SCOPE = 'https://www.googleapis.com/auth/drive.metadata.readonly';
 const DRIVE_GIS_SRC = 'https://accounts.google.com/gsi/client';
 const DRIVE_TOKEN_KEY = 'tixidian-drive-token';
 
 let driveGisPromise = null;
-let driveTokenClient = null;
+const driveTokenClients = new Map(); // scope string → GIS token client
 let driveTokenClientId = '';
 let driveTokenPending = null; // { onResponse, onError } of the request waiting for the popup
 
-function readStoredToken() {
+function readStoredToken(extraScopes = []) {
   try {
     const t = JSON.parse(sessionStorage.getItem(DRIVE_TOKEN_KEY) || 'null');
-    if (t && t.token && t.expiresAt > Date.now() + 60000 && t.clientId === GetDriveClientId()) return t;
+    if (t && t.token && t.expiresAt > Date.now() + 60000 && t.clientId === GetDriveClientId()) {
+      const granted = String(t.scope || DRIVE_SCOPE).split(/\s+/);
+      if (extraScopes.every(sc => granted.includes(sc))) return t;
+    }
   } catch (_) {}
   return null;
 }
 
-/** A valid token without any popup, or null. */
-export function GetCachedDriveToken() {
-  const t = readStoredToken();
+/** A valid token without any popup (with these extra scopes, if given), or null. */
+export function GetCachedDriveToken(extraScopes = []) {
+  const t = readStoredToken(extraScopes);
   return t ? t.token : null;
 }
 
@@ -56,29 +61,37 @@ export function LoadGoogleSignIn() {
 /**
  * A Drive access token. interactive=false → only a cached one (null when none);
  * interactive=true → the Google popup when needed (must run from a click).
+ * extraScopes: also require these (incremental authorisation, e.g. DRIVE_METADATA_SCOPE);
+ * the new token keeps drive.file too.
  */
-export async function GetDriveToken({ interactive = true } = {}) {
-  const cached = GetCachedDriveToken();
+export async function GetDriveToken({ interactive = true, extraScopes = [] } = {}) {
+  const cached = GetCachedDriveToken(extraScopes);
   if (cached || !interactive) return cached;
   if (!IsDriveCapableOrigin()) throw new Error('Google Drive works only when TeXidian is opened from http://localhost (use "Host locally" in the storage menu).');
   const clientId = GetDriveClientId();
   if (!clientId) throw new Error('Add your Google client ID first (storage menu → "Set up Google Drive…").');
   await LoadGoogleSignIn();
-  if (!driveTokenClient || driveTokenClientId !== clientId) {
-    driveTokenClientId = clientId;
+  const scope = [DRIVE_SCOPE, ...extraScopes].join(' ');
+  if (driveTokenClientId !== clientId) { driveTokenClients.clear(); driveTokenClientId = clientId; }
+  let driveTokenClient = driveTokenClients.get(scope);
+  if (!driveTokenClient) {
     driveTokenClient = window.google.accounts.oauth2.initTokenClient({
       client_id: clientId,
-      scope: DRIVE_SCOPE,
+      scope,
+      include_granted_scopes: true,
       callback: (resp) => { const p = driveTokenPending; driveTokenPending = null; if (p) p.onResponse(resp); },
       error_callback: (err) => { const p = driveTokenPending; driveTokenPending = null; if (p) p.onError(err); }
     });
+    driveTokenClients.set(scope, driveTokenClient);
   }
   return new Promise((resolve, reject) => {
     driveTokenPending = {
       onResponse: (resp) => {
         if (!resp || resp.error || !resp.access_token) { reject(new Error(resp && resp.error ? `Google sign-in: ${resp.error_description || resp.error}` : 'Google sign-in failed.')); return; }
+        const granted = String(resp.scope || scope).split(/\s+/);
+        if (extraScopes.some(sc => !granted.includes(sc))) { reject(new Error('Google did not grant the extra permission (untick nothing in the Google window, and add the scope on the consent screen — see Google_Drive_Setup.md).')); return; }
         const expiresAt = Date.now() + (Number(resp.expires_in) || 3600) * 1000;
-        try { sessionStorage.setItem(DRIVE_TOKEN_KEY, JSON.stringify({ token: resp.access_token, expiresAt, clientId })); } catch (_) {}
+        try { sessionStorage.setItem(DRIVE_TOKEN_KEY, JSON.stringify({ token: resp.access_token, expiresAt, clientId, scope: granted.join(' ') })); } catch (_) {}
         resolve(resp.access_token);
       },
       onError: (err) => reject(new Error(err && err.type === 'popup_closed' ? 'The Google window was closed — nothing was changed.' : 'Google sign-in could not open (allow pop-ups for this page).'))

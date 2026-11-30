@@ -5,12 +5,20 @@
  * Hovering (and, in view mode, clicking to pin) any `.note-bib-citation` chip —
  * the live edit-mode widget or the view/study-mode span — opens a floating dock
  * with the referenced Library entry's details. Delegated document-level listeners
- * are registered once (marker-guarded), so no per-block cleanup is required.
+ * are registered once per page (window flag), so no per-block cleanup is required.
  */
 
 import { FindLibraryEntryByKey, GetCitationStyle } from '../../../03_Library.js';
 import { escapeHtml } from '../../../02_Utils.js';
 import { formatCitationLabel } from '../../../Writing_Engine/BibTeX_Parser.js';
+
+// Extensions add a line to the dock (e.g. J_Paper_PDFs: 📄 open the paper):
+//   { html(entry) → string, onClick(event, entry) } — registered by the feature module.
+const citePreviewExtensions = [];
+export function RegisterCitePreviewExtension(ext) {
+  if (ext && !citePreviewExtensions.includes(ext)) citePreviewExtensions.push(ext);
+}
+let dockEntry = null;
 
 let dockEl = null;
 let hideTimer = null;
@@ -26,6 +34,9 @@ function ensureDock() {
     border: 1px solid var(--border, #2a2e40); background: var(--card, #1c1f2e);
     box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55); font-size: 12px;`;
   document.body.appendChild(dockEl);
+  dockEl.addEventListener('click', (e) => {
+    citePreviewExtensions.forEach(x => { try { if (dockEntry && typeof x.onClick === 'function') x.onClick(e, dockEntry); } catch (err) { console.warn(err); } });
+  });
 
   window.addEventListener('hashchange', hideCitePreview);
   document.addEventListener('scroll', () => {
@@ -91,6 +102,7 @@ function buildEntryHtml(entry, keysRaw) {
       ${authors ? `<div class="text-[11px] text-[var(--text-secondary)] mt-1">${escapeHtml(authors)}</div>` : ''}
       ${metaLine ? `<div class="text-[11px] text-[var(--text-secondary)] mt-0.5 italic">${escapeHtml(metaLine)}</div>` : ''}
       ${linkHtml ? `<div class="mt-2">${linkHtml}</div>` : ''}
+      ${citePreviewExtensions.map(x => { try { return typeof x.html === 'function' ? (x.html(entry) || '') : ''; } catch (_) { return ''; } }).join('')}
       ${abstractHtml}
     </div>`;
 }
@@ -105,6 +117,7 @@ function showDockFor(citationEl, pin) {
   const firstKey = keysRaw.split(/[\s,]+/)[0].trim();
   const entry = firstKey ? FindLibraryEntryByKey(firstKey) : null;
 
+  dockEntry = entry;
   dock.innerHTML = buildEntryHtml(entry, keysRaw || '(empty key)');
   dock.style.visibility = 'hidden';
   dock.style.display = 'block';
@@ -129,12 +142,12 @@ export function hideCitePreview() {
   if (dockEl) dockEl.style.display = 'none';
 }
 
-// --- Delegated listeners (registered once per document) ---
-if (typeof document !== 'undefined' && !document.getElementById('note-cite-preview-handler')) {
-  const marker = document.createElement('div');
-  marker.id = 'note-cite-preview-handler';
-  marker.style.display = 'none';
-  document.head.appendChild(marker);
+// --- Delegated listeners (registered once per page) ---
+// A window flag, not a DOM marker: Save copies the page's DOM into the saved TeXidian.html, so a
+// marker element came back at the next start and the listeners were never registered there.
+if (typeof document !== 'undefined' && !window.__TIX_CITE_PREVIEW_LISTENERS__) {
+  window.__TIX_CITE_PREVIEW_LISTENERS__ = true;
+  document.getElementById('note-cite-preview-handler')?.remove(); // left behind by older saves
 
   document.addEventListener('mouseover', (e) => {
     const citation = e.target.closest('.note-bib-citation');
