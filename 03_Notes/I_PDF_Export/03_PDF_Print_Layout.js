@@ -117,7 +117,7 @@ export async function PrepareNotePdf(noteId, opts = {}) {
   document.body.appendChild(root);
   RenderLaTeXEditor(body, noteId, false);
   // The reading view's sidebar / toolbar carry page-wide ids — drop them from the copy.
-  body.querySelectorAll('#notes-sidebar, .notes-sidebar-drawer, .notes-floating-toolbar, .notes-sidebar-overlay, .doc-header').forEach(el => el.remove());
+  body.querySelectorAll('#notes-sidebar, .notes-sidebar-drawer, .notes-floating-toolbar, .notes-sidebar-overlay, .doc-header, .tix-refs-gear, .tix-ref-actions, .tix-ref-edited, .tix-refs.is-hidden').forEach(el => el.remove());
   root.__editorBody = body;
   root.setAttribute('lang', 'en'); // hyphenation dictionary
   // Tag every block with its type so the print stylesheet can give each the LaTeX look.

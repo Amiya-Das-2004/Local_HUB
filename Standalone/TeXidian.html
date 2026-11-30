@@ -2554,6 +2554,9 @@ async function SaveAndDownloadApp() {
       '03_Notes/J_Paper_PDFs/06_Bib_Export.js',
       '03_Notes/J_Paper_PDFs/08_PDF_Viewer.js',
       '03_Notes/J_Paper_PDFs/07_Library_PDF_UI.js',
+      '03_Notes/K_References/01_Reference_Format.js',
+      '03_Notes/K_References/02_Reference_Settings.js',
+      '03_Notes/K_References/03_References_Section.js',
       '03_Notes/01_Header.js',
       '03_Notes/Notes.js'
     ];
@@ -4033,6 +4036,9 @@ const tabModuleFiles = [
   '03_Notes/J_Paper_PDFs/06_Bib_Export.js',
   '03_Notes/J_Paper_PDFs/08_PDF_Viewer.js',
   '03_Notes/J_Paper_PDFs/07_Library_PDF_UI.js',
+  '03_Notes/K_References/01_Reference_Format.js',
+  '03_Notes/K_References/02_Reference_Settings.js',
+  '03_Notes/K_References/03_References_Section.js',
   '03_Notes/01_Header.js',
   '03_Notes/Notes.js'
 ];
@@ -4675,6 +4681,8 @@ function sanitizeNote(n, idx = 0) {
     ...(n.equationNumbering !== undefined ? { equationNumbering: n.equationNumbering } : {}),
     ...(n.figureNumbering !== undefined ? { figureNumbering: n.figureNumbering } : {}),
     ...(n.showFigureCaptions !== undefined ? { showFigureCaptions: n.showFigureCaptions } : {}),
+    // Automatic References (K_References/): per-note settings overrides + edited reference texts
+    ...(n.references && typeof n.references === 'object' ? { references: n.references } : {}),
     logo: n.logo || null,
     macros: (n.macros && typeof n.macros === 'object') ? {
       equation: n.macros.equation || '',
@@ -4931,6 +4939,8 @@ function libraryFingerprints(state) {
   });
   map.set('style', String((state && state.citationStyle) || ''));
   try { map.set('paperFolders', JSON.stringify((state && state.vaultMeta && state.vaultMeta.paperFolders) || [])); } catch (_) {}
+  // Vault-wide display settings kept in vaultMeta (References defaults; callout styles)
+  try { map.set('referenceSettings', JSON.stringify((state && state.vaultMeta && state.vaultMeta.referenceSettings) || null)); } catch (_) {}
   return map;
 }
 
@@ -4940,6 +4950,11 @@ function countLibraryChanges() {
   now.forEach((fp, k) => { if (baselineLibraryMap.get(k) !== fp) n++; });
   baselineLibraryMap.forEach((_, k) => { if (!now.has(k)) n++; });
   return n;
+}
+
+// Note-level settings that are not blocks (References overrides / edits) — one change per note.
+function noteSettingsFingerprint(note) {
+  try { return JSON.stringify(note && note.references ? note.references : null); } catch (_) { return ''; }
 }
 
 function getBlockFingerprint(block) {
@@ -4977,6 +4992,7 @@ function CaptureNotesBaseline(state = NotesState) {
         folder: String(note.folder || ''),
         tagsString: (Array.isArray(note.tags) ? note.tags.slice().sort().join(',') : ''),
         description: String(note.description || ''),
+        settingsFp: noteSettingsFingerprint(note),
         blockIdsOrder: blockIds.join(',')
       });
     });
@@ -5020,6 +5036,7 @@ function CalculateNotesBlockChanges() {
           origMeta.folder !== String(note.folder || '') ||
           origMeta.tagsString !== currentTagsStr ||
           origMeta.description !== String(note.description || '') ||
+          origMeta.settingsFp !== noteSettingsFingerprint(note) ||
           origMeta.blockIdsOrder !== currentBlockIdsOrder
         ) {
           metadataChangesCount++;
@@ -7377,8 +7394,10 @@ function resolveCitationLabels(keysRaw) {
   const parts = keys.map(k => {
     const entry = FindLibraryEntryByKey(k);
     if (!entry) missing = true;
+    // Not in the library: "?" like LaTeX (the References list shows the key)
+    if (!entry) return '?';
     const num = citeMap.get(k.toLowerCase());
-    return formatCitationLabel(entry || { key: k }, style, num ?? null);
+    return formatCitationLabel(entry, style, num ?? null);
   });
   return { parts, missing };
 }
@@ -8044,6 +8063,35 @@ function parseAndRenderMathInText(rawText = '') {
  * 3. Injects razor-sharp vector checkboxes without OS raster blur in dark mode
  * 4. Restores compiled LaTeX math cleanly into the markup
  */
+/**
+ * Bare \cite{keys} outside $…$ / $$…$$ → $\cite{keys}$, so citations typed or pasted without
+ * math delimiters still render as badges (in-math \cite is the stored form; the editor wraps new
+ * ones as you type). Text inside math, and escaped \$, are left alone.
+ */
+function WrapBareCitations(text) {
+  const s = String(text || '');
+  if (!s.includes('\\cite')) return s;
+  let out = '';
+  let inMath = 0; // 0 none, 1 inline, 2 display
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '\\' && s[i + 1] === '$') { out += '\\$'; i++; continue; }
+    if (ch === '$') {
+      const dbl = s[i + 1] === '$';
+      if (inMath === 0) inMath = dbl ? 2 : 1;
+      else if ((inMath === 2 && dbl) || (inMath === 1 && !dbl)) inMath = 0;
+      out += dbl ? '$$' : '$';
+      if (dbl) i++;
+      continue;
+    }
+    if (inMath === 0 && s.startsWith('\\cite', i)) {
+      const m = /^\\cite[tp]?\*?(?:\[[^\]]*\])?\{[^}\n]*\}/.exec(s.slice(i));
+      if (m) { out += '$' + m[0] + '$'; i += m[0].length - 1; continue; }
+    }
+    out += ch;
+  }
+  return out;
+}
 function formatRichTextWithMath(rawText = '', options = {}) {
   if (!rawText || !rawText.trim()) return '';
   ensureKatexLoaded();
@@ -8052,8 +8100,8 @@ function formatRichTextWithMath(rawText = '', options = {}) {
   const allowBlockMath = options.allowBlockMath !== false;
   const noteContext = options.note || activeNoteContext;
 
-  // Resolve dual-theme colors (#Light|#Dark) to active theme hex
-  let processedText = resolveThemeColors(rawText);
+  // Resolve dual-theme colors (#Light|#Dark) to active theme hex; bare \cite{} → $\cite{}$
+  let processedText = WrapBareCitations(resolveThemeColors(rawText));
 
   // If block math is explicitly disallowed, convert $$...$$ to inline $...$
   if (!allowBlockMath) {
@@ -13307,6 +13355,12 @@ function renderBulletIcon(prefix) {
   return escapeHtml(clean);
 }
 const createLiveWidget = (type, raw, contentHtml = '', options = {}) => {
+  // A \cite{keys} typed (or stored) outside $…$ becomes the math token $\cite{keys}$: the
+  // widget keeps "$\cite{…}$" as its raw text, so the next save stores it wrapped (auto-$).
+  if (type === 'cite') {
+    type = 'math';
+    raw = `$${raw || `\\cite{${contentHtml || ''}}`}$`;
+  }
   const { isViewMode = false, allNotes = [], onCheckboxToggle = null, onExpand = null, onUpdate = null } = options;
   const span = document.createElement('span');
   const baseCursor = isViewMode ? '' : 'cursor-pointer';
@@ -14330,6 +14384,26 @@ const renumberSubsequentListItems = (startLineEl) => {
     break;
   }
 };
+
+
+// Number of unescaped $ in `s` (odd = the end of `s` is inside $…$ math).
+const countMathDollars = (s) => (String(s).match(/(?<!\\)\$/g) || []).length;
+
+/**
+ * \cite{keys} completed while inside $…$: typing "\" opens "$\|$", so "\cite{key}" usually ends up
+ * alone in its own math wrapper. Then the whole "$\cite{key}$" (plus spaces typed before the
+ * closing $) is the token. Returns { start, end, raw } or null; skip:true when the cite is part of
+ * a longer formula (the math token handles it).
+ */
+const resolveCiteInMath = (text, tokenStart, tokenEnd) => {
+  if (countMathDollars(text.substring(0, tokenStart)) % 2 === 0) return null; // outside math
+  const before = text.substring(0, tokenStart);
+  const afterM = /^\s*\$/.exec(text.substring(tokenEnd));
+  if (before.endsWith('$') && !before.endsWith('\\$') && afterM) {
+    return { start: tokenStart - 1, end: tokenEnd + afterM[0].length, raw: '$' + text.substring(tokenStart, tokenEnd) + '$' };
+  }
+  return { skip: true };
+};
 const checkAutoCollapseTokensNearCaret = ({ editModeOptions, hideKatexPill, triggerUpdate }) => {
   const sel = window.getSelection();
   if (!sel || sel.rangeCount === 0) return;
@@ -14369,8 +14443,21 @@ const checkAutoCollapseTokensNearCaret = ({ editModeOptions, hideKatexPill, trig
       const tokenIdx = textBeforeCaret.lastIndexOf(fullToken);
       if (tokenIdx === -1) continue;
 
-      const beforeText = text.substring(0, tokenIdx);
-      const afterText = text.substring(tokenIdx + fullToken.length);
+      let beforeText = text.substring(0, tokenIdx);
+      let afterText = text.substring(tokenIdx + fullToken.length);
+      let widgetRaw = fullToken;
+
+      // A cite inside math: collapse its own $…$ wrapper as math, or leave it to the formula
+      if (p.type === 'cite') {
+        const inMath = resolveCiteInMath(text, tokenIdx, tokenIdx + fullToken.length);
+        if (inMath && inMath.skip) continue;
+        if (inMath) {
+          beforeText = text.substring(0, inMath.start);
+          afterText = text.substring(inMath.end);
+          if (!afterText.startsWith(' ')) afterText = ' ' + afterText;
+          widgetRaw = inMath.raw;
+        }
+      }
 
       let contentVal = '';
       let widgetType = p.type;
@@ -14389,7 +14476,9 @@ const checkAutoCollapseTokensNearCaret = ({ editModeOptions, hideKatexPill, trig
       else if (p.type === 'eq') contentVal = match[2] || fullToken.slice(5, -1);
       else if (p.type === 'wikilink') contentVal = match[2] || fullToken.slice(2, -2);
 
-      const widget = createLiveWidget(widgetType, fullToken, contentVal, editModeOptions);
+      const widget = widgetRaw !== fullToken
+        ? createLiveWidget('math', widgetRaw, '', editModeOptions)
+        : createLiveWidget(widgetType, fullToken, contentVal, editModeOptions);
       const afterNode = document.createTextNode(afterText);
       const parent = node.parentNode;
 
@@ -14728,12 +14817,15 @@ const tryCollapseTokenAtCaretOnEnter = ({ node, offset, editModeOptions, hideKat
     }
   }
 
-  // 8b. Bibliography Citation \cite{key1,key2}
+  // 8b. Bibliography Citation \cite{key1,key2} (inside its own $…$ → that math token)
   const citeRegex = /\\cite\{([^}]*)\}/g;
   while ((m = citeRegex.exec(text)) !== null) {
     const start = m.index;
     const end = start + m[0].length;
     if (offset > start && offset <= end) {
+      const inMath = resolveCiteInMath(text, start, end);
+      if (inMath && inMath.skip) continue;
+      if (inMath) return collapseTokenAndInsertSpace(inMath.start, inMath.end, 'math', inMath.raw, '');
       return collapseTokenAndInsertSpace(start, end, 'cite', m[0], m[1]);
     }
   }
@@ -16230,8 +16322,10 @@ function acceptActive(liveSurface, editModeOptions, hideKatexPill, triggerUpdate
 
   const { node, text, offset, matchStart } = ctx;
   const replacement = `\\cite{${ctx.priorKeys ? ctx.priorKeys + ', ' : ''}${entry.key}}`;
+  // Typing "{" auto-closes it: consume that "}" instead of leaving "\cite{key}}"
+  const rest = ctx.hadBrace && text[offset] === '}' ? text.substring(offset + 1) : text.substring(offset);
 
-  node.nodeValue = text.substring(0, matchStart) + replacement + text.substring(offset);
+  node.nodeValue = text.substring(0, matchStart) + replacement + rest;
 
   // Caret after the closing brace so the collapse routine can see the finished token
   const sel = window.getSelection();
@@ -16361,6 +16455,7 @@ function handleCiteAutocompleteKeydown(e, liveSurface, editModeOptions, hideKate
 
 
 
+
 // Extensions add a line to the dock (e.g. J_Paper_PDFs: 📄 open the paper):
 //   { html(entry) → string, onClick(event, entry) } — registered by the feature module.
 const citePreviewExtensions = [];
@@ -16445,7 +16540,7 @@ function buildEntryHtml(entry, keysRaw) {
       <div class="flex items-center gap-2 flex-wrap mb-1.5">
         <code class="text-xs font-bold text-purple-400">${escapeHtml(entry.key)}</code>
         <span class="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-400 border border-purple-500/30 uppercase">${escapeHtml(entry.type || 'misc')}</span>
-        <span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-400 border border-sky-500/30" title="Rendered with the current style">[${escapeHtml(formatCitationLabel(entry, GetCitationStyle(), null))}]</span>
+        <span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-400 border border-sky-500/30" title="Rendered with the current style">[${escapeHtml(formatCitationLabel(entry, GetCitationStyle(), getActiveCitationMap().get(String(entry.key || '').toLowerCase()) ?? null))}]</span>
       </div>
       <div class="text-sm font-semibold text-[var(--text)] leading-snug">${escapeHtml(bibDisplayText(entry.title) || '(no title)')}</div>
       ${authors ? `<div class="text-[11px] text-[var(--text-secondary)] mt-1">${escapeHtml(authors)}</div>` : ''}
@@ -24644,6 +24739,10 @@ function RenderLaTeXEditor(container, noteId, isEditMode = true) {
   const blocksContainer = document.createElement('div');
   blocksContainer.className = 'space-y-0.5';
   paper.appendChild(blocksContainer);
+  // Automatic References (K_References/) — after the last block, rebuilt from the citations
+  const refsContainer = document.createElement('div');
+  refsContainer.setAttribute('data-refs-container', '');
+  paper.appendChild(refsContainer);
   // Multi-block selection (Shift/Ctrl/Cmd+click) — E_Note_Ops/06_Block_Selection.js
   if (isEditMode) AttachBlockSelection(blocksContainer);
 
@@ -24906,7 +25005,7 @@ function RenderLaTeXEditor(container, noteId, isEditMode = true) {
     const eqResult = computeEquationNumbers(blocks, note.equationNumbering);
     activeEqMap = eqResult.eqMap;
     setActiveEquationTagMap(eqResult.tagMap);
-    setActiveCitationMap(computeCitationNumbers(blocks));
+    setActiveCitationMap(ComputeNoteCitationMap(note));
 
     const newBlockEl = createConfiguredBlockItem(block, idx, isEditing, prefixMap, figureMap);
     // Parent-based replace: the element may live inside a wrap-row container, not directly in blocksContainer
@@ -24993,6 +25092,23 @@ function RenderLaTeXEditor(container, noteId, isEditMode = true) {
     refreshSidebar();
   }
 
+  // The References section; in-text numbers follow its order (numeric style).
+  function drawReferences() {
+    RenderNoteReferences(refsContainer, note, {
+      isEditMode,
+      onNumbersChange: () => { bumpKatexMacroVersion(); renderBlocks(); },
+      onStyleChange: () => { bumpKatexMacroVersion(); renderBlocks(); refreshSidebar(); },
+      onTypingRefresh: () => {
+        const map = ComputeNoteCitationMap(note);
+        // KaTeX output is cached with the badge text baked in: new numbers need a fresh cache
+        if (JSON.stringify([...map]) !== refsContainer.__refsMapSig) bumpKatexMacroVersion();
+        refsContainer.__refsMapSig = JSON.stringify([...map]);
+        setActiveCitationMap(map);
+      }
+    });
+    refsContainer.__refsMapSig = JSON.stringify([...ComputeNoteCitationMap(note)]);
+  }
+
   function renderBlocks() {
     blocksContainer.querySelectorAll('.notes-block-item').forEach(el => {
       if (typeof el.__blockCleanup === 'function') {
@@ -25014,7 +25130,8 @@ function RenderLaTeXEditor(container, noteId, isEditMode = true) {
     const eqResult = computeEquationNumbers(blocks, note.equationNumbering);
     activeEqMap = eqResult.eqMap;
     setActiveEquationTagMap(eqResult.tagMap);
-    setActiveCitationMap(computeCitationNumbers(blocks));
+    setActiveCitationMap(ComputeNoteCitationMap(note));
+    drawReferences();
 
     // Render Picking Banner if active
     if (pickerState) {
@@ -31848,7 +31965,7 @@ async function AddImageBlock(noteRef, source, opts = {}) {
  * window.SaveNotesState, window.initNotesApp, window.GetNotesUnsavedChangesCount.
  * Reference for skill authors: 03_Notes/G_Automation/TeXidian_API.md
  */
-const TEXIDIAN_API_VERSION = 2;
+const TEXIDIAN_API_VERSION = 3;
 
 // ---- BibTeX entries ↔ PDFs (J_Paper_PDFs/) ------------------------------------
 function bibEntryByKey(key) {
@@ -31938,7 +32055,17 @@ const TeXidianAPI = Object.freeze({
    * Opens the paper. No view: new tab, Drive → local → DOI → URL (v2 behaviour). view 'beside' |
    * 'window' | 'tab' | 'download': the in-app PDF viewer (falls back to the DOI / link).
    */
-  openBibPdf: (key, view) => (view ? OpenPdfViewer(bibEntryByKey(key), view) : OpenEntryPaper(bibEntryByKey(key)))
+  openBibPdf: (key, view) => (view ? OpenPdfViewer(bibEntryByKey(key), view) : OpenEntryPaper(bibEntryByKey(key))),
+
+  // ---- automatic References (version 3) — all unsaved until Save; call rerender() to redraw
+  /** [{ key, label, number, inLibrary, text, edited, doi, url }] in list order (only cited papers). */
+  getReferences: (noteRef) => GetNoteReferences(ResolveApiNote(noteRef)),
+  /** Effective settings { enabled, heading, sort, fontSize, spacing, showDoi, showUrl, showPdf }; no note = vault defaults. */
+  getReferenceSettings: (noteRef) => (noteRef === undefined || noteRef === null ? GetGlobalReferenceSettings() : GetNoteReferenceSettings(ResolveApiNote(noteRef))),
+  /** Patch the vault defaults, or (with a note) that note's overrides (null removes an override). */
+  setReferenceSettings: (patch, noteRef) => (noteRef === undefined || noteRef === null ? SetGlobalReferenceSettings(patch) : SetNoteReferenceOverrides(ResolveApiNote(noteRef), patch)),
+  /** Per-note text of one reference (*italic* markup); text null → back to the generated text. */
+  editReference: (noteRef, key, text) => { const n = ResolveApiNote(noteRef); if (text === null || text === undefined) ResetReferenceEdit(n, key); else SetReferenceEdit(n, key, text); return GetNoteReferences(n).find(r => r.key.toLowerCase() === String(key).toLowerCase()) || null; }
 });
 
 if (typeof window !== 'undefined') window.TeXidianAPI = TeXidianAPI;
@@ -33319,7 +33446,7 @@ async function PrepareNotePdf(noteId, opts = {}) {
   document.body.appendChild(root);
   RenderLaTeXEditor(body, noteId, false);
   // The reading view's sidebar / toolbar carry page-wide ids — drop them from the copy.
-  body.querySelectorAll('#notes-sidebar, .notes-sidebar-drawer, .notes-floating-toolbar, .notes-sidebar-overlay, .doc-header').forEach(el => el.remove());
+  body.querySelectorAll('#notes-sidebar, .notes-sidebar-drawer, .notes-floating-toolbar, .notes-sidebar-overlay, .doc-header, .tix-refs-gear, .tix-ref-actions, .tix-ref-edited, .tix-refs.is-hidden').forEach(el => el.remove());
   root.__editorBody = body;
   root.setAttribute('lang', 'en'); // hyphenation dictionary
   // Tag every block with its type so the print stylesheet can give each the LaTeX look.
@@ -34813,6 +34940,770 @@ async function ShowFindPdfsDialog(ctx, { searchDrive = false } = {}) {
     });
   });
 }
+
+
+/* --- 03_Notes/K_References/01_Reference_Format.js --- */
+/**
+ * 03_Notes/K_References/01_Reference_Format.js
+ * The note's reference list as data (no DOM): which library entries the note cites, in which
+ * order, with which number, and each reference's text.
+ *
+ * One citation style drives both the in-text badges and the list (NotesState.citationStyle):
+ *   numeric                  → IEEE-like, in cited order: [1] A. Ask and S. Forest, "Title," Journal, 2018.
+ *   authoryear / authortitle → APA-like, alphabetical:   Ask, A., & Forest, S. (2018). Title. Journal.
+ * `sort` ('style' | 'cited' | 'alpha') can override the order; numeric numbers always follow the
+ * list order, so the badges in the text and the list agree.
+ *
+ * Reference text uses a tiny markup: *italic* (journal / book titles). The same markup is what a
+ * per-note edit stores (02_Reference_Settings.js), so generated and edited text render the same way.
+ * Keys that are not in the library get no number: "[?]" in the text, "key — not in the library".
+ */
+
+
+
+// Block types whose strings never hold citations (code listings, TikZ source, raw SVG).
+const REF_SKIP_BLOCK_TYPES = new Set(['code', 'tikz']);
+const REF_SKIP_KEYS = new Set(['svg', 'src', 'id', 'type', 'members', 'rows', 'assetHash']);
+const REF_CITE_RE = /\\cite[tp]?\*?(?:\[[^\]]*\])?\{([^}]*)\}/g;
+
+/** Every string of a block, in field order (callout title before content, table cells, captions). */
+function refsBlockStrings(block, out = []) {
+  const walk = (v, key) => {
+    if (key && REF_SKIP_KEYS.has(key)) return;
+    if (typeof v === 'string') { if (v.includes('\\cite')) out.push(v); return; }
+    if (Array.isArray(v)) { v.forEach(x => walk(x, '')); return; }
+    if (v && typeof v === 'object') Object.keys(v).forEach(k => { if (!k.startsWith('_')) walk(v[k], k); });
+  };
+  if (block && typeof block === 'object' && !REF_SKIP_BLOCK_TYPES.has(block.type)) {
+    // Callouts: the title comes first on screen
+    if (typeof block.title === 'string') walk(block.title, '');
+    Object.keys(block).forEach(k => { if (k !== 'title' && !k.startsWith('_')) walk(block[k], k); });
+  }
+  return out;
+}
+
+/**
+ * Cited keys in reading order (first appearance), lower case, with the spelling first used.
+ * @returns {Array<{ key: string, raw: string }>}
+ */
+function CollectNoteCitations(blocks = []) {
+  const seen = new Map();
+  (blocks || []).forEach(block => {
+    refsBlockStrings(block).forEach(text => {
+      let m;
+      REF_CITE_RE.lastIndex = 0;
+      while ((m = REF_CITE_RE.exec(text)) !== null) {
+        m[1].split(',').map(k => k.trim()).filter(Boolean).forEach(raw => {
+          const key = raw.toLowerCase();
+          if (!seen.has(key)) seen.set(key, { key, raw });
+        });
+      }
+    });
+  });
+  return Array.from(seen.values());
+}
+
+// ---- names ---------------------------------------------------------------------
+
+/** "Last, First" / "First Last" / "{Org Name}" → { last, first, org } (TeX cleaned). */
+function refsSplitName(raw) {
+  const s = String(raw || '').trim();
+  if (/^\{.*\}$/.test(s)) return { last: bibDisplayText(s), first: '', org: true };
+  const clean = bibDisplayText(s);
+  if (clean.includes(',')) {
+    const [last, ...rest] = clean.split(',');
+    return { last: last.trim(), first: rest.join(',').trim(), org: false };
+  }
+  const parts = clean.split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) return { last: clean, first: '', org: false };
+  // von / van / de particles stay with the surname
+  let i = parts.length - 1;
+  while (i > 0 && /^(von|van|der|de|da|del|di|du|la|le|ter|ten)$/i.test(parts[i - 1])) i--;
+  return { last: parts.slice(i).join(' '), first: parts.slice(0, i).join(' '), org: false };
+}
+
+function refsInitials(first) {
+  return String(first || '').split(/\s+/).filter(Boolean).map(w =>
+    w.split('-').map(p => (/^[A-Za-zÀ-ÿ]/.test(p) ? p[0].toUpperCase() + '.' : p)).join('-')
+  ).join(' ');
+}
+
+/** Authors (or editors) as [{ last, first, org }], plus whether the list ended with "and others". */
+function ReferenceAuthors(entry) {
+  const src = String((entry && (entry.author || entry.editor)) || '').trim();
+  if (!src) return { names: [], others: false };
+  const parts = src.split(/\s+and\s+/i).map(p => p.trim()).filter(Boolean);
+  const others = parts.length > 0 && /^others$/i.test(parts[parts.length - 1]);
+  return { names: (others ? parts.slice(0, -1) : parts).map(refsSplitName), others };
+}
+
+function refsIeeeAuthors(entry) {
+  const { names, others } = ReferenceAuthors(entry);
+  const list = names.map(n => (n.org || !n.first ? n.last : `${refsInitials(n.first)} ${n.last}`));
+  if (!list.length) return '';
+  if (others || list.length > 6) return `${list[0]} *et al.*`;
+  if (list.length === 1) return list[0];
+  if (list.length === 2) return `${list[0]} and ${list[1]}`;
+  return `${list.slice(0, -1).join(', ')}, and ${list[list.length - 1]}`;
+}
+
+function refsApaAuthors(entry) {
+  const { names, others } = ReferenceAuthors(entry);
+  const list = names.map(n => (n.org || !n.first ? n.last : `${n.last}, ${refsInitials(n.first)}`));
+  if (!list.length) return '';
+  if (others) return `${list.join(', ')}, et al.`;
+  if (list.length === 1) return list[0];
+  if (list.length > 20) return `${list.slice(0, 19).join(', ')}, … ${list[list.length - 1]}`;
+  return `${list.slice(0, -1).join(', ')}, & ${list[list.length - 1]}`;
+}
+
+/** Sort key: first author's surname, year, title. */
+function refsSortKey(entry, fallbackKey) {
+  const { names } = ReferenceAuthors(entry || {});
+  const first = names[0] ? names[0].last : (bibDisplayText(entry && entry.title) || fallbackKey);
+  return `${first} ${(entry && entry.year) || ''} ${bibDisplayText(entry && entry.title)}`
+    .normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+}
+
+// ---- one reference -------------------------------------------------------------
+
+function refsDoi(entry) {
+  return String((entry && entry.doi) || '').trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i, '');
+}
+function refsUrl(entry) {
+  const u = String((entry && entry.url) || '').trim();
+  return /^https?:\/\//i.test(u) ? u : '';
+}
+function refsPages(entry) {
+  return bibDisplayText(entry && entry.pages).replace(/\s*-+\s*/g, '–');
+}
+function refsEndDot(s) {
+  return /[.?!]$/.test(s) ? s : s + '.';
+}
+const refsIsBook = (e) => /^(book|inbook|booklet|manual|phdthesis|mastersthesis|techreport)$/i.test(String(e.type || e.entryType || ''));
+const refsIsInProc = (e) => /^(inproceedings|conference|incollection)$/i.test(String(e.type || e.entryType || '')) || (!e.journal && e.booktitle);
+
+/** IEEE-like text (without the [n] label, DOI or URL). */
+function FormatReferenceIEEE(entry) {
+  const authors = refsIeeeAuthors(entry);
+  const title = bibDisplayText(entry.title);
+  const year = String(entry.year || '').trim();
+  if (refsIsBook(entry)) {
+    const pub = bibDisplayText(entry.publisher || entry.school || entry.institution);
+    const place = bibDisplayText(entry.address);
+    const head = [authors, title ? `*${title}*` : ''].filter(Boolean).join(', ');
+    const tail = [entry.edition ? `${bibDisplayText(entry.edition)} ed` : '', place && pub ? `${place}: ${pub}` : pub, year].filter(Boolean).join(', ');
+    return refsEndDot([head, tail].filter(Boolean).join('. '));
+  }
+  const venue = bibDisplayText(entry.journal || entry.booktitle || entry.howpublished);
+  const seq = [];
+  if (venue) seq.push(refsIsInProc(entry) && !entry.journal ? `in *${venue}*` : `*${venue}*`);
+  if (entry.volume) seq.push(`vol. ${bibDisplayText(entry.volume)}`);
+  if (entry.number) seq.push(`no. ${bibDisplayText(entry.number)}`);
+  const pages = refsPages(entry);
+  if (pages) seq.push(/[–,]/.test(pages) ? `pp. ${pages}` : `p. ${pages}`);
+  if (year) seq.push(year);
+  // A. Ask and S. Forest, "Title," Journal, vol. 1, pp. 2–3, 2018.
+  const head = title ? `${authors ? authors + ', ' : ''}"${title}${seq.length ? ',' : ''}"` : authors;
+  return refsEndDot([head, seq.join(', ')].filter(Boolean).join(head && !title && seq.length ? ', ' : ' '));
+}
+
+/** APA-like text (without DOI or URL). */
+function FormatReferenceAPA(entry) {
+  const authors = refsApaAuthors(entry);
+  const year = entry.year ? `(${entry.year}).` : '(n.d.).';
+  const title = bibDisplayText(entry.title);
+  // Ask, A., & Forest, S. (2018). Title. Journal, 30(2), 1–20.   — no authors: Title. (2018). …
+  const lead = authors ? [`${refsEndDot(authors)} ${year}`, title ? refsEndDot(title) : ''] : [title ? refsEndDot(title) : '', year];
+  if (refsIsBook(entry)) {
+    const pub = bibDisplayText(entry.publisher || entry.school || entry.institution);
+    if (authors && title) lead[1] = `*${title}*.`.replace(/([.?!])\*\.$/, '$1*');
+    else if (title) lead[0] = `*${title}*.`.replace(/([.?!])\*\.$/, '$1*');
+    return [...lead, pub ? refsEndDot(pub) : ''].filter(Boolean).join(' ');
+  }
+  const venue = bibDisplayText(entry.journal || entry.booktitle || entry.howpublished);
+  let src = '';
+  if (venue) {
+    src = refsIsInProc(entry) && !entry.journal ? `In *${venue}*` : `*${venue}*`;
+    if (entry.volume) src += `, *${bibDisplayText(entry.volume)}*`;
+    if (entry.number) src += `(${bibDisplayText(entry.number)})`;
+    const pages = refsPages(entry);
+    if (pages) src += `, ${pages}`;
+    src = refsEndDot(src);
+  }
+  return [...lead, src].filter(Boolean).join(' ');
+}
+
+// The library record keeps a few fields (journal doubles as booktitle / publisher); its `raw`
+// BibTeX has them all. Full entry = fields parsed from raw, then the record's own values on top.
+const refsFullCache = new Map();
+function FullReferenceEntry(entry) {
+  if (!entry) return null;
+  const raw = String(entry.raw || '');
+  const ck = entry.key + '\u0000' + raw;
+  let fields = refsFullCache.get(ck);
+  if (!fields) {
+    fields = {};
+    try {
+      const all = raw ? parseBibtex(raw) : [];
+      const hit = all.find(p => String(p.key || '').toLowerCase() === String(entry.key || '').toLowerCase()) || (all.length === 1 ? all[0] : null);
+      if (hit) fields = { ...(hit.fields || {}), type: hit.type };
+    } catch (_) { fields = {}; }
+    if (refsFullCache.size > 500) refsFullCache.clear();
+    refsFullCache.set(ck, fields);
+  }
+  const out = { ...fields };
+  ['key', 'type', 'title', 'author', 'year', 'volume', 'pages', 'doi', 'url'].forEach(k => { if (entry[k]) out[k] = entry[k]; });
+  // record.journal may be a booktitle or publisher: only use it when raw had none of the three
+  if (!out.journal && !out.booktitle && !out.publisher && entry.journal) out.journal = entry.journal;
+  return out;
+}
+
+/** *italic* markup → safe HTML. */
+function ReferenceMarkupToHtml(text) {
+  return escapeHtml(String(text || '')).replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+}
+
+/** *italic* markup → plain text. */
+function ReferenceMarkupToText(text) {
+  return String(text || '').replace(/\*([^*\n]+)\*/g, '$1');
+}
+
+/**
+ * The reference list of a note.
+ * @param {Array} blocks note blocks
+ * @param {{ style: string, sort: 'style'|'cited'|'alpha', edits?: Object }} opts
+ * @returns {Array<{ key, raw, entry, label, number, text, generated, edited, doi, url }>}
+ *   entry null = not in the library (label '?', no number).
+ */
+function BuildReferenceList(blocks, { style = 'numeric', sort = 'style', edits = {} } = {}) {
+  const cited = CollectNoteCitations(blocks);
+  const numeric = style === 'numeric';
+  const order = sort === 'style' ? (numeric ? 'cited' : 'alpha') : sort;
+  const items = cited.map((c, i) => {
+    const entry = FindLibraryEntryByKey(c.raw) || null;
+    const full = entry ? FullReferenceEntry(entry) : null;
+    const generated = full ? (numeric ? FormatReferenceIEEE(full) : FormatReferenceAPA(full)) : '';
+    const edit = entry && edits && typeof edits[c.key] === 'string' ? edits[c.key] : null;
+    return {
+      key: c.key, raw: entry ? entry.key : c.raw, entry, cited: i,
+      generated, text: edit !== null ? edit : generated, edited: edit !== null,
+      doi: full ? refsDoi(full) : '', url: full ? refsUrl(full) : ''
+    };
+  });
+  const known = items.filter(x => x.entry);
+  const unknown = items.filter(x => !x.entry);
+  if (order === 'alpha') known.sort((a, b) => refsSortKey(FullReferenceEntry(a.entry), a.key).localeCompare(refsSortKey(FullReferenceEntry(b.entry), b.key)) || a.cited - b.cited);
+  known.forEach((x, i) => { x.number = i + 1; x.label = numeric ? String(i + 1) : ''; });
+  unknown.forEach(x => { x.number = null; x.label = '?'; });
+  return known.concat(unknown);
+}
+
+/** lower-case key → number, for the in-text [n] badges (known keys only). */
+function ReferenceNumberMap(list) {
+  const map = new Map();
+  (list || []).forEach(x => { if (x.number) map.set(x.key, x.number); });
+  return map;
+}
+
+
+/* --- 03_Notes/K_References/02_Reference_Settings.js --- */
+/**
+ * 03_Notes/K_References/02_Reference_Settings.js
+ * Settings of the automatic References section, and per-note reference edits.
+ *
+ *   global default : NotesState.vaultMeta.referenceSettings  (saved in the notes file / Diary.json)
+ *   per-note       : note.references = { settings: { …only the overridden fields }, edits: { key: text } }
+ *
+ * The citation style itself is NotesState.citationStyle (one style drives the in-text badges and
+ * the list). Every change goes through SaveNotesState → it is an unsaved change until Save.
+ * Edits are kept per cite key even while the note no longer cites it, so a reference that is
+ * cited again comes back with its edited text.
+ */
+const REFERENCE_DEFAULTS = Object.freeze({
+  enabled: true,
+  heading: 'References',
+  sort: 'style',        // 'style' (numeric → cited order, author styles → alphabetical) | 'cited' | 'alpha'
+  fontSize: 'small',    // 'small' | 'normal' | 'large'
+  spacing: 'normal',    // 'compact' | 'normal' | 'relaxed'
+  showDoi: true,
+  showUrl: true,
+  showPdf: true
+});
+
+const REF_FIELD_CHECK = {
+  enabled: v => typeof v === 'boolean',
+  heading: v => typeof v === 'string' && v.length <= 80,
+  sort: v => ['style', 'cited', 'alpha'].includes(v),
+  fontSize: v => ['small', 'normal', 'large'].includes(v),
+  spacing: v => ['compact', 'normal', 'relaxed'].includes(v),
+  showDoi: v => typeof v === 'boolean',
+  showUrl: v => typeof v === 'boolean',
+  showPdf: v => typeof v === 'boolean'
+};
+
+function refsCleanSettings(obj) {
+  const out = {};
+  if (!obj || typeof obj !== 'object') return out;
+  Object.keys(REF_FIELD_CHECK).forEach(k => { if (k in obj && REF_FIELD_CHECK[k](obj[k])) out[k] = obj[k]; });
+  return out;
+}
+
+/** The vault-wide defaults (built-in defaults + vaultMeta.referenceSettings). */
+function GetGlobalReferenceSettings() {
+  const saved = NotesState.vaultMeta && NotesState.vaultMeta.referenceSettings;
+  return { ...REFERENCE_DEFAULTS, ...refsCleanSettings(saved) };
+}
+
+/** Changes vault-wide defaults (patch); fields equal to the built-in default are not stored. */
+function SetGlobalReferenceSettings(patch) {
+  if (!NotesState.vaultMeta || typeof NotesState.vaultMeta !== 'object') NotesState.vaultMeta = {};
+  const next = { ...GetGlobalReferenceSettings(), ...refsCleanSettings(patch) };
+  const stored = {};
+  Object.keys(REFERENCE_DEFAULTS).forEach(k => { if (next[k] !== REFERENCE_DEFAULTS[k]) stored[k] = next[k]; });
+  if (Object.keys(stored).length) NotesState.vaultMeta.referenceSettings = stored;
+  else delete NotesState.vaultMeta.referenceSettings;
+  SaveNotesState();
+  return GetGlobalReferenceSettings();
+}
+
+function refsNoteRecord(note, create) {
+  if (!note) return null;
+  if (!note.references || typeof note.references !== 'object') {
+    if (!create) return null;
+    note.references = {};
+  }
+  return note.references;
+}
+
+/** Drops empty parts so a note without overrides or edits carries no `references` field. */
+function refsTidy(note) {
+  const r = note && note.references;
+  if (!r) return;
+  if (r.settings && !Object.keys(r.settings).length) delete r.settings;
+  if (r.edits && !Object.keys(r.edits).length) delete r.edits;
+  if (!Object.keys(r).length) delete note.references;
+}
+
+/** The fields this note overrides. */
+function GetNoteReferenceOverrides(note) {
+  const r = refsNoteRecord(note, false);
+  return refsCleanSettings(r && r.settings);
+}
+
+/** Effective settings for a note: global defaults + the note's overrides. */
+function GetNoteReferenceSettings(note) {
+  return { ...GetGlobalReferenceSettings(), ...GetNoteReferenceOverrides(note) };
+}
+
+/** Overrides fields for this note only (patch). A value of null removes that override. */
+function SetNoteReferenceOverrides(note, patch) {
+  if (!note || !patch) return GetNoteReferenceSettings(note);
+  const r = refsNoteRecord(note, true);
+  const cur = refsCleanSettings(r.settings);
+  Object.keys(patch).forEach(k => {
+    if (patch[k] === null) delete cur[k];
+    else if (REF_FIELD_CHECK[k] && REF_FIELD_CHECK[k](patch[k])) cur[k] = patch[k];
+  });
+  r.settings = cur;
+  refsTidy(note);
+  SaveNotesState();
+  return GetNoteReferenceSettings(note);
+}
+
+/** Removes every override of this note (it follows the global defaults again). */
+function ClearNoteReferenceOverrides(note) {
+  const r = refsNoteRecord(note, false);
+  if (r) { delete r.settings; refsTidy(note); SaveNotesState(); }
+}
+
+/** { lowerKey: text } — the note's edited reference texts. */
+function GetReferenceEdits(note) {
+  const r = refsNoteRecord(note, false);
+  return (r && r.edits && typeof r.edits === 'object') ? r.edits : {};
+}
+
+/** Stores an edited text for one cite key in this note (markup: *italic*). */
+function SetReferenceEdit(note, key, text) {
+  const k = String(key || '').trim().toLowerCase();
+  if (!note || !k) return;
+  const r = refsNoteRecord(note, true);
+  r.edits = { ...(r.edits || {}), [k]: String(text || '').trim() };
+  SaveNotesState();
+}
+
+/** Back to the generated text. */
+function ResetReferenceEdit(note, key) {
+  const k = String(key || '').trim().toLowerCase();
+  const r = refsNoteRecord(note, false);
+  if (!r || !r.edits || !(k in r.edits)) return;
+  const next = { ...r.edits };
+  delete next[k];
+  r.edits = next;
+  refsTidy(note);
+  SaveNotesState();
+}
+
+
+/* --- 03_Notes/K_References/03_References_Section.js --- */
+/**
+ * 03_Notes/K_References/03_References_Section.js
+ * The automatic "References" section drawn after the last block of a note (edit, study and the
+ * PDF export, which draws the study view). It is not a block: it is rebuilt from the note's
+ * citations on every render and while typing, and lists only papers the note cites.
+ *
+ *   each reference : [n] (numeric) · text · DOI / URL links · PDF ▾ (beside / window / tab /
+ *                    download) · in edit mode Edit / Reset (per-note text, "edited" mark)
+ *   unknown keys   : "[?] key — not in the library"
+ *   ⚙ settings     : scope All notes (vault default, vaultMeta.referenceSettings) or This note
+ *                    (note.references.settings); heading, style (vault-wide citation style),
+ *                    order, font size, spacing, DOI / URL / PDF on or off
+ *   cite popup     : "Go to reference" (RegisterCitePreviewExtension)
+ */
+
+
+
+
+
+
+
+
+let refsLocalFolderConnected = false;
+let refsLocalChecked = false;
+
+if (typeof document !== 'undefined' && !document.getElementById('note-references-styles')) {
+  const style = document.createElement('style');
+  style.id = 'note-references-styles';
+  style.textContent = `
+    .tix-refs { margin-top: 2.2em; padding-top: 1em; border-top: 1px solid var(--border, #2a2e40); }
+    .tix-refs-head { display: flex; align-items: center; gap: 8px; margin-bottom: .6em; }
+    .tix-refs-title { flex: 1; margin: 0; font-size: 1.35em; font-weight: 700; color: var(--text, #e8eaf2); line-height: 1.3; }
+    .tix-refs.is-hidden .tix-refs-title { font-size: .85em; font-weight: 600; color: var(--text-dim, #6b7088); font-style: italic; }
+    .tix-refs-gear { width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px;
+      border: 1px solid transparent; background: transparent; color: var(--text-dim, #6b7088); cursor: pointer; }
+    .tix-refs-gear:hover { color: var(--text, #e8eaf2); border-color: var(--border, #2a2e40); background: var(--surface-hover, rgba(255,255,255,.05)); }
+    .tix-refs-list { list-style: none; margin: 0; padding: 0; color: var(--text, #e8eaf2); }
+    .tix-refs.fs-small .tix-refs-list { font-size: .88em; }
+    .tix-refs.fs-normal .tix-refs-list { font-size: 1em; }
+    .tix-refs.fs-large .tix-refs-list { font-size: 1.08em; }
+    .tix-ref { position: relative; border-radius: 8px; padding: 2px 6px; margin: 0 -6px; line-height: 1.55; transition: background .4s; }
+    .tix-refs.sp-compact .tix-ref { margin-bottom: .2em; }
+    .tix-refs.sp-normal .tix-ref { margin-bottom: .5em; }
+    .tix-refs.sp-relaxed .tix-ref { margin-bottom: .9em; line-height: 1.7; }
+    .tix-refs.is-numeric .tix-ref { display: grid; grid-template-columns: 2.6em 1fr; column-gap: .3em; }
+    .tix-refs.is-author .tix-ref-body { padding-left: 2em; text-indent: -2em; }
+    .tix-ref-label { color: var(--text-secondary, #a0a4b8); font-variant-numeric: tabular-nums; text-align: right; padding-right: .2em; }
+    .tix-ref.is-missing .tix-ref-label, .tix-ref.is-missing .tix-ref-key { color: #f59e0b; }
+    .tix-ref-key { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; }
+    .tix-ref-body a.tix-ref-link { color: #38bdf8; text-decoration: none; word-break: break-all; }
+    .tix-ref-body a.tix-ref-link:hover { text-decoration: underline; }
+    .tix-ref-edited { display: inline-block; text-indent: 0; margin-left: 6px; padding: 0 5px; border-radius: 6px; font-size: 10px; font-weight: 700;
+      letter-spacing: .02em; color: #a78bfa; border: 1px solid rgba(167, 139, 250, .4); vertical-align: 1px; font-family: Inter, system-ui, sans-serif; }
+    .tix-ref-actions { display: inline-flex; gap: 4px; margin-left: 6px; vertical-align: 1px; text-indent: 0; }
+    .tix-ref-btn { display: inline-flex; align-items: center; gap: 3px; height: 21px; padding: 0 6px; border-radius: 6px; font: 600 10.5px Inter, system-ui, sans-serif;
+      border: 1px solid var(--border, #2a2e40); background: transparent; color: var(--text-secondary, #a0a4b8); cursor: pointer; }
+    .tix-ref-btn:hover { color: var(--accent, #8b6dff); border-color: var(--accent, #8b6dff); }
+    .tix-ref-btn.is-pdf { color: #10b981; border-color: rgba(16, 185, 129, .45); }
+    .tix-ref-btn.is-pdf:hover { background: rgba(16, 185, 129, .1); }
+    .tix-ref.is-flash { background: rgba(56, 189, 248, .16); }
+    .tix-ref-edit { display: block; width: 100%; margin-top: 4px; text-indent: 0; }
+    .tix-ref-edit textarea { width: 100%; min-height: 70px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--accent, #8b6dff);
+      background: var(--surface, #181b27); color: var(--text, #e8eaf2); font: inherit; resize: vertical; }
+    .tix-ref-edit-row { display: flex; gap: 6px; justify-content: flex-end; margin-top: 4px; align-items: center; }
+    .tix-ref-edit-hint { flex: 1; font: 11px Inter, system-ui, sans-serif; color: var(--text-dim, #6b7088); }
+    .tix-refs-empty { font-size: .9em; color: var(--text-dim, #6b7088); font-style: italic; }
+    /* settings panel */
+    .tix-refs-panel { position: fixed; z-index: 150; width: 330px; max-width: calc(100vw - 24px); max-height: calc(100vh - 24px); overflow: auto;
+      padding: 12px; border-radius: 14px; border: 1px solid var(--border, #2a2e40); background: var(--card, #1c1f2e); color: var(--text, #e8eaf2);
+      box-shadow: 0 16px 40px rgba(0,0,0,.45); font: 12px Inter, system-ui, sans-serif; }
+    .tix-refs-panel h3 { margin: 0 0 8px; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+    .tix-refs-scope { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 3px; border-radius: 10px; background: var(--surface, #181b27); margin-bottom: 10px; }
+    .tix-refs-scope button { height: 26px; border-radius: 8px; border: none; background: transparent; color: var(--text-secondary, #a0a4b8); font: 600 11.5px Inter, system-ui, sans-serif; cursor: pointer; }
+    .tix-refs-scope button.active { background: var(--accent, #8b6dff); color: #fff; }
+    .tix-refs-row { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 8px; margin-bottom: 7px; }
+    .tix-refs-row label { color: var(--text-secondary, #a0a4b8); display: flex; align-items: center; gap: 4px; }
+    .tix-refs-row .is-over::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent, #8b6dff); display: inline-block; }
+    .tix-refs-row input[type=text], .tix-refs-row select { height: 28px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--border, #2a2e40);
+      background: var(--surface, #181b27); color: var(--text, #e8eaf2); font: 12px Inter, system-ui, sans-serif; min-width: 0; }
+    .tix-refs-row select option { background: var(--card, #1c1f2e); color: var(--text, #e8eaf2); }
+    .tix-refs-checks { display: flex; flex-wrap: wrap; gap: 10px; }
+    .tix-refs-checks label { display: inline-flex; align-items: center; gap: 5px; color: var(--text, #e8eaf2); }
+    .tix-refs-note { margin: 6px 0 0; color: var(--text-dim, #6b7088); font-size: 11px; line-height: 1.45; }
+    .tix-refs-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; gap: 6px; }
+    @media print { .tix-refs-gear, .tix-ref-actions, .tix-ref-edited { display: none !important; } }
+  `;
+  document.head.appendChild(style);
+}
+
+function refsSelectorKey(key) {
+  return (typeof CSS !== 'undefined' && CSS.escape) ? CSS.escape(key) : String(key).replace(/["\\]/g, '\\$&');
+}
+
+/**
+ * The in-text numbers for a note, matching its References list (known keys only, in list order).
+ * Used by the editor instead of a plain first-appearance count.
+ */
+function ComputeNoteCitationMap(note) {
+  if (!note) return new Map();
+  const s = GetNoteReferenceSettings(note);
+  return ReferenceNumberMap(BuildReferenceList(note.blocks || [], { style: GetCitationStyle(), sort: s.sort }));
+}
+
+/** The note's reference list as plain data (TeXidianAPI.getReferences). */
+function GetNoteReferences(note) {
+  if (!note) return [];
+  const s = GetNoteReferenceSettings(note);
+  return BuildReferenceList(note.blocks || [], { style: GetCitationStyle(), sort: s.sort, edits: GetReferenceEdits(note) })
+    .map(x => ({ key: x.raw, label: x.label, number: x.number, inLibrary: Boolean(x.entry), text: ReferenceMarkupToText(x.text), edited: x.edited, doi: x.doi, url: x.url }));
+}
+
+function refsItemHtml(item, s, numeric, isEditMode) {
+  const keyAttr = escapeHtml(item.key);
+  const label = numeric || !item.entry ? `<span class="tix-ref-label">[${escapeHtml(item.label)}]</span>` : '';
+  if (!item.entry) {
+    return `<li class="tix-ref is-missing" data-ref-key="${keyAttr}">${label}<div class="tix-ref-body"><span class="tix-ref-key">${escapeHtml(item.raw)}</span> — not in the library</div></li>`;
+  }
+  const links = [];
+  if (s.showDoi && item.doi) links.push(`<a class="tix-ref-link" href="https://doi.org/${escapeHtml(item.doi)}" target="_blank" rel="noopener">${numeric ? `doi: ${escapeHtml(item.doi)}` : `https://doi.org/${escapeHtml(item.doi)}`}</a>`);
+  if (s.showUrl && item.url && !(item.doi && s.showDoi)) links.push(`<a class="tix-ref-link" href="${escapeHtml(item.url)}" target="_blank" rel="noopener">${escapeHtml(item.url)}</a>`);
+  const actions = [];
+  if (s.showPdf && CanViewEntryPdf(item.entry, { localFolderConnected: refsLocalFolderConnected })) {
+    actions.push(`<button type="button" class="tix-ref-btn is-pdf" data-ref-act="pdf" title="Read the PDF: beside the note, floating window, new tab or download">${Icon('file', { size: 12 })} PDF ${Icon('chevron-down', { size: 10 })}</button>`);
+  }
+  if (isEditMode) {
+    actions.push(`<button type="button" class="tix-ref-btn" data-ref-act="edit" title="Edit this reference's text in this note">${Icon('pencil', { size: 11 })} Edit</button>`);
+    if (item.edited) actions.push(`<button type="button" class="tix-ref-btn" data-ref-act="reset" title="Back to the text made from the library entry">${Icon('rotate-ccw', { size: 11 })} Reset</button>`);
+  }
+  return `<li class="tix-ref" data-ref-key="${keyAttr}">${label}<div class="tix-ref-body"><span class="tix-ref-text">${ReferenceMarkupToHtml(item.text)}</span>${links.length ? ' ' + links.join(' ') : ''}${item.edited ? '<span class="tix-ref-edited" title="Edited in this note">edited</span>' : ''}${actions.length ? `<span class="tix-ref-actions">${actions.join('')}</span>` : ''}</div></li>`;
+}
+
+/**
+ * Draws (or redraws) the References section of `note` into `container`.
+ * opts: { isEditMode, onNumbersChange() } — onNumbersChange runs when the in-text numbers changed
+ * (style / order), so the editor can redraw the citation badges.
+ * @returns {string} a signature of what was drawn (used to skip identical redraws while typing)
+ */
+function RenderNoteReferences(container, note, opts = {}) {
+  if (!container || !note) return '';
+  const { isEditMode = false } = opts;
+  container.__refsNote = note;
+  container.__refsOpts = opts;
+  const s = GetNoteReferenceSettings(note);
+  const style = GetCitationStyle();
+  const numeric = style === 'numeric';
+  const list = BuildReferenceList(note.blocks || [], { style, sort: s.sort, edits: GetReferenceEdits(note) });
+  const sig = JSON.stringify([style, s, isEditMode, refsLocalFolderConnected, list.map(x => [x.key, x.label, x.text, x.edited, x.doi, x.url, Boolean(x.entry) && CanViewEntryPdf(x.entry, { localFolderConnected: refsLocalFolderConnected })])]);
+  if (container.__refsSig === sig && container.firstChild) return sig;
+  container.__refsSig = sig;
+
+  if (!list.length || (!s.enabled && !isEditMode)) {
+    container.innerHTML = '';
+    container.hidden = true;
+    return sig;
+  }
+  container.hidden = false;
+  const gear = `<button type="button" class="tix-refs-gear" data-ref-act="settings" title="References settings">${Icon('settings', { size: 15 })}</button>`;
+  if (!s.enabled) {
+    container.innerHTML = `<section class="tix-refs is-hidden" id="note-references"><div class="tix-refs-head"><p class="tix-refs-title">${escapeHtml(s.heading || 'References')} — hidden in this note (${list.length})</p>${gear}</div></section>`;
+  } else {
+    container.innerHTML = `<section class="tix-refs ${numeric ? 'is-numeric' : 'is-author'} fs-${s.fontSize} sp-${s.spacing}" id="note-references" aria-label="${escapeHtml(s.heading)}">
+      <div class="tix-refs-head"><h2 class="tix-refs-title">${escapeHtml(s.heading || 'References')}</h2>${gear}</div>
+      <ol class="tix-refs-list">${list.map(item => refsItemHtml(item, s, numeric, isEditMode)).join('')}</ol>
+    </section>`;
+  }
+  refsWire(container, note, list);
+  if (!refsLocalChecked) {
+    refsLocalChecked = true;
+    GetLocalPaperFolderState().then(st => {
+      const c = Boolean(st.connected && st.permission === 'granted');
+      if (c !== refsLocalFolderConnected) { refsLocalFolderConnected = c; RefreshNoteReferences(container); }
+    }).catch(() => {});
+  }
+  return sig;
+}
+
+/** Redraws with the same note and options (after an edit, a settings change or typing). */
+function RefreshNoteReferences(container) {
+  if (container && container.__refsNote) RenderNoteReferences(container, container.__refsNote, container.__refsOpts || {});
+}
+
+function refsWire(container, note, list) {
+  container.querySelectorAll('[data-ref-act]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const act = btn.getAttribute('data-ref-act');
+      if (act === 'settings') { OpenReferenceSettings(btn, container); return; }
+      const li = btn.closest('.tix-ref');
+      const item = li && list.find(x => x.key === li.getAttribute('data-ref-key'));
+      if (!item) return;
+      if (act === 'pdf') OpenLibraryMenu(btn, PdfViewMenuItems(item.entry));
+      else if (act === 'reset') { ResetReferenceEdit(note, item.key); refsAfterChange(container, false); }
+      else if (act === 'edit') refsStartEdit(li, item, note, container);
+    });
+  });
+}
+
+function refsStartEdit(li, item, note, container) {
+  if (li.querySelector('.tix-ref-edit')) return;
+  const body = li.querySelector('.tix-ref-body');
+  const box = document.createElement('div');
+  box.className = 'tix-ref-edit';
+  box.innerHTML = `<textarea aria-label="Reference text"></textarea>
+    <div class="tix-ref-edit-row"><span class="tix-ref-edit-hint">This note only. *text* = italic. Esc cancels, Ctrl+Enter saves.</span>
+      <button type="button" class="tix-ref-btn" data-e="cancel">Cancel</button>
+      <button type="button" class="tix-ref-btn" data-e="save" style="color:#fff;background:var(--accent,#8b6dff);border-color:transparent">Save</button></div>`;
+  body.querySelector('.tix-ref-text').style.display = 'none';
+  const acts = body.querySelector('.tix-ref-actions'); if (acts) acts.style.display = 'none';
+  body.appendChild(box);
+  const ta = box.querySelector('textarea');
+  ta.value = item.text;
+  ta.focus();
+  const done = (save) => {
+    if (save) {
+      const v = ta.value.trim();
+      if (!v || v === item.generated) ResetReferenceEdit(note, item.key);
+      else SetReferenceEdit(note, item.key, v);
+    }
+    container.__refsSig = '';
+    refsAfterChange(container, false);
+  };
+  box.querySelector('[data-e="save"]').addEventListener('click', (e) => { e.stopPropagation(); done(true); });
+  box.querySelector('[data-e="cancel"]').addEventListener('click', (e) => { e.stopPropagation(); done(false); });
+  ta.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Escape') { e.preventDefault(); done(false); }
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); done(true); }
+  });
+  ['mousedown', 'click', 'input', 'keyup', 'paste'].forEach(t => box.addEventListener(t, ev => ev.stopPropagation()));
+}
+
+function refsAfterChange(container, numbersChanged) {
+  RefreshNoteReferences(container);
+  const o = container.__refsOpts || {};
+  if (numbersChanged && typeof o.onNumbersChange === 'function') o.onNumbersChange();
+}
+
+// ---- settings panel --------------------------------------------------------------
+
+function refsClosePanel() {
+  document.querySelectorAll('.tix-refs-panel').forEach(p => p.remove());
+  document.removeEventListener('mousedown', refsPanelOutside, true);
+}
+function refsPanelOutside(e) {
+  if (!e.target.closest('.tix-refs-panel') && !e.target.closest('.tix-refs-gear') && !e.target.closest('.lib-menu')) refsClosePanel();
+}
+
+/** The ⚙ panel. scope 'note' (default when the note has overrides) or 'all'. */
+function OpenReferenceSettings(anchor, container, scope = null) {
+  const note = container && container.__refsNote;
+  if (!note) return;
+  refsClosePanel();
+  const over = GetNoteReferenceOverrides(note);
+  const sc = scope || (Object.keys(over).length ? 'note' : 'all');
+  const s = sc === 'note' ? GetNoteReferenceSettings(note) : GetGlobalReferenceSettings();
+  const mark = (k) => (sc === 'note' && k in over ? ' class="is-over" title="Set for this note"' : '');
+  const opt = (v, cur, label) => `<option value="${v}"${v === cur ? ' selected' : ''}>${label}</option>`;
+  const style = GetCitationStyle();
+  const panel = document.createElement('div');
+  panel.className = 'tix-refs-panel';
+  panel.setAttribute('role', 'dialog');
+  panel.innerHTML = `
+    <h3>${Icon('settings', { size: 14 })} References</h3>
+    <div class="tix-refs-scope"><button type="button" data-scope="all" class="${sc === 'all' ? 'active' : ''}">All notes (default)</button><button type="button" data-scope="note" class="${sc === 'note' ? 'active' : ''}">This note</button></div>
+    <div class="tix-refs-row"><label${mark('enabled')}>Show</label><div class="tix-refs-checks"><label><input type="checkbox" data-k="enabled"${s.enabled ? ' checked' : ''}> References section</label></div></div>
+    <div class="tix-refs-row"><label${mark('heading')}>Heading</label><input type="text" data-k="heading" value="${escapeHtml(s.heading)}" maxlength="80"></div>
+    <div class="tix-refs-row"><label>Style</label><select data-style>${opt('numeric', style, 'Numbered [1] — IEEE-like')}${opt('authoryear', style, 'Author–year — APA-like')}${opt('authortitle', style, 'Author–title — APA-like')}</select></div>
+    <div class="tix-refs-row"><label${mark('sort')}>Order</label><select data-k="sort">${opt('style', s.sort, 'Follow the style')}${opt('cited', s.sort, 'Order cited')}${opt('alpha', s.sort, 'Alphabetical (author)')}</select></div>
+    <div class="tix-refs-row"><label${mark('fontSize')}>Font size</label><select data-k="fontSize">${opt('small', s.fontSize, 'Small')}${opt('normal', s.fontSize, 'Same as text')}${opt('large', s.fontSize, 'Large')}</select></div>
+    <div class="tix-refs-row"><label${mark('spacing')}>Spacing</label><select data-k="spacing">${opt('compact', s.spacing, 'Compact')}${opt('normal', s.spacing, 'Normal')}${opt('relaxed', s.spacing, 'Relaxed')}</select></div>
+    <div class="tix-refs-row"><label>Show</label><div class="tix-refs-checks">
+      <label${mark('showDoi')}><input type="checkbox" data-k="showDoi"${s.showDoi ? ' checked' : ''}> DOI</label>
+      <label${mark('showUrl')}><input type="checkbox" data-k="showUrl"${s.showUrl ? ' checked' : ''}> URL</label>
+      <label${mark('showPdf')}><input type="checkbox" data-k="showPdf"${s.showPdf ? ' checked' : ''}> PDF buttons</label></div></div>
+    <p class="tix-refs-note">${sc === 'note' ? 'Changes apply to this note only (marked •).' : 'Changes apply to every note that does not set its own.'} The style is the vault's citation style: it also sets the [1] / (Author, year) badges in the text. Saved with your notes file on Save.</p>
+    <div class="tix-refs-foot">${sc === 'note' ? `<button type="button" class="tix-ref-btn" data-reset-note${Object.keys(over).length ? '' : ' disabled'}>${Icon('rotate-ccw', { size: 11 })} Use the defaults</button>` : '<span></span>'}<button type="button" class="tix-ref-btn" data-close>Done</button></div>`;
+  document.body.appendChild(panel);
+  const r = anchor.getBoundingClientRect();
+  const top = r.bottom + 6 + panel.offsetHeight > window.innerHeight - 8 ? Math.max(8, r.top - panel.offsetHeight - 6) : r.bottom + 6;
+  panel.style.top = `${Math.round(top)}px`;
+  panel.style.left = `${Math.round(Math.max(8, Math.min(window.innerWidth - panel.offsetWidth - 8, r.right - panel.offsetWidth)))}px`;
+  setTimeout(() => document.addEventListener('mousedown', refsPanelOutside, true), 0);
+
+  const apply = (patch) => {
+    const before = JSON.stringify([...ComputeNoteCitationMap(note)]);
+    if (sc === 'note') SetNoteReferenceOverrides(note, patch); else SetGlobalReferenceSettings(patch);
+    const changed = JSON.stringify([...ComputeNoteCitationMap(note)]) !== before;
+    refsAfterChange(container, changed);
+    const k = Object.keys(patch)[0];
+    if (sc === 'note' && k) panel.querySelectorAll(`[data-k="${k}"]`).forEach(el => { const lab = el.closest('.tix-refs-row').querySelector('label'); if (lab && el.type !== 'checkbox') lab.classList.add('is-over'); else if (el.closest('label')) el.closest('label').classList.add('is-over'); });
+  };
+  panel.querySelectorAll('[data-k]').forEach(el => {
+    const k = el.getAttribute('data-k');
+    const ev = el.type === 'text' ? 'input' : 'change';
+    el.addEventListener(ev, () => apply({ [k]: el.type === 'checkbox' ? el.checked : el.value }));
+  });
+  panel.querySelector('[data-style]').addEventListener('change', (e) => {
+    SetCitationStyle(e.target.value);
+    const o = container.__refsOpts || {};
+    if (typeof o.onStyleChange === 'function') o.onStyleChange(); // editor: bust KaTeX cache + redraw
+    else refsAfterChange(container, true);
+  });
+  panel.querySelectorAll('[data-scope]').forEach(b => b.addEventListener('click', () => OpenReferenceSettings(anchor, container, b.getAttribute('data-scope'))));
+  const rn = panel.querySelector('[data-reset-note]');
+  if (rn) rn.addEventListener('click', () => { const before = JSON.stringify([...ComputeNoteCitationMap(note)]); ClearNoteReferenceOverrides(note); refsAfterChange(container, JSON.stringify([...ComputeNoteCitationMap(note)]) !== before); OpenReferenceSettings(anchor, container, 'note'); });
+  panel.querySelector('[data-close]').addEventListener('click', refsClosePanel);
+  panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); refsClosePanel(); } });
+}
+
+// ---- "Go to reference" in the citation popup ------------------------------------
+
+/** Scrolls to the reference of `key` in the note on screen and flashes it. */
+function GoToReference(key) {
+  const k = String(key || '').trim().toLowerCase();
+  const li = document.querySelector(`#note-references .tix-ref[data-ref-key="${refsSelectorKey(k)}"]`);
+  if (!li) return false;
+  li.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  li.classList.add('is-flash');
+  setTimeout(() => li.classList.remove('is-flash'), 1600);
+  return true;
+}
+
+RegisterCitePreviewExtension({
+  html(entry) {
+    if (!entry || typeof document === 'undefined') return '';
+    const k = String(entry.key || '').toLowerCase();
+    if (!document.querySelector(`#note-references .tix-ref[data-ref-key="${refsSelectorKey(k)}"]`)) return '';
+    return `<div class="mt-2"><button type="button" data-ref-goto="${escapeHtml(k)}" class="pp-cv">${Icon('arrow-down', { size: 13 })}<span>Go to reference</span></button></div>`;
+  },
+  onClick(e) {
+    const b = e.target.closest('[data-ref-goto]');
+    if (!b) return;
+    e.preventDefault();
+    e.stopPropagation();
+    hideCitePreview();
+    GoToReference(b.getAttribute('data-ref-goto'));
+  }
+});
+
+// Live update while typing: blocks write their text into the note as you type; redraw the list
+// (and the active numbers) shortly after, only when something changed.
+let refsTypingTimer = null;
+if (typeof document !== 'undefined' && !window.__TIX_REFS_LIVE__) {
+  window.__TIX_REFS_LIVE__ = true;
+  document.addEventListener('input', (e) => {
+    const c = document.querySelector('[data-refs-container]');
+    if (!c || !c.__refsNote || (e.target && e.target.closest && e.target.closest('.tix-refs, .tix-refs-panel'))) return;
+    clearTimeout(refsTypingTimer);
+    refsTypingTimer = setTimeout(() => {
+      if (!document.body.contains(c)) return;
+      RefreshNoteReferences(c);
+      const o = c.__refsOpts || {};
+      if (typeof o.onTypingRefresh === 'function') o.onTypingRefresh();
+    }, 500);
+  }, true);
+}
+
 
 
 /* --- 03_Notes/01_Header.js --- */

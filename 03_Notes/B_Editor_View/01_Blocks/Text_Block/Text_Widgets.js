@@ -169,6 +169,12 @@ export function renderBulletIcon(prefix) {
 }
 
 export const createLiveWidget = (type, raw, contentHtml = '', options = {}) => {
+  // A \cite{keys} typed (or stored) outside $…$ becomes the math token $\cite{keys}$: the
+  // widget keeps "$\cite{…}$" as its raw text, so the next save stores it wrapped (auto-$).
+  if (type === 'cite') {
+    type = 'math';
+    raw = `$${raw || `\\cite{${contentHtml || ''}}`}$`;
+  }
   const { isViewMode = false, allNotes = [], onCheckboxToggle = null, onExpand = null, onUpdate = null } = options;
   const span = document.createElement('span');
   const baseCursor = isViewMode ? '' : 'cursor-pointer';

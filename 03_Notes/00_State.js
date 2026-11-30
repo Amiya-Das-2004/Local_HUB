@@ -119,6 +119,8 @@ function sanitizeNote(n, idx = 0) {
     ...(n.equationNumbering !== undefined ? { equationNumbering: n.equationNumbering } : {}),
     ...(n.figureNumbering !== undefined ? { figureNumbering: n.figureNumbering } : {}),
     ...(n.showFigureCaptions !== undefined ? { showFigureCaptions: n.showFigureCaptions } : {}),
+    // Automatic References (K_References/): per-note settings overrides + edited reference texts
+    ...(n.references && typeof n.references === 'object' ? { references: n.references } : {}),
     logo: n.logo || null,
     macros: (n.macros && typeof n.macros === 'object') ? {
       equation: n.macros.equation || '',
@@ -375,6 +377,8 @@ function libraryFingerprints(state) {
   });
   map.set('style', String((state && state.citationStyle) || ''));
   try { map.set('paperFolders', JSON.stringify((state && state.vaultMeta && state.vaultMeta.paperFolders) || [])); } catch (_) {}
+  // Vault-wide display settings kept in vaultMeta (References defaults; callout styles)
+  try { map.set('referenceSettings', JSON.stringify((state && state.vaultMeta && state.vaultMeta.referenceSettings) || null)); } catch (_) {}
   return map;
 }
 
@@ -384,6 +388,11 @@ function countLibraryChanges() {
   now.forEach((fp, k) => { if (baselineLibraryMap.get(k) !== fp) n++; });
   baselineLibraryMap.forEach((_, k) => { if (!now.has(k)) n++; });
   return n;
+}
+
+// Note-level settings that are not blocks (References overrides / edits) — one change per note.
+function noteSettingsFingerprint(note) {
+  try { return JSON.stringify(note && note.references ? note.references : null); } catch (_) { return ''; }
 }
 
 function getBlockFingerprint(block) {
@@ -422,6 +431,7 @@ export function CaptureNotesBaseline(state = NotesState) {
         folder: String(note.folder || ''),
         tagsString: (Array.isArray(note.tags) ? note.tags.slice().sort().join(',') : ''),
         description: String(note.description || ''),
+        settingsFp: noteSettingsFingerprint(note),
         blockIdsOrder: blockIds.join(',')
       });
     });
@@ -466,6 +476,7 @@ export function CalculateNotesBlockChanges() {
           origMeta.folder !== String(note.folder || '') ||
           origMeta.tagsString !== currentTagsStr ||
           origMeta.description !== String(note.description || '') ||
+          origMeta.settingsFp !== noteSettingsFingerprint(note) ||
           origMeta.blockIdsOrder !== currentBlockIdsOrder
         ) {
           metadataChangesCount++;

@@ -67,8 +67,10 @@ export function resolveCitationLabels(keysRaw) {
   const parts = keys.map(k => {
     const entry = FindLibraryEntryByKey(k);
     if (!entry) missing = true;
+    // Not in the library: "?" like LaTeX (the References list shows the key)
+    if (!entry) return '?';
     const num = citeMap.get(k.toLowerCase());
-    return formatCitationLabel(entry || { key: k }, style, num ?? null);
+    return formatCitationLabel(entry, style, num ?? null);
   });
   return { parts, missing };
 }
@@ -743,6 +745,36 @@ export function parseAndRenderMathInText(rawText = '') {
  * 3. Injects razor-sharp vector checkboxes without OS raster blur in dark mode
  * 4. Restores compiled LaTeX math cleanly into the markup
  */
+/**
+ * Bare \cite{keys} outside $…$ / $$…$$ → $\cite{keys}$, so citations typed or pasted without
+ * math delimiters still render as badges (in-math \cite is the stored form; the editor wraps new
+ * ones as you type). Text inside math, and escaped \$, are left alone.
+ */
+export function WrapBareCitations(text) {
+  const s = String(text || '');
+  if (!s.includes('\\cite')) return s;
+  let out = '';
+  let inMath = 0; // 0 none, 1 inline, 2 display
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '\\' && s[i + 1] === '$') { out += '\\$'; i++; continue; }
+    if (ch === '$') {
+      const dbl = s[i + 1] === '$';
+      if (inMath === 0) inMath = dbl ? 2 : 1;
+      else if ((inMath === 2 && dbl) || (inMath === 1 && !dbl)) inMath = 0;
+      out += dbl ? '$$' : '$';
+      if (dbl) i++;
+      continue;
+    }
+    if (inMath === 0 && s.startsWith('\\cite', i)) {
+      const m = /^\\cite[tp]?\*?(?:\[[^\]]*\])?\{[^}\n]*\}/.exec(s.slice(i));
+      if (m) { out += '$' + m[0] + '$'; i += m[0].length - 1; continue; }
+    }
+    out += ch;
+  }
+  return out;
+}
+
 export function formatRichTextWithMath(rawText = '', options = {}) {
   if (!rawText || !rawText.trim()) return '';
   ensureKatexLoaded();
@@ -751,8 +783,8 @@ export function formatRichTextWithMath(rawText = '', options = {}) {
   const allowBlockMath = options.allowBlockMath !== false;
   const noteContext = options.note || activeNoteContext;
 
-  // Resolve dual-theme colors (#Light|#Dark) to active theme hex
-  let processedText = resolveThemeColors(rawText);
+  // Resolve dual-theme colors (#Light|#Dark) to active theme hex; bare \cite{} → $\cite{}$
+  let processedText = WrapBareCitations(resolveThemeColors(rawText));
 
   // If block math is explicitly disallowed, convert $$...$$ to inline $...$
   if (!allowBlockMath) {

@@ -307,6 +307,9 @@ const tabModuleFiles = [
   '03_Notes/J_Paper_PDFs/06_Bib_Export.js',
   '03_Notes/J_Paper_PDFs/08_PDF_Viewer.js',
   '03_Notes/J_Paper_PDFs/07_Library_PDF_UI.js',
+  '03_Notes/K_References/01_Reference_Format.js',
+  '03_Notes/K_References/02_Reference_Settings.js',
+  '03_Notes/K_References/03_References_Section.js',
   '03_Notes/01_Header.js',
   '03_Notes/Notes.js'
 ];

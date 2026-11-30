@@ -81,6 +81,14 @@ single-HTML, Overleaf + Obsidian style notes app.
   PDFs are downloaded with the Drive API (`ReadDriveFileBlob`) and shown as a blob; errors show a message
   + "Open in new tab". BibTeX accents now display as Unicode (`bibDisplayText`). Testing: the default
   headless Chromium has no PDF viewer — launch with `{ channel: 'chromium' }` to render real PDFs.
+- **References (Dec 2026, part 3, `K_References/`):** each note ends with an automatic References list
+  (only cited papers, live while typing, IEEE-like numeric / APA-like author styles from the one citation
+  style, PDF ▾ + DOI/URL, per-note Edit/Reset, ⚙ settings for all notes or this note). In-text numbers now
+  follow the list and count citations in callouts/captions/tables; unknown keys show `[?]`. Typing
+  `\cite{key}` collapses into `$\cite{key}$`; bare `\cite{}` renders as a badge. Saved fields:
+  `vaultMeta.referenceSettings`, `note.references` (passed through `sanitizeNote`, counted as unsaved).
+  TeXidianAPI version 3. `update_ranges.py` resets hand-written ranges of rows whose first name is a
+  `let`/`const` (e.g. the K_References/03 styles row) — re-check those after running it.
 - **Columns:** new Columns blocks use `members`/`rows` (+ docked text blocks); legacy `cols` from
   outside edits is converted immediately; numeric heading levels are normalised.
 - **B1–B2 (`F_Share/`):** share one note as a read-only HTML; export everything as one HTML.

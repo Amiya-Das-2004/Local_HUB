@@ -5,7 +5,7 @@
  */
 
 import { NotesState, SaveNotesState, flushNotesSave } from '../00_State.js';
-import { computeHeadingPrefixes, computeFigureNumbers, computeEquationNumbers, computeCitationNumbers } from '../Writing_Engine/Numbering_Engine.js';
+import { computeHeadingPrefixes, computeFigureNumbers, computeEquationNumbers } from '../Writing_Engine/Numbering_Engine.js';
 import { bumpKatexMacroVersion } from '../Writing_Engine/Math_Renderer.js';
 import {
   createBlockWithMembers,
@@ -26,6 +26,7 @@ import { setActiveTikzNoteContext } from '../Writing_Engine/Tikz_Engine/Tikz_Ren
 import { AttachBlockSelection, SetBlockEditorContext, ClearBlockEditorContext, RefreshBlockSelectionMarks } from '../E_Note_Ops/06_Block_Selection.js';
 import '../E_Note_Ops/09_Block_Selection_Bar.js';
 import { Icon } from '../04_Icons.js';
+import { RenderNoteReferences, ComputeNoteCitationMap } from '../K_References/03_References_Section.js';
 
 export function RenderLaTeXEditor(container, noteId, isEditMode = true) {
   if (!container) return;
@@ -143,6 +144,10 @@ export function RenderLaTeXEditor(container, noteId, isEditMode = true) {
   const blocksContainer = document.createElement('div');
   blocksContainer.className = 'space-y-0.5';
   paper.appendChild(blocksContainer);
+  // Automatic References (K_References/) — after the last block, rebuilt from the citations
+  const refsContainer = document.createElement('div');
+  refsContainer.setAttribute('data-refs-container', '');
+  paper.appendChild(refsContainer);
   // Multi-block selection (Shift/Ctrl/Cmd+click) — E_Note_Ops/06_Block_Selection.js
   if (isEditMode) AttachBlockSelection(blocksContainer);
 
@@ -405,7 +410,7 @@ export function RenderLaTeXEditor(container, noteId, isEditMode = true) {
     const eqResult = computeEquationNumbers(blocks, note.equationNumbering);
     activeEqMap = eqResult.eqMap;
     setActiveEquationTagMap(eqResult.tagMap);
-    setActiveCitationMap(computeCitationNumbers(blocks));
+    setActiveCitationMap(ComputeNoteCitationMap(note));
 
     const newBlockEl = createConfiguredBlockItem(block, idx, isEditing, prefixMap, figureMap);
     // Parent-based replace: the element may live inside a wrap-row container, not directly in blocksContainer
@@ -492,6 +497,23 @@ export function RenderLaTeXEditor(container, noteId, isEditMode = true) {
     refreshSidebar();
   }
 
+  // The References section; in-text numbers follow its order (numeric style).
+  function drawReferences() {
+    RenderNoteReferences(refsContainer, note, {
+      isEditMode,
+      onNumbersChange: () => { bumpKatexMacroVersion(); renderBlocks(); },
+      onStyleChange: () => { bumpKatexMacroVersion(); renderBlocks(); refreshSidebar(); },
+      onTypingRefresh: () => {
+        const map = ComputeNoteCitationMap(note);
+        // KaTeX output is cached with the badge text baked in: new numbers need a fresh cache
+        if (JSON.stringify([...map]) !== refsContainer.__refsMapSig) bumpKatexMacroVersion();
+        refsContainer.__refsMapSig = JSON.stringify([...map]);
+        setActiveCitationMap(map);
+      }
+    });
+    refsContainer.__refsMapSig = JSON.stringify([...ComputeNoteCitationMap(note)]);
+  }
+
   function renderBlocks() {
     blocksContainer.querySelectorAll('.notes-block-item').forEach(el => {
       if (typeof el.__blockCleanup === 'function') {
@@ -513,7 +535,8 @@ export function RenderLaTeXEditor(container, noteId, isEditMode = true) {
     const eqResult = computeEquationNumbers(blocks, note.equationNumbering);
     activeEqMap = eqResult.eqMap;
     setActiveEquationTagMap(eqResult.tagMap);
-    setActiveCitationMap(computeCitationNumbers(blocks));
+    setActiveCitationMap(ComputeNoteCitationMap(note));
+    drawReferences();
 
     // Render Picking Banner if active
     if (pickerState) {

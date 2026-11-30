@@ -20,8 +20,10 @@ import { FindLocalPdfCandidates } from '../J_Paper_PDFs/03_Local_PDF_Folder.js';
 import { GetLocalPaperFolderState } from '../J_Paper_PDFs/02_Paper_Folders.js';
 import { OpenEntryPaper } from '../J_Paper_PDFs/05_PDF_Open.js';
 import { OpenPdfViewer } from '../J_Paper_PDFs/08_PDF_Viewer.js';
+import { GetNoteReferences } from '../K_References/03_References_Section.js';
+import { GetGlobalReferenceSettings, SetGlobalReferenceSettings, GetNoteReferenceSettings, SetNoteReferenceOverrides, SetReferenceEdit, ResetReferenceEdit } from '../K_References/02_Reference_Settings.js';
 
-export const TEXIDIAN_API_VERSION = 2;
+export const TEXIDIAN_API_VERSION = 3;
 
 // ---- BibTeX entries ↔ PDFs (J_Paper_PDFs/) ------------------------------------
 function bibEntryByKey(key) {
@@ -112,7 +114,17 @@ export const TeXidianAPI = Object.freeze({
    * Opens the paper. No view: new tab, Drive → local → DOI → URL (v2 behaviour). view 'beside' |
    * 'window' | 'tab' | 'download': the in-app PDF viewer (falls back to the DOI / link).
    */
-  openBibPdf: (key, view) => (view ? OpenPdfViewer(bibEntryByKey(key), view) : OpenEntryPaper(bibEntryByKey(key)))
+  openBibPdf: (key, view) => (view ? OpenPdfViewer(bibEntryByKey(key), view) : OpenEntryPaper(bibEntryByKey(key))),
+
+  // ---- automatic References (version 3) — all unsaved until Save; call rerender() to redraw
+  /** [{ key, label, number, inLibrary, text, edited, doi, url }] in list order (only cited papers). */
+  getReferences: (noteRef) => GetNoteReferences(ResolveApiNote(noteRef)),
+  /** Effective settings { enabled, heading, sort, fontSize, spacing, showDoi, showUrl, showPdf }; no note = vault defaults. */
+  getReferenceSettings: (noteRef) => (noteRef === undefined || noteRef === null ? GetGlobalReferenceSettings() : GetNoteReferenceSettings(ResolveApiNote(noteRef))),
+  /** Patch the vault defaults, or (with a note) that note's overrides (null removes an override). */
+  setReferenceSettings: (patch, noteRef) => (noteRef === undefined || noteRef === null ? SetGlobalReferenceSettings(patch) : SetNoteReferenceOverrides(ResolveApiNote(noteRef), patch)),
+  /** Per-note text of one reference (*italic* markup); text null → back to the generated text. */
+  editReference: (noteRef, key, text) => { const n = ResolveApiNote(noteRef); if (text === null || text === undefined) ResetReferenceEdit(n, key); else SetReferenceEdit(n, key, text); return GetNoteReferences(n).find(r => r.key.toLowerCase() === String(key).toLowerCase()) || null; }
 });
 
 if (typeof window !== 'undefined') window.TeXidianAPI = TeXidianAPI;

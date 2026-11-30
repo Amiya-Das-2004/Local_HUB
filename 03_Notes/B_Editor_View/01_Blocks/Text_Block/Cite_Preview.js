@@ -11,6 +11,7 @@
 import { FindLibraryEntryByKey, GetCitationStyle, bibDisplayText } from '../../../03_Library.js';
 import { escapeHtml } from '../../../02_Utils.js';
 import { formatCitationLabel } from '../../../Writing_Engine/BibTeX_Parser.js';
+import { getActiveCitationMap } from '../../../Writing_Engine/Math_Renderer.js';
 
 // Extensions add a line to the dock (e.g. J_Paper_PDFs: 📄 open the paper):
 //   { html(entry) → string, onClick(event, entry) } — registered by the feature module.
@@ -96,7 +97,7 @@ function buildEntryHtml(entry, keysRaw) {
       <div class="flex items-center gap-2 flex-wrap mb-1.5">
         <code class="text-xs font-bold text-purple-400">${escapeHtml(entry.key)}</code>
         <span class="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-400 border border-purple-500/30 uppercase">${escapeHtml(entry.type || 'misc')}</span>
-        <span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-400 border border-sky-500/30" title="Rendered with the current style">[${escapeHtml(formatCitationLabel(entry, GetCitationStyle(), null))}]</span>
+        <span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-400 border border-sky-500/30" title="Rendered with the current style">[${escapeHtml(formatCitationLabel(entry, GetCitationStyle(), getActiveCitationMap().get(String(entry.key || '').toLowerCase()) ?? null))}]</span>
       </div>
       <div class="text-sm font-semibold text-[var(--text)] leading-snug">${escapeHtml(bibDisplayText(entry.title) || '(no title)')}</div>
       ${authors ? `<div class="text-[11px] text-[var(--text-secondary)] mt-1">${escapeHtml(authors)}</div>` : ''}

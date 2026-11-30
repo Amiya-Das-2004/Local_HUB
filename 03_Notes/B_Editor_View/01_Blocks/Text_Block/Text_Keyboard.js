@@ -73,6 +73,25 @@ export const renumberSubsequentListItems = (startLineEl) => {
 };
 
 
+// Number of unescaped $ in `s` (odd = the end of `s` is inside $…$ math).
+const countMathDollars = (s) => (String(s).match(/(?<!\\)\$/g) || []).length;
+
+/**
+ * \cite{keys} completed while inside $…$: typing "\" opens "$\|$", so "\cite{key}" usually ends up
+ * alone in its own math wrapper. Then the whole "$\cite{key}$" (plus spaces typed before the
+ * closing $) is the token. Returns { start, end, raw } or null; skip:true when the cite is part of
+ * a longer formula (the math token handles it).
+ */
+export const resolveCiteInMath = (text, tokenStart, tokenEnd) => {
+  if (countMathDollars(text.substring(0, tokenStart)) % 2 === 0) return null; // outside math
+  const before = text.substring(0, tokenStart);
+  const afterM = /^\s*\$/.exec(text.substring(tokenEnd));
+  if (before.endsWith('$') && !before.endsWith('\\$') && afterM) {
+    return { start: tokenStart - 1, end: tokenEnd + afterM[0].length, raw: '$' + text.substring(tokenStart, tokenEnd) + '$' };
+  }
+  return { skip: true };
+};
+
 export const checkAutoCollapseTokensNearCaret = ({ editModeOptions, hideKatexPill, triggerUpdate }) => {
   const sel = window.getSelection();
   if (!sel || sel.rangeCount === 0) return;
@@ -112,8 +131,21 @@ export const checkAutoCollapseTokensNearCaret = ({ editModeOptions, hideKatexPil
       const tokenIdx = textBeforeCaret.lastIndexOf(fullToken);
       if (tokenIdx === -1) continue;
 
-      const beforeText = text.substring(0, tokenIdx);
-      const afterText = text.substring(tokenIdx + fullToken.length);
+      let beforeText = text.substring(0, tokenIdx);
+      let afterText = text.substring(tokenIdx + fullToken.length);
+      let widgetRaw = fullToken;
+
+      // A cite inside math: collapse its own $…$ wrapper as math, or leave it to the formula
+      if (p.type === 'cite') {
+        const inMath = resolveCiteInMath(text, tokenIdx, tokenIdx + fullToken.length);
+        if (inMath && inMath.skip) continue;
+        if (inMath) {
+          beforeText = text.substring(0, inMath.start);
+          afterText = text.substring(inMath.end);
+          if (!afterText.startsWith(' ')) afterText = ' ' + afterText;
+          widgetRaw = inMath.raw;
+        }
+      }
 
       let contentVal = '';
       let widgetType = p.type;
@@ -132,7 +164,9 @@ export const checkAutoCollapseTokensNearCaret = ({ editModeOptions, hideKatexPil
       else if (p.type === 'eq') contentVal = match[2] || fullToken.slice(5, -1);
       else if (p.type === 'wikilink') contentVal = match[2] || fullToken.slice(2, -2);
 
-      const widget = createLiveWidget(widgetType, fullToken, contentVal, editModeOptions);
+      const widget = widgetRaw !== fullToken
+        ? createLiveWidget('math', widgetRaw, '', editModeOptions)
+        : createLiveWidget(widgetType, fullToken, contentVal, editModeOptions);
       const afterNode = document.createTextNode(afterText);
       const parent = node.parentNode;
 
@@ -473,12 +507,15 @@ export const tryCollapseTokenAtCaretOnEnter = ({ node, offset, editModeOptions, 
     }
   }
 
-  // 8b. Bibliography Citation \cite{key1,key2}
+  // 8b. Bibliography Citation \cite{key1,key2} (inside its own $…$ → that math token)
   const citeRegex = /\\cite\{([^}]*)\}/g;
   while ((m = citeRegex.exec(text)) !== null) {
     const start = m.index;
     const end = start + m[0].length;
     if (offset > start && offset <= end) {
+      const inMath = resolveCiteInMath(text, start, end);
+      if (inMath && inMath.skip) continue;
+      if (inMath) return collapseTokenAndInsertSpace(inMath.start, inMath.end, 'math', inMath.raw, '');
       return collapseTokenAndInsertSpace(start, end, 'cite', m[0], m[1]);
     }
   }

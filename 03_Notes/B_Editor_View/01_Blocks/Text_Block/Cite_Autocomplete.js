@@ -138,8 +138,10 @@ function acceptActive(liveSurface, editModeOptions, hideKatexPill, triggerUpdate
 
   const { node, text, offset, matchStart } = ctx;
   const replacement = `\\cite{${ctx.priorKeys ? ctx.priorKeys + ', ' : ''}${entry.key}}`;
+  // Typing "{" auto-closes it: consume that "}" instead of leaving "\cite{key}}"
+  const rest = ctx.hadBrace && text[offset] === '}' ? text.substring(offset + 1) : text.substring(offset);
 
-  node.nodeValue = text.substring(0, matchStart) + replacement + text.substring(offset);
+  node.nodeValue = text.substring(0, matchStart) + replacement + rest;
 
   // Caret after the closing brace so the collapse routine can see the finished token
   const sel = window.getSelection();

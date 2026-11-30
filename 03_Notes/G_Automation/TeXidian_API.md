@@ -1,4 +1,4 @@
-# TeXidian automation API (`window.TeXidianAPI`, version 2)
+# TeXidian automation API (`window.TeXidianAPI`, version 3)
 
 For scripts and assistants that drive TeXidian in a browser tab (for example the
 `texidian-notes` Claude skill through Claude in Chrome). Source: `03_Notes/G_Automation/`.
@@ -78,6 +78,28 @@ connect it themselves; every error message says which menu item to click.
 Naming scheme the owner uses for PDFs: `(Shekhar)_Title.pdf`, `(Shekhar_&_Pillai)_Title.pdf`,
 `(Shekhar_&_Pillai_et_al)_Level_Setbased_Topology_Optimization_….pdf` (title words capitalised,
 `_` between words, hyphens and punctuation dropped).
+
+
+## Automatic References (version 3)
+
+Every note that cites library entries ends with a **References** section (not a block — rebuilt from the
+note's `\cite{}` keys; only cited papers). The citation style (`NotesState.citationStyle`) drives the
+in-text badges and the list: `numeric` → IEEE-like in cited order, `[1] …`; `authoryear` / `authortitle`
+→ APA-like, alphabetical. Keys not in the library: `[?]`. All changes are unsaved until Save; call
+`rerender()` to redraw the note on screen.
+
+| Function | What it does |
+| :--- | :--- |
+| `getReferences(note)` | `[{ key, label, number, inLibrary, text, edited, doi, url }]` in list order. `label` is `'1'`… (numeric), `''` (author styles) or `'?'` (not in the library); `text` is plain (edited text when edited). |
+| `getReferenceSettings(note?)` | Effective `{ enabled, heading, sort, fontSize, spacing, showDoi, showUrl, showPdf }`. Without a note: the vault defaults. `sort`: `'style' \| 'cited' \| 'alpha'`; `fontSize`: `'small' \| 'normal' \| 'large'`; `spacing`: `'compact' \| 'normal' \| 'relaxed'`. |
+| `setReferenceSettings(patch, note?)` | Without a note: patch the vault defaults (`vaultMeta.referenceSettings`). With a note: that note's overrides (`note.references.settings`; a value of `null` removes an override). Returns the effective settings. |
+| `editReference(note, key, text)` | This note's text for one reference (`*italic*` markup), kept even while the note stops citing it. `text` `null` → back to the generated text. Returns the reference (as in `getReferences`) or `null` when the note does not cite `key`. |
+
+Writing citations: store them as `$\cite{key}$` (or `$\cite{a, b}$`). A bare `\cite{key}` outside `$…$`
+also renders as a badge; typing it in the editor wraps it in `$…$` automatically.
+
+New saved fields: `vaultMeta.referenceSettings` (only non-default fields) and
+`note.references = { settings: {…}, edits: { lowerCaseKey: text } }` (absent when empty).
 
 ## Example
 
