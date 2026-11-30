@@ -30,6 +30,7 @@ import {
 } from './04_Drive_PDF_Link.js';
 import { OpenEntryPaper, DescribePaperTarget, IsDriveActive } from './05_PDF_Open.js';
 import { LibraryToBibtex, CitedEntriesOfNote, CurrentRouteNote, DownloadBibtex } from './06_Bib_Export.js';
+import { PdfViewMenuItems, CanViewEntryPdf, OpenPdfViewer } from './08_PDF_Viewer.js';
 
 const PP_FILE_LINKS_KEY = 'tixidian-bib-export-file-links';
 let ppLocal = { supported: false, connected: false, name: '', permission: '' };
@@ -64,6 +65,11 @@ if (typeof document !== 'undefined' && !document.getElementById('paper-pdf-style
     .pp-main.is-open { background: var(--accent, #8b6dff); border-color: transparent; color: #fff; }
     .pp-main.is-open:hover { filter: brightness(1.1); color: #fff; }
     .pp-main:disabled, .pp-btn:disabled { opacity: .45; cursor: not-allowed; }
+    .pp-cite-pdf { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 8px; }
+    .pp-cite-pdf-label { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #10b981; margin-right: 2px; }
+    .pp-cv { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 7px; border-radius: 6px; border: 1px solid var(--border, #2a2e40);
+      background: transparent; color: var(--text-secondary, #a0a4b8); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; }
+    .pp-cv:hover { color: var(--accent, #8b6dff); border-color: var(--accent, #8b6dff); }
     .pp-badge.ok { color: #34d399; border-color: rgba(52,211,153,0.4); }
     .pp-badge.local { color: #38bdf8; border-color: rgba(56,189,248,0.4); }
     .pp-badge.missing { color: #f87171; border-color: rgba(248,113,113,0.45); }
@@ -142,7 +148,7 @@ function entryPrimaryHTML(entry) {
   const id = escapeHtml(entry.id);
   const target = DescribePaperTarget(entry, { localFolderConnected: ppLocal.connected });
   if (target.kind === 'drive' || target.kind === 'local') {
-    return `<button type="button" class="pp-main is-open" data-pp-act="open" data-entry-id="${id}" title="${escapeHtml(target.label)}">${Icon('file', { size: 14 })} Open PDF</button>`;
+    return `<button type="button" class="pp-main is-open" data-pp-act="view" data-entry-id="${id}" title="${escapeHtml(target.label)} — beside the note, floating window, new tab or download">${Icon('file', { size: 14 })} Open PDF ${Icon('chevron-down', { size: 12 })}</button>`;
   }
   if (IsDriveActive()) {
     return `<button type="button" class="pp-main" data-pp-act="add" data-entry-id="${id}" title="Link a PDF from your paper folders or upload one">${Icon('plus', { size: 14 })} Add PDF ${Icon('chevron-down', { size: 12 })}</button>`;
@@ -190,6 +196,10 @@ async function runEntryAction(act, entry, ctx) {
       return;
     }
     if (act === 'upload') ShowUploadDialog(entry, ctx);
+    if (act === 'view-menu') {
+      OpenLibraryMenu(ctx.anchor, PdfViewMenuItems(entry));
+      return;
+    }
     if (act === 'add-menu') {
       OpenLibraryMenu(ctx.anchor, [
         { label: 'Link PDF from Drive', icon: 'link', run: () => runEntryAction('link', entry, ctx) },
@@ -226,7 +236,8 @@ function wire(ctx) {
       e.stopPropagation();
       const entry = GetLibraryEntries().find(x => x.id === act.getAttribute('data-entry-id'));
       const what = act.getAttribute('data-pp-act');
-      if (entry) runEntryAction(what === 'add' ? 'add-menu' : what, entry, what === 'add' ? { ...ctx, anchor: act } : ctx);
+      const menuAct = what === 'add' ? 'add-menu' : (what === 'view' ? 'view-menu' : what);
+      if (entry) runEntryAction(menuAct, entry, (what === 'add' || what === 'view') ? { ...ctx, anchor: act } : ctx);
     }
   });
   ctx.backdrop.addEventListener('change', (e) => {
@@ -261,17 +272,21 @@ RegisterLibraryExtension({ barHTML, entryStatusHTML, entryPrimaryHTML, entryMenu
 RegisterCitePreviewExtension({
   html(entry) {
     if (!entry) return '';
-    const t = DescribePaperTarget(entry, { localFolderConnected: ppLocal.connected });
-    const hasPdf = (entry.pdf && entry.pdf.driveId) || t.kind === 'local';
-    if (!hasPdf) return '';
-    const missing = entry.pdf && KnownDrivePdfStatus(entry) === 'missing';
-    return `<div class="mt-2"><button type="button" data-pp-cite-open class="text-[11px] text-emerald-400 hover:text-emerald-300 underline decoration-dotted" title="${escapeHtml(t.label || 'Open')}">${Icon('file', { size: 12 })} ${missing ? 'PDF missing — open DOI / link' : 'Open PDF'}</button></div>`;
+    const missing = entry.pdf && entry.pdf.driveId && KnownDrivePdfStatus(entry) === 'missing';
+    if (CanViewEntryPdf(entry, { localFolderConnected: ppLocal.connected })) {
+      const b = (v, icon, label) => `<button type="button" data-pp-cite-view="${v}" title="${label}" class="pp-cv">${Icon(icon, { size: 13 })}<span>${label}</span></button>`;
+      return `<div class="pp-cite-pdf"><span class="pp-cite-pdf-label">${Icon('file', { size: 13 })} PDF</span>
+        ${b('beside', 'panel-right', 'Beside note')}${b('window', 'window', 'Floating')}${b('tab', 'external', 'New tab')}${b('download', 'download', 'Download')}</div>`;
+    }
+    if (missing) return `<div class="mt-2 text-[11px] text-red-400">${Icon('alert-triangle', { size: 12 })} The linked PDF is missing from Google Drive.</div>`;
+    return '';
   },
   onClick(e, entry) {
-    if (!e.target.closest('[data-pp-cite-open]')) return;
+    const b = e.target.closest('[data-pp-cite-view]');
+    if (!b) return;
     e.preventDefault();
     e.stopPropagation();
-    OpenEntryPaper(entry).then(how => { if (!how) ppToast('No PDF, DOI or link for this entry.', 'error'); });
+    OpenPdfViewer(entry, b.getAttribute('data-pp-cite-view'));
   }
 });
 

@@ -52,6 +52,12 @@ export async function ReadDriveFileText(fileId, opts) {
   return res.text();
 }
 
+/** The file's bytes as a Blob (e.g. a paper PDF for the in-app viewer). */
+export async function ReadDriveFileBlob(fileId, opts) {
+  const res = await driveFetch(`${DRIVE_API}/${encodeURIComponent(fileId)}?alt=media`, {}, opts);
+  return res.blob();
+}
+
 /** Overwrites the file's content (Drive keeps earlier versions in its version history). */
 export async function UpdateDriveFileText(fileId, text) {
   const res = await driveFetch(`${DRIVE_UPLOAD_API}/${encodeURIComponent(fileId)}?uploadType=media&fields=${DRIVE_FILE_FIELDS}`, {

@@ -75,6 +75,12 @@ single-HTML, Overleaf + Obsidian style notes app.
   see Notes.md under `04_Icons.js`); every emoji used as an icon replaced by inline SVG (`04_Icons.js`);
   Library entries are cards with a status chip (Drive / Local / Missing / None), one main button and a ⋯
   menu (extension API: `entryStatusHTML`, `entryPrimaryHTML`, `entryMenuItems`).
+- **PDF viewer (Dec 2026, part 2, `J_Paper_PDFs/08_PDF_Viewer.js`):** papers open inside TeXidian —
+  beside the note (docked, resizable; the note stays usable), in a floating window, in a new tab, or as
+  a download, chosen per click (Library "Open PDF ▾", the cite popup, `openBibPdf(key, view)`). Drive
+  PDFs are downloaded with the Drive API (`ReadDriveFileBlob`) and shown as a blob; errors show a message
+  + "Open in new tab". BibTeX accents now display as Unicode (`bibDisplayText`). Testing: the default
+  headless Chromium has no PDF viewer — launch with `{ channel: 'chromium' }` to render real PDFs.
 - **Columns:** new Columns blocks use `members`/`rows` (+ docked text blocks); legacy `cols` from
   outside edits is converted immediately; numeric heading levels are normalised.
 - **B1–B2 (`F_Share/`):** share one note as a read-only HTML; export everything as one HTML.

@@ -438,6 +438,7 @@ export async function SaveAndDownloadApp() {
       '03_Notes/J_Paper_PDFs/04_Drive_PDF_Link.js',
       '03_Notes/J_Paper_PDFs/05_PDF_Open.js',
       '03_Notes/J_Paper_PDFs/06_Bib_Export.js',
+      '03_Notes/J_Paper_PDFs/08_PDF_Viewer.js',
       '03_Notes/J_Paper_PDFs/07_Library_PDF_UI.js',
       '03_Notes/01_Header.js',
       '03_Notes/Notes.js'

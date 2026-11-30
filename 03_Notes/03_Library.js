@@ -163,8 +163,19 @@ if (typeof document !== 'undefined' && !document.getElementById('library-modal-s
 }
 
 /** BibTeX text for display: --- → —, -- → –, braces and ~ removed. */
+const BIB_ACCENTS = { '`': '\u0300', "'": '\u0301', '^': '\u0302', '~': '\u0303', '"': '\u0308', '=': '\u0304', '.': '\u0307', 'u': '\u0306', 'v': '\u030C', 'H': '\u030B', 'c': '\u0327', 'k': '\u0328' };
+const BIB_LETTERS = { '\\ss': 'ß', '\\ae': 'æ', '\\AE': 'Æ', '\\oe': 'œ', '\\OE': 'Œ', '\\o': 'ø', '\\O': 'Ø', '\\aa': 'å', '\\AA': 'Å', '\\l': 'ł', '\\L': 'Ł', '\\i': 'ı', '\\j': 'ȷ', '\\&': '&', '\\%': '%', '\\_': '_' };
+
+/** BibTeX field text for display: dashes, braces, ~ and common accents ({\"o} → ö, Beno{\^\i}t → Benoît). */
 export function bibDisplayText(text) {
-  return String(text || '').replace(/---/g, '—').replace(/--/g, '–').replace(/[{}]/g, '').replace(/~/g, ' ').trim();
+  let s = String(text || '');
+  // accent commands: \'e  \'{e}  {\'e}  \^\i  \v{s}
+  s = s.replace(/\\([`'^~"=.uvHck])\s*\{?\s*(\\[ij]|[A-Za-z])\s*\}?/g, (m, acc, ch) => {
+    const base = ch === '\\i' ? 'i' : ch === '\\j' ? 'j' : ch;
+    return (base + BIB_ACCENTS[acc]).normalize('NFC');
+  });
+  s = s.replace(/\\(ss|ae|AE|oe|OE|aa|AA|o|O|l|L|i|j)(?![A-Za-z])\s*|\\[&%_]/g, m => BIB_LETTERS[m.trim()] || m);
+  return s.replace(/---/g, '—').replace(/--/g, '–').replace(/[{}]/g, '').replace(/~/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 function closeLibraryMenu() {
@@ -385,20 +396,20 @@ export function OpenLibraryModal({ onUpdate = null } = {}) {
       </div>`;
   };
 
-  const copyText = (text) => {
+  const libCopyText = (text) => {
     try { navigator.clipboard.writeText(text); } catch (_) {
       const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
       try { document.execCommand('copy'); } catch (__) {} ta.remove();
     }
   };
 
-  const entryMenuItems = (entry) => {
+  const libEntryMenuItems = (entry) => {
     const extItems = [];
     libraryExtensions.forEach(x => { try { if (typeof x.entryMenuItems === 'function') extItems.push(...(x.entryMenuItems(entry, extCtx) || [])); } catch (e) { console.warn(e); } });
     return [
       ...extItems,
       ...(extItems.length ? ['sep'] : []),
-      { label: 'Copy cite', icon: 'copy', run: () => copyText(`$\\cite{${entry.key}}$`) },
+      { label: 'Copy cite', icon: 'copy', run: () => libCopyText(`$\\cite{${entry.key}}$`) },
       { label: 'Edit BibTeX', icon: 'pencil', run: () => openPastePanel(entry) },
       { label: 'Delete', icon: 'trash', danger: true, run: () => {
         if (!confirm(`Delete "${entry.key}" from the library?\n\nExisting \\cite{${entry.key}} references in notes will render as unresolved.`)) return;
@@ -440,7 +451,7 @@ export function OpenLibraryModal({ onUpdate = null } = {}) {
       row.querySelector('.library-more-btn').addEventListener('click', (e) => {
         e.stopPropagation();
         if (document.querySelector('.lib-menu')) { closeLibraryMenu(); return; }
-        OpenLibraryMenu(e.currentTarget, entryMenuItems(entry));
+        OpenLibraryMenu(e.currentTarget, libEntryMenuItems(entry));
       });
     });
     libraryExtensions.forEach(x => { try { if (typeof x.wire === 'function') x.wire(extCtx); } catch (e) { console.warn(e); } });

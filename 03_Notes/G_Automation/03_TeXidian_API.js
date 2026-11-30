@@ -19,6 +19,7 @@ import { SetEntryDrivePdf, UnlinkEntryPdf, HasDriveSearchPermission, FindDrivePd
 import { FindLocalPdfCandidates } from '../J_Paper_PDFs/03_Local_PDF_Folder.js';
 import { GetLocalPaperFolderState } from '../J_Paper_PDFs/02_Paper_Folders.js';
 import { OpenEntryPaper } from '../J_Paper_PDFs/05_PDF_Open.js';
+import { OpenPdfViewer } from '../J_Paper_PDFs/08_PDF_Viewer.js';
 
 export const TEXIDIAN_API_VERSION = 2;
 
@@ -107,8 +108,11 @@ export const TeXidianAPI = Object.freeze({
   unlinkPdf: (key) => UnlinkEntryPdf(bibEntryByKey(key)),
   /** { candidates: [{ source: 'local'|'drive', name, path|driveId, folderLabel?, score 1–3 }], notes } */
   findPdfCandidates: (key) => findApiPdfCandidates(key),
-  /** Opens the paper (Drive → local → DOI → URL); returns which. Browsers may block it without a click. */
-  openBibPdf: (key) => OpenEntryPaper(bibEntryByKey(key))
+  /**
+   * Opens the paper. No view: new tab, Drive → local → DOI → URL (v2 behaviour). view 'beside' |
+   * 'window' | 'tab' | 'download': the in-app PDF viewer (falls back to the DOI / link).
+   */
+  openBibPdf: (key, view) => (view ? OpenPdfViewer(bibEntryByKey(key), view) : OpenEntryPaper(bibEntryByKey(key)))
 });
 
 if (typeof window !== 'undefined') window.TeXidianAPI = TeXidianAPI;

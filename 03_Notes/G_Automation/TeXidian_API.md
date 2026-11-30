@@ -73,7 +73,7 @@ connect it themselves; every error message says which menu item to click.
 | `linkPdf(key, driveFileId)` | Links a Drive file (name + folder read from Drive; refused if trashed). Needs a tab signed in to Google (any Drive action by the user once). Returns the link. |
 | `unlinkPdf(key)` | Removes the Drive link (the file stays in Drive). `true` when there was one. |
 | `findPdfCandidates(key)` | `{ candidates: [{ source: 'local' \| 'drive', name, path \| driveId, folderLabel?, score }], notes }` — score 3 = the owner's exact file name, 2 = title + first author, 1 = cite key in the name. Drive is searched only after the user pressed *Find PDFs → Search Google Drive too* once in this tab; `notes` says what was not searched. |
-| `openBibPdf(key)` | Opens the paper: Drive PDF → local PDF → DOI → URL; returns `'drive' \| 'local' \| 'doi' \| 'url' \| ''`. Browsers may block the new tab when not called from a click. |
+| `openBibPdf(key, view?)` | No view: opens the paper in a new tab — Drive PDF → local PDF → DOI → URL; returns `'drive' \| 'local' \| 'doi' \| 'url' \| ''`. With `view` = `'beside'` (panel docked next to the note), `'window'` (floating window), `'tab'` or `'download'`: the in-app PDF viewer; returns the view used or `'fallback'` (message + "Open in new tab" shown, or the DOI/link opened). Browsers may block new tabs when not called from a click. |
 
 Naming scheme the owner uses for PDFs: `(Shekhar)_Title.pdf`, `(Shekhar_&_Pillai)_Title.pdf`,
 `(Shekhar_&_Pillai_et_al)_Level_Setbased_Topology_Optimization_….pdf` (title words capitalised,

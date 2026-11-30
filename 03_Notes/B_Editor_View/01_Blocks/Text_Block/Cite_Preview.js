@@ -8,7 +8,7 @@
  * are registered once per page (window flag), so no per-block cleanup is required.
  */
 
-import { FindLibraryEntryByKey, GetCitationStyle } from '../../../03_Library.js';
+import { FindLibraryEntryByKey, GetCitationStyle, bibDisplayText } from '../../../03_Library.js';
 import { escapeHtml } from '../../../02_Utils.js';
 import { formatCitationLabel } from '../../../Writing_Engine/BibTeX_Parser.js';
 
@@ -29,7 +29,7 @@ function ensureDock() {
   dockEl = document.createElement('div');
   dockEl.id = 'notes-cite-preview-dock';
   dockEl.style.cssText = `
-    position: fixed; z-index: 70; width: 340px; max-width: calc(100vw - 24px);
+    position: fixed; z-index: 120; width: 340px; max-width: calc(100vw - 24px);
     display: none; border-radius: 14px; overflow: hidden;
     border: 1px solid var(--border, #2a2e40); background: var(--card, #1c1f2e);
     box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55); font-size: 12px;`;
@@ -72,10 +72,10 @@ function buildEntryHtml(entry, keysRaw) {
 
   const surnames = String(entry.author || entry.editor || '')
     .split(/\s+and\s+/i)
-    .map(a => a.trim())
+    .map(a => bibDisplayText(a))
     .filter(Boolean);
   const authors = surnames.length ? surnames.join(', ') : '';
-  const metaLine = [entry.year, entry.journal, entry.volume ? `vol. ${entry.volume}` : '', entry.pages ? `pp. ${entry.pages}` : '']
+  const metaLine = [entry.year, bibDisplayText(entry.journal), entry.volume ? `vol. ${entry.volume}` : '', entry.pages ? `pp. ${entry.pages}` : '']
     .filter(Boolean).join(' · ');
 
   let linkHtml = '';
@@ -98,7 +98,7 @@ function buildEntryHtml(entry, keysRaw) {
         <span class="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-400 border border-purple-500/30 uppercase">${escapeHtml(entry.type || 'misc')}</span>
         <span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-400 border border-sky-500/30" title="Rendered with the current style">[${escapeHtml(formatCitationLabel(entry, GetCitationStyle(), null))}]</span>
       </div>
-      <div class="text-sm font-semibold text-[var(--text)] leading-snug">${escapeHtml(entry.title || '(no title)')}</div>
+      <div class="text-sm font-semibold text-[var(--text)] leading-snug">${escapeHtml(bibDisplayText(entry.title) || '(no title)')}</div>
       ${authors ? `<div class="text-[11px] text-[var(--text-secondary)] mt-1">${escapeHtml(authors)}</div>` : ''}
       ${metaLine ? `<div class="text-[11px] text-[var(--text-secondary)] mt-0.5 italic">${escapeHtml(metaLine)}</div>` : ''}
       ${linkHtml ? `<div class="mt-2">${linkHtml}</div>` : ''}

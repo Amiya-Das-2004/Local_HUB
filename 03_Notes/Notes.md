@@ -145,7 +145,8 @@ Comprehensive modular documentation of the Local_HUB Notes engine. Includes card
 │   ├── 04_Drive_PDF_Link.js                ← entry.pdf link via picker, upload, "PDF missing" check, Find PDFs on Drive
 │   ├── 05_PDF_Open.js                      ← Open a reference: Drive PDF → local PDF → DOI → URL
 │   ├── 06_Bib_Export.js                    ← Export .bib (library / cited in a note), verbatim entries, optional file = {Drive link}
-│   └── 07_Library_PDF_UI.js                ← Library bar + per-entry buttons/badges, dialogs, cite-popup 📄 (registered extensions)
+│   ├── 07_Library_PDF_UI.js                ← Library bar + per-entry status chip / main button / ⋯ items, dialogs, cite-popup PDF buttons
+│   └── 08_PDF_Viewer.js                    ← In-app PDF viewer: beside the note (docked, resizable) / floating window / new tab / download
 │
 └── Writing_Engine/                         ← Core text, math, TikZ, and formatting compilers
     ├── Asset_Store.js                      ← Image store: each image once by content hash, blocks hold asset:<hash>, files get only referenced images
@@ -263,10 +264,10 @@ Module-level side effects: exports `window.SaveNotesState` / `flushNotesSave` / 
 | `UpsertLibraryEntry(entry)` | 83 - 85 | Alias of `SaveLibraryEntry()` for call sites that prefer upsert semantics. |
 | `DeleteLibraryEntry(idOrKey)` | 91 - 105 | Removes a bibliography entry matched by id OR citation key (case-insensitive) and persists changes. |
 | `ImportBibtexToLibrary(rawBibtex)` | 113 - 126 | Parses one or more BibTeX entries from raw text and upserts them into the bibliography vault; returns `{ added, skipped, entries, errors }`. |
-| `bibDisplayText(text)` | 166 - 168 | BibTeX text for display: `---` → —, `--` → –, braces and `~` removed. |
-| `closeLibraryMenu()` / `OpenLibraryMenu(anchor, items)` | 170 - 198 | Small pop-up menu (z 300) next to a button: `[{ label, icon, danger, run } \| 'sep']`; closes on outside click. Used by the ⋯ button and the PDF extension's "Add PDF". |
-| `RegisterLibraryExtension(ext)` / `extHtml(fn, …args)` | 201 - 204 | Extensions add to the modal without being imported by it: `{ barHTML(ctx), entryStatusHTML(entry), entryPrimaryHTML(entry), entryMenuItems(entry, ctx), wire(ctx), onOpen(ctx) }` with `ctx = { backdrop, listEl, refresh(), commit() }` (used by `J_Paper_PDFs/07_Library_PDF_UI.js`). |
-| `OpenLibraryModal({ onUpdate = null } = {})` | 224 - 517 | Opens an Overleaf-style vault dialog (with `TYPE_BADGE` type chips and `_pendingEntries` import buffering) to search, preview, add via BibTeX, edit raw fields, delete citations, and switch active citation style with live callbacks. | Has an extension bar (`#library-ext-bar`) under the title, extension badges/buttons on each entry, and calls the extensions' `wire` after each render and `onOpen` once. **Look (Dec 2026):** each entry is a card — key, type, PDF status chip, then one main button + ⋯ (extension items, then Copy cite `$\cite{key}$`, Edit BibTeX, Delete in red with a confirm); the title uses the full width; authors · year · journal wrap to two lines (`bibDisplayText`). Header inputs use `var(--card)` (the old `var(--background, #0d0f16)` was undefined in light mode → dark-on-dark Style menu); styles `#library-modal-styles`.
+| `BIB_ACCENTS` / `BIB_LETTERS` / `bibDisplayText(text)` | 166 - 179 | BibTeX text for display: accents to Unicode (`Beno{\^\i}t` → Benoît, `M{\"u}ller` → Müller, `\ss` → ß, `\&` → &), `---` → —, `--` → –, braces and `~` removed. Used by the Library, the cite popup and the PDF viewer title. |
+| `closeLibraryMenu()` / `OpenLibraryMenu(anchor, items)` | 181 - 209 | Small pop-up menu (z 300) next to a button: `[{ label, icon, danger, run } \| 'sep']`; closes on outside click. Used by the ⋯ button and the PDF extension's "Add PDF". |
+| `RegisterLibraryExtension(ext)` / `extHtml(fn, …args)` | 212 - 215 | Extensions add to the modal without being imported by it: `{ barHTML(ctx), entryStatusHTML(entry), entryPrimaryHTML(entry), entryMenuItems(entry, ctx), wire(ctx), onOpen(ctx) }` with `ctx = { backdrop, listEl, refresh(), commit() }` (used by `J_Paper_PDFs/07_Library_PDF_UI.js`). |
+| `OpenLibraryModal({ onUpdate = null } = {})` | 235 - 528 | Opens an Overleaf-style vault dialog (with `TYPE_BADGE` type chips and `_pendingEntries` import buffering) to search, preview, add via BibTeX, edit raw fields, delete citations, and switch active citation style with live callbacks. | Has an extension bar (`#library-ext-bar`) under the title, extension badges/buttons on each entry, and calls the extensions' `wire` after each render and `onOpen` once. **Look (Dec 2026):** each entry is a card — key, type, PDF status chip, then one main button + ⋯ (extension items, then Copy cite `$\cite{key}$`, Edit BibTeX, Delete in red with a confirm); the title uses the full width; authors · year · journal wrap to two lines (`bibDisplayText`). Header inputs use `var(--card)` (the old `var(--background, #0d0f16)` was undefined in light mode → dark-on-dark Style menu); styles `#library-modal-styles`.
 
 ## Tab_Notes
 **Tab_Notes/Tab_Save_Handler.js**
@@ -282,9 +283,9 @@ Module-level side effects: exports `window.SaveNotesState` / `flushNotesSave` / 
 | `clearAllTabLocalCaches()` | 105 - 142 | Clears every `*_Local_Cache` localStorage key (plus ProffTrack/RD/Papers keys), resets `window.__NOTES_UNSAVED__`/`__HAS_UNSAVED_CHANGES__`/`__NOTES_UNSAVED_COUNT__`, calls `window.ClearNotesLocalCache()`, and resets the unsaved badge via `MarkUnsavedChanges(false, 0)`. |
 | `bundleTabFile(filePath)` | 146 - 170 | Fetches one modular JS file (resolved against the project root via `import.meta.url`), strips `import`/`export` statements, and returns a commented flat code chunk; missing files are skipped with a warning. |
 | `bundleTabGroup(files)` | 172 - 176 | Sequentially concatenates `bundleTabFile` output for a file list. |
-| `sharedComponentFiles` / `tabHandlerFiles` / `tabModuleFiles` | 178 - 311 | The tab bundler's three registration arrays: 8 shared `00_Components` files, the 3 `Tab_Notes` handler adapters, and the full ordered ordered Notes module graph (dependency-ordered: state → utils → engines → block infra → block renderers → text submodules → editor chrome → card view → graph → header → Notes.js). New Notes modules MUST be added here. `Writing_Engine/Asset_Store.js` and `Asset_Migrate.js` come BEFORE `00_State.js` (it uses them at load); `G_Automation/` and `H_Google_Drive/` come after `D_Data_File/03_Data_File_Mode.js` and before `04_Data_File_UI.js`; `I_PDF_Export/` and `J_Paper_PDFs/` come before `01_Header.js`. |
-| `SaveNotesStandalone(options = {})` | 321 - 471 | Bundles the Notes page into a self-contained, standalone single-file HTML document: clones the document, syncs vaults via `syncTabStatesToDOM`, and (when not already standalone) flattens shared components + handlers + tab modules into one inline module that defines `LoadThisPage()` (boots `initNotesApp` + all three tab overrides) and a `handlePageRoute()` hash router, replacing the `#localhub-router` boot script. Inside an already-standalone file it just re-emits itself with fresh vault data. Cleans injected dev/live-reload and TikZ engine tags, empties runtime containers, downloads via blob, clears local caches, and flashes the Save button green for 2s. Before download it strips dev scripts and runtime TikZ elements (`#tikzjax-js`, `#tikzjax-css`, `#tikz-engine-host`, `#tikz-saved-fonts` — saved fonts already live in `#NotesData`). Options: `appOnly` (#NotesData becomes an empty vault marked `vaultMeta.appOnly` + `dataFileName` — the notes live in the data file), `payload` (embed this vault instead of the live one — share/export), `fileName`, `markSaved` (only a full embedded save clears the unsaved state). A full save drops a stale `appOnly` marker. Transient UI (`.df-overlay`, `.df-toast`, `.df-menu`) is stripped from the clone. |
-| `InitTabSaveOverride()` | 475 - 529 | Swaps the shared Save-button binding (which would build the all-in-one app) for the per-tab `SaveNotesStandalone` by cloning the button, and provides a standalone implementation of `window.MarkUnsavedChanges(dirty, count)` driving the `.save-badge` unsaved-changes pill (restoring any count present on mount). The Save click goes to `window.HandleNotesSave` (data-file mode decides: overwrite the data file, ask to reconnect, or fall back to `SaveNotesStandalone`); it also exposes `window.SaveNotesStandalone` and calls `window.MountDataFileUI()` after every header mount. |
+| `sharedComponentFiles` / `tabHandlerFiles` / `tabModuleFiles` | 178 - 312 | The tab bundler's three registration arrays: 8 shared `00_Components` files, the 3 `Tab_Notes` handler adapters, and the full ordered ordered Notes module graph (dependency-ordered: state → utils → engines → block infra → block renderers → text submodules → editor chrome → card view → graph → header → Notes.js). New Notes modules MUST be added here. `Writing_Engine/Asset_Store.js` and `Asset_Migrate.js` come BEFORE `00_State.js` (it uses them at load); `G_Automation/` and `H_Google_Drive/` come after `D_Data_File/03_Data_File_Mode.js` and before `04_Data_File_UI.js`; `I_PDF_Export/` and `J_Paper_PDFs/` come before `01_Header.js`. |
+| `SaveNotesStandalone(options = {})` | 322 - 472 | Bundles the Notes page into a self-contained, standalone single-file HTML document: clones the document, syncs vaults via `syncTabStatesToDOM`, and (when not already standalone) flattens shared components + handlers + tab modules into one inline module that defines `LoadThisPage()` (boots `initNotesApp` + all three tab overrides) and a `handlePageRoute()` hash router, replacing the `#localhub-router` boot script. Inside an already-standalone file it just re-emits itself with fresh vault data. Cleans injected dev/live-reload and TikZ engine tags, empties runtime containers, downloads via blob, clears local caches, and flashes the Save button green for 2s. Before download it strips dev scripts and runtime TikZ elements (`#tikzjax-js`, `#tikzjax-css`, `#tikz-engine-host`, `#tikz-saved-fonts` — saved fonts already live in `#NotesData`). Options: `appOnly` (#NotesData becomes an empty vault marked `vaultMeta.appOnly` + `dataFileName` — the notes live in the data file), `payload` (embed this vault instead of the live one — share/export), `fileName`, `markSaved` (only a full embedded save clears the unsaved state). A full save drops a stale `appOnly` marker. Transient UI (`.df-overlay`, `.df-toast`, `.df-menu`) is stripped from the clone. |
+| `InitTabSaveOverride()` | 476 - 530 | Swaps the shared Save-button binding (which would build the all-in-one app) for the per-tab `SaveNotesStandalone` by cloning the button, and provides a standalone implementation of `window.MarkUnsavedChanges(dirty, count)` driving the `.save-badge` unsaved-changes pill (restoring any count present on mount). The Save click goes to `window.HandleNotesSave` (data-file mode decides: overwrite the data file, ask to reconnect, or fall back to `SaveNotesStandalone`); it also exposes `window.SaveNotesStandalone` and calls `window.MountDataFileUI()` after every header mount. |
 
 **Tab_Notes/Tab_Logo_Handler.js**
 
@@ -1041,11 +1042,11 @@ The "image folder": one folder the user connects once from the storage-chip menu
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `TEXIDIAN_API_VERSION` | 23 - 23 | `2` (BibTeX ↔ PDF calls added). |
-| `bibEntryByKey(key)` / `linkApiPdf(key, driveFileId)` / `findApiPdfCandidates(key)` | 26 - 52 | Library entry by key (case-insensitive); link a Drive file (name + folder from `GetDriveFileInfo`, refused when trashed); local + Drive suggestions with notes on what was not searched. |
-| `listApiNotes()` | 55 - 57 | `[{ id, title, folder, blocks }]` (block count only). |
-| `readClipboardImage()` | 60 - 68 | First image on the system clipboard (`navigator.clipboard.read`), readable errors. |
-| `TeXidianAPI` | 70 - 112 | Frozen object: `version`, `listNotes`, `getNote`, `blockTypes`, `createNewBlock`, `createBlockWithMembers`, `insertBlock(note, blockOrArray, at, { render })`, `addBlock(note, type, options, at)`, `rerender`, `imageInboxStatus`, `listInboxImages`, `addImageFromInbox(note, fileName, opts)`, `addImageFromClipboard(note, opts)`, `addImageFromDataUrl(note, dataUrl, opts)`; v2: `listBib()`, `getBibPdf(key)`, `linkPdf(key, driveFileId)`, `unlinkPdf(key)`, `findPdfCandidates(key)`, `openBibPdf(key)`. |
+| `TEXIDIAN_API_VERSION` | 24 - 24 | `2` (BibTeX ↔ PDF calls added). |
+| `bibEntryByKey(key)` / `linkApiPdf(key, driveFileId)` / `findApiPdfCandidates(key)` | 27 - 53 | Library entry by key (case-insensitive); link a Drive file (name + folder from `GetDriveFileInfo`, refused when trashed); local + Drive suggestions with notes on what was not searched. |
+| `listApiNotes()` | 56 - 58 | `[{ id, title, folder, blocks }]` (block count only). |
+| `readClipboardImage()` | 61 - 69 | First image on the system clipboard (`navigator.clipboard.read`), readable errors. |
+| `TeXidianAPI` | 71 - 116 | Frozen object: `version`, `listNotes`, `getNote`, `blockTypes`, `createNewBlock`, `createBlockWithMembers`, `insertBlock(note, blockOrArray, at, { render })`, `addBlock(note, type, options, at)`, `rerender`, `imageInboxStatus`, `listInboxImages`, `addImageFromInbox(note, fileName, opts)`, `addImageFromClipboard(note, opts)`, `addImageFromDataUrl(note, dataUrl, opts)`; v2: `listBib()`, `getBibPdf(key)`, `linkPdf(key, driveFileId)`, `unlinkPdf(key)`, `findPdfCandidates(key)`, `openBibPdf(key, view?)` (view `'beside' | 'window' | 'tab' | 'download'` → in-app viewer). |
 
 Module side effect: `window.TeXidianAPI = TeXidianAPI` (imported for side effects by `Notes.js`).
 
@@ -1093,10 +1094,11 @@ The data file can live in Google Drive: open it from Drive, edit, Save / Ctrl+S 
 | `driveFileInfo(f)` | 34 - 36 | `{ id, name, modifiedTime, lastModified, size, trashed, parentId }`. |
 | `ListDriveJsonFiles()` | 39 - 43 | JSON files TeXidian can see, newest first. |
 | `GetDriveFileInfo(id)` / `ReadDriveFileText(id)` | 45 - 53 | Metadata / content (`alt=media`). |
-| `UpdateDriveFileText(id, text)` | 56 - 63 | Overwrites the content (`PATCH upload … uploadType=media`). |
-| `CreateDriveJsonFile(name, text, folderId)` | 66 - 77 | Multipart create in My Drive (or a folder). |
-| `CreateDriveBinaryFile(name, blob, mimeType, folderId)` | 80 - 93 | Multipart upload of a binary file (paper PDFs). |
-| `ListDriveFolderChildren(folderId, opts)` | 100 - 104 | Files and folders directly in a folder (paged); for folders the user did not pick, needs `extraScopes: [DRIVE_METADATA_SCOPE]`. |
+| `ReadDriveFileBlob(id, opts)` | 56 - 59 | The file's bytes as a Blob (`alt=media`) — paper PDFs for the in-app viewer (`J_Paper_PDFs/08_PDF_Viewer.js`). |
+| `UpdateDriveFileText(id, text)` | 62 - 69 | Overwrites the content (`PATCH upload … uploadType=media`). |
+| `CreateDriveJsonFile(name, text, folderId)` | 72 - 83 | Multipart create in My Drive (or a folder). |
+| `CreateDriveBinaryFile(name, blob, mimeType, folderId)` | 86 - 99 | Multipart upload of a binary file (paper PDFs). |
+| `ListDriveFolderChildren(folderId, opts)` | 106 - 110 | Files and folders directly in a folder (paged); for folders the user did not pick, needs `extraScopes: [DRIVE_METADATA_SCOPE]`. |
 
 **04_Drive_Handle.js**
 
@@ -1217,7 +1219,7 @@ Module side effects: injects `#pdf-export-styles`; sets `window.OpenPdfExportDia
 
 ## J_Paper_PDFs
 
-Each BibTeX entry can point to its paper PDF. **Open order** (📄 in the library and in the cite popup): the linked **Drive PDF** when Google Drive is active (localhost, set up, online, file not missing) → the PDF in the **local PDF folder** (found by name, all sub-folders, offline) → the **DOI** link → the entry's **URL** (books, web pages). **Naming scheme** (owner's): `(Shekhar)_…`, `(Shekhar_&_Pillai)_…`, `(Shekhar_&_Pillai_et_al)_Level_Setbased_Topology_….pdf` — title words capitalised, `_` between words, punctuation/hyphens dropped; matched tolerantly (letters/digits only, case/accents ignored, `&` = `and`). Data: `entry.pdf = { driveId, name, folderId, folderLabel, linkedAt }` (Drive), `entry.localPdf = { name, path }` (a confirmed local file), `vaultMeta.paperFolders = [{ id, label }]`; `url`/`doi` never touched; all ordinary unsaved edits. Google: link/upload/open use `drive.file`; **Find PDFs → Search Google Drive too** asks once for `drive.metadata.readonly` (names only). Without Drive (file://, offline, signed out) links and badges still show and Drive buttons are hidden.
+Each BibTeX entry can point to its paper PDF. **Open order** (the main button's "New tab", the no-view `openBibPdf(key)`): the linked **Drive PDF** when Google Drive is active (localhost, set up, online, file not missing) → the PDF in the **local PDF folder** (found by name, all sub-folders, offline) → the **DOI** link → the entry's **URL** (books, web pages). **Naming scheme** (owner's): `(Shekhar)_…`, `(Shekhar_&_Pillai)_…`, `(Shekhar_&_Pillai_et_al)_Level_Setbased_Topology_….pdf` — title words capitalised, `_` between words, punctuation/hyphens dropped; matched tolerantly (letters/digits only, case/accents ignored, `&` = `and`). Data: `entry.pdf = { driveId, name, folderId, folderLabel, linkedAt }` (Drive), `entry.localPdf = { name, path }` (a confirmed local file), `vaultMeta.paperFolders = [{ id, label }]`; `url`/`doi` never touched; all ordinary unsaved edits. Google: link/upload/open use `drive.file`; **Find PDFs → Search Google Drive too** asks once for `drive.metadata.readonly` (names only). Without Drive (file://, offline, signed out) links and badges still show and Drive buttons are hidden.
 
 **01_Paper_Name.js** *(pure)*
 
@@ -1324,15 +1326,42 @@ Each BibTeX entry can point to its paper PDF. **Open order** (📄 in the librar
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `ppToast(msg, kind, ms)` / `readFileLinksPref()` / `ppDialog(title, html, wire)` | 88 - 108 | Toasts, the "add file = links" preference, dialog shell. |
-| `barHTML()` | 112 - 124 | Paper folders · Find PDFs · Export .bib · Export cited .bib (when a note is open) · add file = links · Drive/Local status. |
-| `entryStatusHTML(entry)` | 127 - 138 | Status chips next to the key, colour **and** text: Drive (green, cloud) / Local (blue, laptop) / Missing (red, warning) / None (grey). |
-| `entryPrimaryHTML(entry)` / `entryMenuItems(entry, ctx)` | 141 - 171 | One main button: **Open PDF** (linked or found), **Add PDF ▾** (Link from Drive / Upload; Drive active), or **Open DOI / Open link**. ⋯ items: Open DOI/link (when the main button is Add PDF), Link/Change PDF, Upload PDF, Unlink PDF. |
-| `runEntryAction(act, entry, ctx)` / `wire(ctx)` | 173 - 237 | Click handling (open, link, unlink, upload; bar buttons; export). |
-| `refreshBar(ctx)` / `onOpen(ctx)` | 239 - 255 | Local folder state + PDF list, Drive missing checks (forced), redraw. |
-| `ShowPaperFoldersDialog(ctx)` | 280 - 326 | Drive folders (add with the picker, edit labels, remove) and the local folder (choose, allow, rescan, change, disconnect). |
-| `ShowUploadDialog(entry, ctx)` | 329 - 377 | Choose a local PDF → paper folder or a sub-folder (picker) → upload as the scheme's name → link. |
-| `ShowFindPdfsDialog(ctx, { searchDrive })` | 384 - 445 | Suggestions (local + Drive after "Search Google Drive too"), nothing ticked by default, "Link ticked". |
+| `ppToast(msg, kind, ms)` / `readFileLinksPref()` / `ppDialog(title, html, wire)` | 94 - 114 | Toasts, the "add file = links" preference, dialog shell. |
+| `barHTML()` | 118 - 130 | Paper folders · Find PDFs · Export .bib · Export cited .bib (when a note is open) · add file = links · Drive/Local status. |
+| `entryStatusHTML(entry)` | 133 - 144 | Status chips next to the key, colour **and** text: Drive (green, cloud) / Local (blue, laptop) / Missing (red, warning) / None (grey). |
+| `entryPrimaryHTML(entry)` / `entryMenuItems(entry, ctx)` | 147 - 177 | One main button: **Open PDF ▾** (linked or found → `PdfViewMenuItems`: Beside the note · Floating window · New tab · Download), **Add PDF ▾** (Link from Drive / Upload; Drive active), or **Open DOI / Open link**. ⋯ items: Open DOI/link (when the main button is Add PDF), Link/Change PDF, Upload PDF, Unlink PDF. |
+| `runEntryAction(act, entry, ctx)` / `wire(ctx)` | 179 - 248 | Click handling (open, link, unlink, upload; bar buttons; export). |
+| `refreshBar(ctx)` / `onOpen(ctx)` | 250 - 266 | Local folder state + PDF list, Drive missing checks (forced), redraw. |
+| `RegisterCitePreviewExtension({ html, onClick })` | 272 - 291 | Cite popup line: **PDF · Beside note · Floating · New tab · Download** (→ `OpenPdfViewer`) when the entry has a PDF here, or "The linked PDF is missing from Google Drive". |
+| `ShowPaperFoldersDialog(ctx)` | 295 - 341 | Drive folders (add with the picker, edit labels, remove) and the local folder (choose, allow, rescan, change, disconnect). |
+| `ShowUploadDialog(entry, ctx)` | 344 - 392 | Choose a local PDF → paper folder or a sub-folder (picker) → upload as the scheme's name → link. |
+| `ShowFindPdfsDialog(ctx, { searchDrive })` | 399 - 460 | Suggestions (local + Drive after "Search Google Drive too"), nothing ticked by default, "Link ticked". |
+
+**08_PDF_Viewer.js** — injects `#pdf-viewer-styles`. Reading a paper inside TeXidian. Drive PDFs are downloaded with the Drive API (`ReadDriveFileBlob`, `drive.file`) and shown as a `blob:` URL in an `<iframe>` (the browser's own PDF viewer); local PDFs come from the local paper folder. **Beside the note:** a panel docked on the right below the header (`body.tix-pdf-docked` pads `#root`, so the note shrinks and stays usable; the floating toolbar re-centres), resizable by its left edge (width in `localStorage` `tixidian-pdf-panel-width`). **Floating window:** draggable by its header, resizable from the corner, like a `[[ ]]` preview. Header: swap dock/window, new tab, download, close (Esc closes the top viewer). If the PDF cannot be loaded (offline, signed out, missing, no local copy) the panel shows a short message and **Open in new tab** (Drive page / DOI / link) — never a blank panel. z-index 97 (above the page, below menus 150 and modals 200).
+
+| Import Location | Functions Imported | used in Functions |
+| :--- | :--- | :--- |
+| `../02_Utils.js` | `escapeHtml` | `OpenPdfViewer()` |
+| `../04_Icons.js` | `Icon` | header buttons, menu items |
+| `../03_Library.js` | `bibDisplayText` | `entryLabel()`, panel title |
+| `../H_Google_Drive/03_Drive_Files.js` | `ReadDriveFileBlob` | `LoadEntryPdf()` |
+| `./04_Drive_PDF_Link.js` | `DrivePdfViewUrl`, `KnownDrivePdfStatus` | `CanViewEntryPdf()`, `fallbackUrl()` |
+| `./03_Local_PDF_Folder.js` | `ResolveLocalPdf`, `ReadLocalPdfFile`, `PeekLocalPdf` | `CanViewEntryPdf()`, `LoadEntryPdf()` |
+| `./02_Paper_Folders.js` | `GetLocalPaperFolderHandle` | `LoadEntryPdf()` |
+| `./05_PDF_Open.js` | `IsDriveActive`, `OpenEntryPaper` | `CanViewEntryPdf()`, `LoadEntryPdf()`, tab fallback |
+| `./01_Paper_Name.js` | `PaperFileName` | download name |
+
+| Functions | Line Range | Description |
+| :--- | :--- | :--- |
+| `PDF_PANEL_WIDTH_KEY` / `pdfBlobCache` / styles | 24 - 57 | Remembered panel width; loaded PDFs by cite key (one download per session); the injected styles. |
+| `entryLabel(entry)` | 59 - 62 | "Surname Year" for the panel header. |
+| `CanViewEntryPdf(entry, { localFolderConnected })` | 65 - 69 | True when a PDF can be shown here: a Drive link (Drive active, not missing) or a local-folder file. |
+| `LoadEntryPdf(entry)` | 75 - 98 | `{ url, name, kind: 'drive' \| 'local' }` — Drive first, then the local folder; throws a readable error. |
+| `downloadUrl(url, name)` / `fallbackUrl(entry)` | 100 - 111 | Save the PDF as `PaperFileName(entry)`; Drive page / DOI / URL for "Open in new tab". |
+| `ClosePdfViewer(which)` | 113 - 118 | Close the docked panel, the window, or both. |
+| `makeWindowDraggable(panel)` / `makeDockResizable(panel)` | 120 - 154 | Drag the window by its header; drag the docked panel's edge (width saved). |
+| `OpenPdfViewer(entry, view)` | 160 - 226 | `view` = `'beside' \| 'window' \| 'tab' \| 'download'`. Tab/download open the blob in a tab opened inside the click (pop-up blockers), falling back to `OpenEntryPaper`. Returns the view used or `'fallback'`. |
+| `PdfViewMenuItems(entry)` / `closeLibraryIfOpen()` | 229 - 242 | The four menu items of the Library's **Open PDF ▾** (choosing one closes the Library). |
 
 ## A_Notes_Card_View
 **01_Navbar.js**
@@ -1957,13 +1986,13 @@ Inside `RenderLaTeXEditor`: `insertBlock(type, level, targetIndex)` (the "Add Bl
 
 | Import Location | Functions Imported | used in Functions |
 | :--- | :--- | :--- |
-| `../../../03_Library.js` | `FindLibraryEntryByKey`, `GetCitationStyle` | `buildEntryHtml()`, `showDockFor()` |
+| `../../../03_Library.js` | `FindLibraryEntryByKey`, `GetCitationStyle`, `bibDisplayText` | `buildEntryHtml()` (title, authors, journal shown without TeX markup), `showDockFor()` |
 | `../../../02_Utils.js` | `escapeHtml` | `buildEntryHtml()` |
 | `../../../Writing_Engine/BibTeX_Parser.js` | `formatCitationLabel` | `buildEntryHtml()` |
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `RegisterCitePreviewExtension(ext)` | 18 - 20 | Extensions add a line to the dock: `{ html(entry), onClick(event, entry) }` (J_Paper_PDFs: 📄 Open PDF); `dockEntry` = the entry shown. |
+| `RegisterCitePreviewExtension(ext)` | 18 - 20 | Extensions add a line to the dock: `{ html(entry), onClick(event, entry) }` (J_Paper_PDFs: PDF · Beside note · Floating · New tab · Download); `dockEntry` = the entry shown. The dock is `z-index: 120` (above the PDF viewer panels, below modals). |
 | `ensureDock()` | 27 - 59 | Lazily creates the shared floating preview dock element. |
 | `buildEntryHtml(entry, keysRaw)` | 61 - 108 | Renders an entry's metadata card: title, styled citation badge, authors, journal, volume/pages, year, URL/DOI link, and abstract. |
 | `showDockFor(citationEl, pin)` | 110 - 139 | Positions the dock adjacent to a hovered or pinned `.note-bib-citation` chip and fills it from the referenced Library entry. Keys resolve from the chip's `data-cite-keys` or the nearest `[data-cite-keys]` ancestor (in-math KaTeX badges nest class and data spans), split on whitespace/commas. |
