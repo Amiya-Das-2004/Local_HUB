@@ -1155,10 +1155,10 @@ Each note can be exported as its own PDF (A4) in an Overleaf look: **Export as P
 | :--- | :--- | :--- |
 | `PDF_MARGINS` / `PDF_A4_WIDTH_MM` | 18 - 22 | `latex` (≈ article class, a4paper: 35/41/38 mm) and `narrow` (20 mm); A4 width. |
 | `latexToday()` | 24 - 26 | Date like LaTeX's `\today` ("November 30, 2026"). |
-| `pdfPrintCss(font, { sizePt, margins })` | 28 - 85 | `@page` A4 + margins + page number; only `#tix-print-root` printed; black on white; chosen font everywhere except math/code/SVG; justified, hyphenated paragraphs; LaTeX heading sizes; per-type looks via `data-pdf-type` (equations unboxed, code light grey in LM Mono, plain table headers); keep-whole and keep-with-next rules. |
-| `PrepareNotePdf(noteId, opts)` | 92 - 128 | Builds the print copy: stylesheet, title block (title, author unless "User", date), `RenderLaTeXEditor(…, false)` into a hidden root, removes the sidebar/toolbar/doc header copies, tags blocks with `data-pdf-type`, loads every image eagerly and waits for fonts. Returns `CleanupNotePdf`. |
-| `CleanupNotePdf()` | 131 - 140 | Removes the print copy (running its editor cleanup) and stylesheet. |
-| `PrintNotePdf(noteId, opts)` | 146 - 161 | Prepare → document title = note title (the PDF's default file name) → `window.print()`; on `afterprint`: restore title, clean up, redraw the page (`window.initNotesApp`). |
+| `pdfPrintCss(font, { sizePt, margins })` | 28 - 90 | `@page` A4 + margins + page number, plus empty top and bottom-corner margin boxes so the browser's own header/footer (date, title, URL, page x/y) is left out even with "Headers and footers" on; only `#tix-print-root` printed; black on white; chosen font everywhere except math/code/SVG; justified, hyphenated paragraphs; LaTeX heading sizes; per-type looks via `data-pdf-type` (equations unboxed, code light grey in LM Mono, plain table headers); keep-whole and keep-with-next rules. |
+| `PrepareNotePdf(noteId, opts)` | 97 - 133 | Builds the print copy: stylesheet, title block (title, author unless "User", date), `RenderLaTeXEditor(…, false)` into a hidden root, removes the sidebar/toolbar/doc header copies, tags blocks with `data-pdf-type`, loads every image eagerly and waits for fonts. Returns `CleanupNotePdf`. |
+| `CleanupNotePdf()` | 136 - 145 | Removes the print copy (running its editor cleanup) and stylesheet. |
+| `PrintNotePdf(noteId, opts)` | 151 - 166 | Prepare → document title = note title (the PDF's default file name) → `window.print()`; on `afterprint`: restore title, clean up, redraw the page (`window.initNotesApp`). |
 
 **04_PDF_Export_Dialog.js**
 
@@ -1173,7 +1173,7 @@ Each note can be exported as its own PDF (A4) in an Overleaf look: **Export as P
 | :--- | :--- | :--- |
 | `PDF_OPTIONS_KEY` / `PDF_DEFAULT_OPTIONS` | 15 - 16 | localStorage key; defaults Latin Modern, 11 pt, LaTeX margins, title + date. |
 | `loadPdfOptions()` / `savePdfOptions(opts)` | 51 - 57 | Last choices in this browser. |
-| `OpenPdfExportDialog(noteId)` | 60 - 139 | Font cards (sample sentence in the real font + LaTeX line + feel), size chips, margin chips, title/date checkboxes, keep-whole note and "Save as PDF / Headers and footers off" hint; Create PDF → `PrintNotePdf`. |
+| `OpenPdfExportDialog(noteId)` | 60 - 139 | Font cards (sample sentence in the real font + LaTeX line + feel), size chips, margin chips, title/date checkboxes, keep-whole note and "Save as PDF / Headers and footers off" hint; Create PDF → `PrintNotePdf`. The hint says to untick "Headers and footers" only if a date/title line still appears. |
 
 Module side effects: injects `#pdf-export-styles`; sets `window.OpenPdfExportDialog`.
 

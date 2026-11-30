@@ -90,7 +90,7 @@ export function OpenPdfExportDialog(noteId) {
       <label class="pdx-check"><input type="checkbox" class="pdx-title" ${opts.title ? 'checked' : ''} /> Title block (title, author, date)</label>
       <label class="pdx-check"><input type="checkbox" class="pdx-date" ${opts.date ? 'checked' : ''} /> Include today’s date</label>
       <p class="pdx-note">Equations, tables, figures, TikZ diagrams, code and callouts are kept whole (never split across pages). Math uses the LaTeX (Computer Modern) math font.<br>
-        In the print window choose <strong>Save as PDF</strong> and turn off <strong>Headers and footers</strong>.</p>
+        In the print window choose <strong>Save as PDF</strong>. If a date or title line still appears at the top, untick <strong>Headers and footers</strong> there.</p>
       <div class="pdx-error"></div>
       <div class="pdx-actions">
         <button type="button" class="pdx-btn" data-act="cancel">Cancel</button>

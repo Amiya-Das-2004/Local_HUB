@@ -31,7 +31,12 @@ function pdfPrintCss(font, { sizePt, margins }) {
   const r = '#tix-print-root';
   return `
     @page { size: A4; margin: ${m.top}mm ${m.side}mm ${m.bottom}mm ${m.side}mm;
-      @bottom-center { content: counter(page); font-family: ${fam}; font-size: ${sizePt}pt; color: #000; } }
+      @bottom-center { content: counter(page); font-family: ${fam}; font-size: ${sizePt}pt; color: #000; }
+      /* Empty margin boxes: Chrome/Brave leave out their own header/footer text (date, title, URL,
+         page x/y) where the page already uses that margin. The print option "Headers and footers"
+         can stay on. */
+      @top-left { content: ''; } @top-center { content: ''; } @top-right { content: ''; }
+      @bottom-left { content: ''; } @bottom-right { content: ''; } }
     @media screen { ${r} { position: fixed; left: -20000px; top: 0; width: ${PDF_A4_WIDTH_MM - 2 * m.side}mm; } }
     @media print {
       html, body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
