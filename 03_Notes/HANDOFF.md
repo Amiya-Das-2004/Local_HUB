@@ -98,7 +98,9 @@ single-HTML, Overleaf + Obsidian style notes app.
   splits only between rows (grid rows, table rows with repeated header, Columns rows, callout text). The PDF
   dialog adds margins Minimal (5 mm) / None (0 mm, no page numbers) and Page breaks: each block's setting /
   break all / keep all whole. Browsers cannot keep a block taller than a page whole, and never split a
-  scrolling box (the print CSS opens them up).
+  scrolling box (the print CSS opens them up). Breakable means normal flow (less blank space): an image
+  grid used to jump to a new page because its `<figure>` wrapper was `break-inside: avoid` — fixed; the test
+  checks that the page before a breakable block never leaves room for its first row.
 - **Columns:** new Columns blocks use `members`/`rows` (+ docked text blocks); legacy `cols` from
   outside edits is converted immediately; numeric heading levels are normalised.
 - **B1–B2 (`F_Share/`):** share one note as a read-only HTML; export everything as one HTML.

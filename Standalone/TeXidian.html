@@ -33532,13 +33532,18 @@ function pdfPrintCss(font, { sizePt, margins }) {
     /* Page breaks (05_Block_Breakable.js): data-pdf-break="no" keeps a block whole; "yes" lets it continue
        on the next page, but only between its rows — the pieces below are never cut. */
     ${r} [data-pdf-break="no"] { break-inside: avoid; page-break-inside: avoid; }
-    ${r} .obsidian-display-math, ${r} .katex-display, ${r} figure, ${r} img, ${r} svg, ${r} tr, ${r} .ig-cell,
+    ${r} .obsidian-display-math, ${r} .katex-display, ${r} img, ${r} svg, ${r} tr, ${r} .ig-cell,
       ${r} .orientation-member-row, ${r} .tix-callout-head, ${r} .tix-ref, ${r} .tix-pdf-title { break-inside: avoid; page-break-inside: avoid; }
     ${r} .tix-callout-head { break-after: avoid; page-break-after: avoid; }
     ${r} thead { display: table-header-group; } /* the header row repeats on the next page */
     /* a scrolling box is never split by the browser: open them up inside breakable blocks */
     ${r} [data-pdf-break="yes"] .overflow-x-auto, ${r} [data-pdf-break="yes"] .overflow-auto, ${r} [data-pdf-break="yes"] .notes-table-scroll-container,
-      ${r} [data-pdf-break="yes"] .obsidian-table-block { overflow: visible !important; }
+      ${r} [data-pdf-break="yes"] .obsidian-table-block, ${r} [data-pdf-break="yes"] .image-preview-fit-box,
+      ${r} [data-pdf-break="yes"] .overflow-hidden:not(.ig-cell) { overflow: visible !important; }
+    /* Breakable = normal flow: start right after the previous block and continue on the next page
+       (no wrapper may hold the block together; only the pieces listed above stay whole) */
+    ${r} [data-pdf-break="yes"], ${r} [data-pdf-break="yes"] figure, ${r} [data-pdf-break="yes"] .tix-callout,
+      ${r} [data-pdf-break="yes"] table, ${r} [data-pdf-break="yes"] .orientation-members { break-inside: auto !important; page-break-inside: auto !important; }
     ${r} [data-pdf-break="yes"] .tix-callout { -webkit-box-decoration-break: clone; box-decoration-break: clone; }
     ${r} .notes-heading-container, ${r} .obsidian-heading, ${r} .notes-block-item:has(.notes-heading-container) { break-after: avoid; page-break-after: avoid; break-inside: avoid; }
     ${r} .live-line, ${r} p, ${r} li { orphans: 3; widows: 3; }
