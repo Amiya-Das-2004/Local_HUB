@@ -4,6 +4,7 @@
  */
 
 import { renderBlockContent } from './Block_Dispatcher.js';
+import { AttachBreakableToggle } from '../../I_PDF_Export/05_Block_Breakable.js';
 
 export function CreateBlockItem({
   block,
@@ -115,6 +116,8 @@ export function CreateBlockItem({
 
   const blockEl = renderBlockContent(block, isEditing, onUpdate, allNotes, actionHandlers);
   wrap.appendChild(blockEl);
+  // PDF: "Breakable" toggle in the action row (text, image, table, callout, columns)
+  if (isEditing) AttachBreakableToggle(wrap, block, onUpdate);
   if (blockEl && typeof blockEl.__blockCleanup === 'function') {
     wrap.__blockCleanup = () => blockEl.__blockCleanup();
   }

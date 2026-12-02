@@ -10,10 +10,10 @@
 import { NotesState } from '../00_State.js';
 import { escapeHtml } from '../02_Utils.js';
 import { PDF_FONTS, EnsurePdfFont } from './02_PDF_Fonts.js';
-import { PDF_MARGINS, PrintNotePdf } from './03_PDF_Print_Layout.js';
+import { PDF_MARGINS, PDF_BREAK_MODES, PrintNotePdf } from './03_PDF_Print_Layout.js';
 
 const PDF_OPTIONS_KEY = 'tixidian-pdf-options';
-const PDF_DEFAULT_OPTIONS = { font: 'lmodern', sizePt: 11, margins: 'latex', title: true, date: true };
+const PDF_DEFAULT_OPTIONS = { font: 'lmodern', sizePt: 11, margins: 'latex', title: true, date: true, breaks: 'blocks' };
 
 if (typeof document !== 'undefined' && !document.getElementById('pdf-export-styles')) {
   const style = document.createElement('style');
@@ -36,6 +36,8 @@ if (typeof document !== 'undefined' && !document.getElementById('pdf-export-styl
     .pdx-font code { font-size: 11px; color: var(--text-secondary, #a0a4b8); }
     .pdx-row { display: flex; flex-wrap: wrap; gap: 6px; }
     .pdx-chip { padding: 5px 11px; border-radius: 8px; border: 1px solid var(--border, #2a2e40); cursor: pointer; background: transparent; color: inherit; font: inherit; font-size: 12px; }
+    .pdx-hint { margin: 6px 0 0; font-size: 11.5px; color: #f59e0b; }
+    .pdx-hint[hidden] { display: none; }
     .pdx-chip.is-on { border-color: var(--accent, #8b6dff); background: var(--accent-soft, rgba(139,109,255,0.1)); color: var(--accent, #8b6dff); font-weight: 600; }
     .pdx-check { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; cursor: pointer; }
     .pdx-note { margin-top: 12px; font-size: 11.5px; color: var(--text-dim, #6b7088); line-height: 1.45; }
@@ -49,7 +51,11 @@ if (typeof document !== 'undefined' && !document.getElementById('pdf-export-styl
 }
 
 function loadPdfOptions() {
-  try { return { ...PDF_DEFAULT_OPTIONS, ...(JSON.parse(localStorage.getItem(PDF_OPTIONS_KEY) || '{}') || {}) }; } catch (_) { return { ...PDF_DEFAULT_OPTIONS }; }
+  let o;
+  try { o = { ...PDF_DEFAULT_OPTIONS, ...(JSON.parse(localStorage.getItem(PDF_OPTIONS_KEY) || '{}') || {}) }; } catch (_) { o = { ...PDF_DEFAULT_OPTIONS }; }
+  if (!PDF_MARGINS[o.margins]) o.margins = PDF_DEFAULT_OPTIONS.margins;
+  if (!PDF_BREAK_MODES[o.breaks]) o.breaks = PDF_DEFAULT_OPTIONS.breaks;
+  return o;
 }
 
 function savePdfOptions(opts) {
@@ -86,10 +92,15 @@ export function OpenPdfExportDialog(noteId) {
       <div class="pdx-row" data-group="margins">
         ${Object.keys(PDF_MARGINS).map(k => `<button type="button" class="pdx-chip${opts.margins === k ? ' is-on' : ''}" data-val="${k}">${escapeHtml(PDF_MARGINS[k].label)}</button>`).join('')}
       </div>
+      <p class="pdx-hint pdx-margin-hint"${opts.margins === 'none' ? '' : ' hidden'}>No margin: the content reaches the paper edge and there are no page numbers. Some printers cut the edges.</p>
+      <div class="pdx-label">Page breaks</div>
+      <div class="pdx-row" data-group="breaks">
+        ${Object.keys(PDF_BREAK_MODES).map(k => `<button type="button" class="pdx-chip${opts.breaks === k ? ' is-on' : ''}" data-val="${k}">${escapeHtml(PDF_BREAK_MODES[k])}</button>`).join('')}
+      </div>
       <div class="pdx-label">Title</div>
       <label class="pdx-check"><input type="checkbox" class="pdx-title" ${opts.title ? 'checked' : ''} /> Title block (title, author, date)</label>
       <label class="pdx-check"><input type="checkbox" class="pdx-date" ${opts.date ? 'checked' : ''} /> Include today’s date</label>
-      <p class="pdx-note">Equations, tables, figures, TikZ diagrams, code and callouts are kept whole (never split across pages). Math uses the LaTeX (Computer Modern) math font.<br>
+      <p class="pdx-note">Blocks marked <strong>Breakable</strong> (the default; set it in each block's edit row) may continue on the next page, only between their rows — table headers repeat. Equations, single images, TikZ and code are never split. Math uses the LaTeX (Computer Modern) math font.<br>
         In the print window choose <strong>Save as PDF</strong>. If a date or title line still appears at the top, untick <strong>Headers and footers</strong> there.</p>
       <div class="pdx-error"></div>
       <div class="pdx-actions">
@@ -115,6 +126,7 @@ export function OpenPdfExportDialog(noteId) {
       const group = chip.parentElement.getAttribute('data-group');
       opts[group] = group === 'sizePt' ? Number(chip.getAttribute('data-val')) : chip.getAttribute('data-val');
       chip.parentElement.querySelectorAll('.pdx-chip').forEach(c => c.classList.toggle('is-on', c === chip));
+      if (group === 'margins') dialog.querySelector('.pdx-margin-hint').hidden = opts.margins !== 'none';
     }
     const act = e.target.closest('[data-act]')?.getAttribute('data-act');
     if (act === 'cancel') close();

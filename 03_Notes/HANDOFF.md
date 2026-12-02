@@ -93,6 +93,12 @@ single-HTML, Overleaf + Obsidian style notes app.
   (light/dark colours with live preview and contrast check, symbol, numbered, reset, accent bar), and a Callout
   section in the Numbering popup (None / Shared / Per type / Per section × 1 A a I i). Saved fields:
   `vaultMeta.calloutStyles`, `note.calloutNumbering`. Block data unchanged. TeXidianAPI version 4.
+- **PDF page breaks + margins (Dec 2026, `I_PDF_Export/05_Block_Breakable.js`):** every text, image, table,
+  callout and columns block has a "Breakable" toggle (default on; `block.breakable: false` keeps it whole). It
+  splits only between rows (grid rows, table rows with repeated header, Columns rows, callout text). The PDF
+  dialog adds margins Minimal (5 mm) / None (0 mm, no page numbers) and Page breaks: each block's setting /
+  break all / keep all whole. Browsers cannot keep a block taller than a page whole, and never split a
+  scrolling box (the print CSS opens them up).
 - **Columns:** new Columns blocks use `members`/`rows` (+ docked text blocks); legacy `cols` from
   outside edits is converted immediately; numeric heading levels are normalised.
 - **B1–B2 (`F_Share/`):** share one note as a read-only HTML; export everything as one HTML.

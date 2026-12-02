@@ -30,7 +30,7 @@ if (typeof document !== 'undefined' && !document.getElementById('tix-callout-sty
     .tix-callout-body { line-height: 1.6; }
     .tix-callout.is-proof .tix-callout-body { position: relative; padding-right: 1.4em; }
     .tix-callout-qed { position: absolute; right: 0; bottom: 0; color: var(--co-ac); line-height: 1.6; }
-    #tix-print-root .tix-callout { break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    #tix-print-root .tix-callout { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   `;
   document.head.appendChild(style);
 }

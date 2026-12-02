@@ -433,6 +433,7 @@ export async function SaveAndDownloadApp() {
       '03_Notes/I_PDF_Export/02_PDF_Fonts.js',
       '03_Notes/I_PDF_Export/03_PDF_Print_Layout.js',
       '03_Notes/I_PDF_Export/04_PDF_Export_Dialog.js',
+      '03_Notes/I_PDF_Export/05_Block_Breakable.js',
       '03_Notes/J_Paper_PDFs/01_Paper_Name.js',
       '03_Notes/J_Paper_PDFs/02_Paper_Folders.js',
       '03_Notes/J_Paper_PDFs/03_Local_PDF_Folder.js',

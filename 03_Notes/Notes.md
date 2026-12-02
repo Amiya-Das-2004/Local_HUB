@@ -135,8 +135,9 @@ Comprehensive modular documentation of the Local_HUB Notes engine. Includes card
 ├── I_PDF_Export/                           ← One note → A4 PDF in an Overleaf look (browser "Save as PDF")
 │   ├── 01_PDF_Font_Data.js                 ← GENERATED: 5 LaTeX text fonts + LM Mono, Latin-subset WOFF2, base64 (~830 KB)
 │   ├── 02_PDF_Fonts.js                     ← The five looks (label, LaTeX line, math scale) + on-demand @font-face
-│   ├── 03_PDF_Print_Layout.js              ← Print copy of the note (reading view), A4/LaTeX CSS, keep blocks whole, print
-│   ├── 04_PDF_Export_Dialog.js             ← Export dialog: font (with samples), 10/11/12 pt, margins, title/date
+│   ├── 03_PDF_Print_Layout.js              ← Print copy of the note (reading view), A4/LaTeX CSS, page breaks per block, print
+│   ├── 04_PDF_Export_Dialog.js             ← Export dialog: font (with samples), 10/11/12 pt, margins (LaTeX/Narrow/Minimal/None), page breaks, title/date
+│   ├── 05_Block_Breakable.js               ← "Breakable" per block (default on): toggle in the edit row + print value
 │   └── Font_Licenses.md                    ← Font sources, licences, how 01_PDF_Font_Data.js was generated
 │
 ├── J_Paper_PDFs/                           ← BibTeX entry ↔ its PDF (Drive link / local folder) · open order · .bib export
@@ -296,9 +297,9 @@ Module-level side effects: exports `window.SaveNotesState` / `flushNotesSave` / 
 | `clearAllTabLocalCaches()` | 105 - 142 | Clears every `*_Local_Cache` localStorage key (plus ProffTrack/RD/Papers keys), resets `window.__NOTES_UNSAVED__`/`__HAS_UNSAVED_CHANGES__`/`__NOTES_UNSAVED_COUNT__`, calls `window.ClearNotesLocalCache()`, and resets the unsaved badge via `MarkUnsavedChanges(false, 0)`. |
 | `bundleTabFile(filePath)` | 146 - 170 | Fetches one modular JS file (resolved against the project root via `import.meta.url`), strips `import`/`export` statements, and returns a commented flat code chunk; missing files are skipped with a warning. |
 | `bundleTabGroup(files)` | 172 - 176 | Sequentially concatenates `bundleTabFile` output for a file list. |
-| `sharedComponentFiles` / `tabHandlerFiles` / `tabModuleFiles` | 178 - 320 | The tab bundler's three registration arrays: 8 shared `00_Components` files, the 3 `Tab_Notes` handler adapters, and the full ordered ordered Notes module graph (dependency-ordered: state → utils → engines → block infra → block renderers → text submodules → editor chrome → card view → graph → header → Notes.js). New Notes modules MUST be added here. `Writing_Engine/Asset_Store.js` and `Asset_Migrate.js` come BEFORE `00_State.js` (it uses them at load); `G_Automation/` and `H_Google_Drive/` come after `D_Data_File/03_Data_File_Mode.js` and before `04_Data_File_UI.js`; `I_PDF_Export/` and `J_Paper_PDFs/` come before `01_Header.js`. |
-| `SaveNotesStandalone(options = {})` | 330 - 480 | Bundles the Notes page into a self-contained, standalone single-file HTML document: clones the document, syncs vaults via `syncTabStatesToDOM`, and (when not already standalone) flattens shared components + handlers + tab modules into one inline module that defines `LoadThisPage()` (boots `initNotesApp` + all three tab overrides) and a `handlePageRoute()` hash router, replacing the `#localhub-router` boot script. Inside an already-standalone file it just re-emits itself with fresh vault data. Cleans injected dev/live-reload and TikZ engine tags, empties runtime containers, downloads via blob, clears local caches, and flashes the Save button green for 2s. Before download it strips dev scripts and runtime TikZ elements (`#tikzjax-js`, `#tikzjax-css`, `#tikz-engine-host`, `#tikz-saved-fonts` — saved fonts already live in `#NotesData`). Options: `appOnly` (#NotesData becomes an empty vault marked `vaultMeta.appOnly` + `dataFileName` — the notes live in the data file), `payload` (embed this vault instead of the live one — share/export), `fileName`, `markSaved` (only a full embedded save clears the unsaved state). A full save drops a stale `appOnly` marker. Transient UI (`.df-overlay`, `.df-toast`, `.df-menu`) is stripped from the clone. |
-| `InitTabSaveOverride()` | 484 - 538 | Swaps the shared Save-button binding (which would build the all-in-one app) for the per-tab `SaveNotesStandalone` by cloning the button, and provides a standalone implementation of `window.MarkUnsavedChanges(dirty, count)` driving the `.save-badge` unsaved-changes pill (restoring any count present on mount). The Save click goes to `window.HandleNotesSave` (data-file mode decides: overwrite the data file, ask to reconnect, or fall back to `SaveNotesStandalone`); it also exposes `window.SaveNotesStandalone` and calls `window.MountDataFileUI()` after every header mount. |
+| `sharedComponentFiles` / `tabHandlerFiles` / `tabModuleFiles` | 178 - 321 | The tab bundler's three registration arrays: 8 shared `00_Components` files, the 3 `Tab_Notes` handler adapters, and the full ordered ordered Notes module graph (dependency-ordered: state → utils → engines → block infra → block renderers → text submodules → editor chrome → card view → graph → header → Notes.js). New Notes modules MUST be added here. `Writing_Engine/Asset_Store.js` and `Asset_Migrate.js` come BEFORE `00_State.js` (it uses them at load); `G_Automation/` and `H_Google_Drive/` come after `D_Data_File/03_Data_File_Mode.js` and before `04_Data_File_UI.js`; `I_PDF_Export/` and `J_Paper_PDFs/` come before `01_Header.js`. |
+| `SaveNotesStandalone(options = {})` | 331 - 481 | Bundles the Notes page into a self-contained, standalone single-file HTML document: clones the document, syncs vaults via `syncTabStatesToDOM`, and (when not already standalone) flattens shared components + handlers + tab modules into one inline module that defines `LoadThisPage()` (boots `initNotesApp` + all three tab overrides) and a `handlePageRoute()` hash router, replacing the `#localhub-router` boot script. Inside an already-standalone file it just re-emits itself with fresh vault data. Cleans injected dev/live-reload and TikZ engine tags, empties runtime containers, downloads via blob, clears local caches, and flashes the Save button green for 2s. Before download it strips dev scripts and runtime TikZ elements (`#tikzjax-js`, `#tikzjax-css`, `#tikz-engine-host`, `#tikz-saved-fonts` — saved fonts already live in `#NotesData`). Options: `appOnly` (#NotesData becomes an empty vault marked `vaultMeta.appOnly` + `dataFileName` — the notes live in the data file), `payload` (embed this vault instead of the live one — share/export), `fileName`, `markSaved` (only a full embedded save clears the unsaved state). A full save drops a stale `appOnly` marker. Transient UI (`.df-overlay`, `.df-toast`, `.df-menu`) is stripped from the clone. |
+| `InitTabSaveOverride()` | 485 - 539 | Swaps the shared Save-button binding (which would build the all-in-one app) for the per-tab `SaveNotesStandalone` by cloning the button, and provides a standalone implementation of `window.MarkUnsavedChanges(dirty, count)` driving the `.save-badge` unsaved-changes pill (restoring any count present on mount). The Save click goes to `window.HandleNotesSave` (data-file mode decides: overwrite the data file, ask to reconnect, or fall back to `SaveNotesStandalone`); it also exposes `window.SaveNotesStandalone` and calls `window.MountDataFileUI()` after every header mount. |
 
 **Tab_Notes/Tab_Logo_Handler.js**
 
@@ -351,10 +352,10 @@ Module-level side effects: exports `window.SaveNotesState` / `flushNotesSave` / 
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `ICON_PATHS` | 11 - 71 | SVG bodies (24×24, stroke = currentColor, after the Lucide set): interface icons (book, folder, search, file, cloud, laptop, link, download/upload, x, check, alert-triangle, more, external, copy, pencil, settings, panel-right, window …) and callout symbols (sigma, layers, branch, target, book-open, flask, message, pin, square-check, lightbulb, alert-octagon, info …). |
-| `CALLOUT_ICON_NAMES` | 74 - 76 | Icons offered as callout symbols. |
-| `HasIcon(name)` | 78 - 80 | Known icon name? |
-| `Icon(name, { size, cls, title, stroke })` | 83 - 83 | Inline `<svg class="tix-icon">` markup; unknown names → `help`. |
+| `ICON_PATHS` | 11 - 72 | SVG bodies (24×24, stroke = currentColor, after the Lucide set): interface icons (book, folder, search, file, cloud, laptop, link, download/upload, x, check, alert-triangle, more, external, copy, pencil, settings, panel-right, window …) and callout symbols (sigma, layers, branch, target, book-open, flask, message, pin, square-check, lightbulb, alert-octagon, info …). |
+| `CALLOUT_ICON_NAMES` | 75 - 77 | Icons offered as callout symbols. |
+| `HasIcon(name)` | 79 - 81 | Known icon name? |
+| `Icon(name, { size, cls, title, stroke })` | 84 - 84 | Inline `<svg class="tix-icon">` markup; unknown names → `help`. |
 
 **UI stacking order (z-index)** — page UI (deck search bar 60, header 70, cite card 70, note toolbar 90–95, `[[ ]]` reader 96) < **modals 200** (Library, Macros, table/TikZ save-template, Orientation, sidebar logo, note picker, storage dialogs, PDF export) < menus (`.df-menu`, `.nm-menu` 150; Library `⋯` menu 300) < **dialogs over a modal 300** (Paper folders, Upload, Find PDFs) < **toasts 400** < Google's picker. The Library used to be 50 — under the deck's search bar.
 
@@ -1204,15 +1205,16 @@ Each note can be exported as its own PDF (A4) in an Overleaf look: **Export as P
 | `../B_Editor_View/04_LaTeX_Editor.js` | `RenderLaTeXEditor` | `PrepareNotePdf()` |
 | `./02_PDF_Fonts.js` | `EnsurePdfFont`, `PDF_MONO_FAMILY` | `PrepareNotePdf()`, `pdfPrintCss()` |
 | `../02_Utils.js` | `escapeHtml` | `PrepareNotePdf()` |
+| `./05_Block_Breakable.js` | `PdfBreakValue` | `PrepareNotePdf()` (sets `data-pdf-break` on each block) |
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `PDF_MARGINS` / `PDF_A4_WIDTH_MM` | 18 - 22 | `latex` (≈ article class, a4paper: 35/41/38 mm) and `narrow` (20 mm); A4 width. |
-| `latexToday()` | 24 - 26 | Date like LaTeX's `\today` ("November 30, 2026"). |
-| `pdfPrintCss(font, { sizePt, margins })` | 28 - 90 | `@page` A4 + margins + page number, plus empty top and bottom-corner margin boxes so the browser's own header/footer (date, title, URL, page x/y) is left out even with "Headers and footers" on; only `#tix-print-root` printed; black on white; chosen font everywhere except math/code/SVG; justified, hyphenated paragraphs; LaTeX heading sizes; per-type looks via `data-pdf-type` (equations unboxed, code light grey in LM Mono, plain table headers); keep-whole and keep-with-next rules. |
-| `PrepareNotePdf(noteId, opts)` | 97 - 133 | The References section comes with the reading view; its ⚙, PDF/Edit/Reset buttons and "edited" marks are removed from the copy. Builds the print copy: stylesheet, title block (title, author unless "User", date), `RenderLaTeXEditor(…, false)` into a hidden root, removes the sidebar/toolbar/doc header copies, tags blocks with `data-pdf-type`, loads every image eagerly and waits for fonts. Returns `CleanupNotePdf`. |
-| `CleanupNotePdf()` | 136 - 145 | Removes the print copy (running its editor cleanup) and stylesheet. |
-| `PrintNotePdf(noteId, opts)` | 151 - 166 | Prepare → document title = note title (the PDF's default file name) → `window.print()`; on `afterprint`: restore title, clean up, redraw the page (`window.initNotesApp`). |
+| `PDF_MARGINS` / `PDF_BREAK_MODES` / `PDF_A4_WIDTH_MM` | 19 - 31 | Margins `latex` (≈ article class, a4paper: 35/41/38 mm), `narrow` (20 mm), `minimal` (5 mm, page numbers in 9 pt), `none` (0 mm, no page numbers — `noPageNumbers`); page-break modes `blocks` (each block's setting) / `all` / `none` (keep all whole); A4 width. The block items' side padding is removed in print, so the page margin is exact. |
+| `latexToday()` | 33 - 35 | Date like LaTeX's `\today` ("November 30, 2026"). |
+| `pdfPrintCss(font, { sizePt, margins })` *(page breaks: `[data-pdf-break="no"]` → `break-inside: avoid`; never cut: display math, figures, images, SVG, table rows `tr`, image-grid cells `.ig-cell`, Columns rows `.orientation-member-row`, a callout's title line (kept with its first lines), references; `thead` repeats; scrolling boxes inside breakable blocks get `overflow: visible`, since browsers never split a scroll box; callouts use `box-decoration-break: clone`)* | 37 - 108 | `@page` A4 + margins + page number, plus empty top and bottom-corner margin boxes so the browser's own header/footer (date, title, URL, page x/y) is left out even with "Headers and footers" on; only `#tix-print-root` printed; black on white; chosen font everywhere except math/code/SVG; justified, hyphenated paragraphs; LaTeX heading sizes; per-type looks via `data-pdf-type` (equations unboxed, code light grey in LM Mono, plain table headers); keep-whole and keep-with-next rules. |
+| `PrepareNotePdf(noteId, opts)` | 116 - 159 | opts gain `breaks` ('blocks' \| 'all' \| 'none'); each `[data-block-id]` gets `data-pdf-break="yes|no"` from `PdfBreakValue(block, breaks)`. The References section comes with the reading view; its ⚙, PDF/Edit/Reset buttons and "edited" marks are removed from the copy. Builds the print copy: stylesheet, title block (title, author unless "User", date), `RenderLaTeXEditor(…, false)` into a hidden root, removes the sidebar/toolbar/doc header copies, tags blocks with `data-pdf-type`, loads every image eagerly and waits for fonts. Returns `CleanupNotePdf`. |
+| `CleanupNotePdf()` | 162 - 171 | Removes the print copy (running its editor cleanup) and stylesheet. |
+| `PrintNotePdf(noteId, opts)` | 177 - 192 | Prepare → document title = note title (the PDF's default file name) → `window.print()`; on `afterprint`: restore title, clean up, redraw the page (`window.initNotesApp`). |
 
 **04_PDF_Export_Dialog.js**
 
@@ -1221,15 +1223,27 @@ Each note can be exported as its own PDF (A4) in an Overleaf look: **Export as P
 | `../00_State.js` | `NotesState` | `OpenPdfExportDialog()` |
 | `../02_Utils.js` | `escapeHtml` | `OpenPdfExportDialog()` |
 | `./02_PDF_Fonts.js` | `PDF_FONTS`, `EnsurePdfFont` | `OpenPdfExportDialog()` |
-| `./03_PDF_Print_Layout.js` | `PDF_MARGINS`, `PrintNotePdf` | `OpenPdfExportDialog()` |
+| `./03_PDF_Print_Layout.js` | `PDF_MARGINS`, `PDF_BREAK_MODES`, `PrintNotePdf` | `OpenPdfExportDialog()`, `loadPdfOptions()` |
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `PDF_OPTIONS_KEY` / `PDF_DEFAULT_OPTIONS` | 15 - 16 | localStorage key; defaults Latin Modern, 11 pt, LaTeX margins, title + date. |
-| `loadPdfOptions()` / `savePdfOptions(opts)` | 51 - 57 | Last choices in this browser. |
-| `OpenPdfExportDialog(noteId)` | 60 - 139 | Font cards (sample sentence in the real font + LaTeX line + feel), size chips, margin chips, title/date checkboxes, keep-whole note and "Save as PDF / Headers and footers off" hint; Create PDF → `PrintNotePdf`. The hint says to untick "Headers and footers" only if a date/title line still appears. |
+| `PDF_OPTIONS_KEY` / `PDF_DEFAULT_OPTIONS` | 15 - 16 | localStorage key; defaults Latin Modern, 11 pt, LaTeX margins, page breaks = each block's setting, title + date. |
+| `loadPdfOptions()` / `savePdfOptions(opts)` | 53 - 63 | Last choices in this browser (unknown margin / break values fall back to the defaults). |
+| `OpenPdfExportDialog(noteId)` | 66 - 151 | Margin chips include Minimal (5 mm) and None (0 mm; an amber hint says there are no page numbers and printers may cut the edges); **Page breaks** chips: Each block's setting · Break all blocks · Keep all blocks whole. Font cards (sample sentence in the real font + LaTeX line + feel), size chips, margin chips, title/date checkboxes, keep-whole note and "Save as PDF / Headers and footers off" hint; Create PDF → `PrintNotePdf`. The hint says to untick "Headers and footers" only if a date/title line still appears. |
 
 Module side effects: injects `#pdf-export-styles`; sets `window.OpenPdfExportDialog`.
+
+**05_Block_Breakable.js** — like LaTeX's breakable boxes. `block.breakable === false` keeps the block whole on one PDF page; absent (the default) = breakable, splitting **only between its rows**: lines of text, image-grid rows, table rows (header repeated), Columns rows, a callout's text (its title line stays with it). Single images, equations, TikZ, code and headings are never split. Injects `#pdf-breakable-styles`.
+
+| Import Location | Functions Imported | used in Functions |
+| :--- | :--- | :--- |
+| `../04_Icons.js` | `Icon` | `AttachBreakableToggle()` (scissors) |
+
+| Functions | Line Range | Description |
+| :--- | :--- | :--- |
+| `BREAKABLE_TYPES` / `IsBreakableBlockType(block)` / `IsBlockBreakable(block)` | 17 - 42 | text, image, table, callout (`block` / `theorem`), columns. |
+| `PdfBreakValue(block, mode)` | 48 - 54 | `'yes' \| 'no'` for the print copy; mode `blocks` / `all` / `none`; non-breakable types and one-image blocks are always `'no'`. |
+| `BREAK_TITLE_ON` / `BREAK_TITLE_OFF` / `AttachBreakableToggle(wrap, block, onUpdate)` | 56 - 85 | The "Breakable" toggle at the start of the block's `.block-action-tools` row while editing; click toggles `block.breakable` (false / removed) and calls the editor's `onUpdate` (unsaved change). |
 
 ## J_Paper_PDFs
 
@@ -1796,10 +1810,11 @@ Inside `RenderLaTeXEditor`: `insertBlock(type, level, targetIndex)` (the "Add Bl
 | Import Location | Functions Imported | used in Functions |
 | :--- | :--- | :--- |
 | `./Block_Dispatcher.js` | `renderBlockContent` | `CreateBlockItem()` |
+| `../../I_PDF_Export/05_Block_Breakable.js` | `AttachBreakableToggle` | `CreateBlockItem()` (edit mode: the PDF "Breakable" toggle in the action row) |
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `CreateBlockItem(options)` | 8 - 122 | Wraps an individual block in an interactive wrapper element handling selection focus, hover borders, multi-column block picker states, and rendering content via renderBlockContent. The click-to-edit handler forwards the click point (`clientX/clientY`) through `onSelect` so the editor can restore the caret at the clicked position; clicks on interactive controls (`button, input, select, textarea, label, a[href], .live-checkbox`) are ignored so task checkboxes and links act in place instead of flipping the block into edit mode; a click that ends a mouse-drag text selection over the block is ignored too, so the selection survives for copying. Forwards `figureInfo`/`eqInfo` plus the full `figureMap`/`eqMap`/`prefixMap` (for container member rendering) and renders a "⧉ docked" badge when `isDocked` is set. |
+| `CreateBlockItem(options)` | 9 - 125 | Wraps an individual block in an interactive wrapper element handling selection focus, hover borders, multi-column block picker states, and rendering content via renderBlockContent. The click-to-edit handler forwards the click point (`clientX/clientY`) through `onSelect` so the editor can restore the caret at the clicked position; clicks on interactive controls (`button, input, select, textarea, label, a[href], .live-checkbox`) are ignored so task checkboxes and links act in place instead of flipping the block into edit mode; a click that ends a mouse-drag text selection over the block is ignored too, so the selection survives for copying. Forwards `figureInfo`/`eqInfo` plus the full `figureMap`/`eqMap`/`prefixMap` (for container member rendering) and renders a "⧉ docked" badge when `isDocked` is set. |
 
 **Orientation_Modal.js**
 

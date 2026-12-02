@@ -119,6 +119,14 @@ in the block. All changes are unsaved until Save; call `rerender()` to redraw.
 
 New saved fields: `vaultMeta.calloutStyles` (only changes from the defaults) and `note.calloutNumbering` (absent = default).
 
+
+## PDF page breaks (block field)
+
+Any text, image, table, callout or columns block may carry `breakable: false`: in the PDF export it is kept
+whole on one page. Without the field (the default) it may continue on the next page, only between its rows
+(text lines, image-grid rows, table rows with the header repeated, Columns rows, a callout's text). Set it
+with `insertBlock` / by editing the block object, then `rerender()`; unsaved until Save.
+
 ## Example
 
 ```js

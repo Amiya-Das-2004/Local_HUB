@@ -14,10 +14,19 @@ import { NotesState } from '../00_State.js';
 import { RenderLaTeXEditor } from '../B_Editor_View/04_LaTeX_Editor.js';
 import { EnsurePdfFont, PDF_MONO_FAMILY } from './02_PDF_Fonts.js';
 import { escapeHtml } from '../02_Utils.js';
+import { PdfBreakValue } from './05_Block_Breakable.js';
 
 export const PDF_MARGINS = {
   latex: { label: 'LaTeX article', top: 35, bottom: 38, side: 41 }, // ≈ article class, a4paper, 11pt
-  narrow: { label: 'Narrow (2 cm)', top: 20, bottom: 22, side: 20 }
+  narrow: { label: 'Narrow (2 cm)', top: 20, bottom: 22, side: 20 },
+  minimal: { label: 'Minimal (5 mm)', top: 5, bottom: 9, side: 5 },
+  // No margin at all: content reaches the paper edge; there is no room for page numbers
+  none: { label: 'None (0 mm)', top: 0, bottom: 0, side: 0, noPageNumbers: true }
+};
+export const PDF_BREAK_MODES = {
+  blocks: "Each block's setting",
+  all: 'Break all blocks',
+  none: 'Keep all blocks whole'
 };
 const PDF_A4_WIDTH_MM = 210;
 
@@ -31,7 +40,7 @@ function pdfPrintCss(font, { sizePt, margins }) {
   const r = '#tix-print-root';
   return `
     @page { size: A4; margin: ${m.top}mm ${m.side}mm ${m.bottom}mm ${m.side}mm;
-      @bottom-center { content: counter(page); font-family: ${fam}; font-size: ${sizePt}pt; color: #000; }
+      @bottom-center { content: ${m.noPageNumbers ? "''" : 'counter(page)'}; font-family: ${fam}; font-size: ${m.bottom < 12 ? Math.min(sizePt, 9) : sizePt}pt; color: #000; }
       /* Empty margin boxes: Chrome/Brave leave out their own header/footer text (date, title, URL,
          page x/y) where the page already uses that margin. The print option "Headers and footers"
          can stay on. */
@@ -70,16 +79,25 @@ function pdfPrintCss(font, { sizePt, margins }) {
     ${r} [data-pdf-type="block"] > *, ${r} [data-pdf-type="theorem"] > * { background: transparent !important; }
     ${r} .doc-header, ${r} .notes-sidebar-overlay, ${r} .notes-floating-toolbar, ${r} button, ${r} .nft-numbering-panel,
       ${r} .eq-number-badge:empty, ${r} .tix-shared-banner { display: none !important; }
-    ${r} .notes-block-item { border-color: transparent !important; box-shadow: none !important; background: transparent !important; }
+    ${r} .notes-block-item { border-color: transparent !important; box-shadow: none !important; background: transparent !important;
+      padding-left: 0 !important; padding-right: 0 !important; } /* the page margin is the only side margin (exact LaTeX / Minimal / None) */
     ${r} .notes-heading-container h1, ${r} .notes-heading-container h2, ${r} .notes-heading-container h3 { font-weight: 700 !important; color: #000 !important;
       letter-spacing: 0 !important; margin: 1.1em 0 0.45em !important; line-height: 1.25 !important; }
     ${r} .notes-heading-container h1 { font-size: 1.31em !important; }
     ${r} .notes-heading-container h2 { font-size: 1.09em !important; }
     ${r} .notes-heading-container h3 { font-size: 1em !important; }
     ${r} a { color: #000 !important; text-decoration: none !important; }
-    /* keep blocks whole */
-    ${r} .notes-block-item:not(:has(.obsidian-markdown-body)), ${r} .obsidian-display-math, ${r} .katex-display, ${r} .obsidian-table-block,
-      ${r} .obsidian-code-block, ${r} .obsidian-callout-wrap, ${r} table, ${r} pre, ${r} figure, ${r} img, ${r} svg, ${r} .tix-pdf-title { break-inside: avoid; page-break-inside: avoid; }
+    /* Page breaks (05_Block_Breakable.js): data-pdf-break="no" keeps a block whole; "yes" lets it continue
+       on the next page, but only between its rows — the pieces below are never cut. */
+    ${r} [data-pdf-break="no"] { break-inside: avoid; page-break-inside: avoid; }
+    ${r} .obsidian-display-math, ${r} .katex-display, ${r} figure, ${r} img, ${r} svg, ${r} tr, ${r} .ig-cell,
+      ${r} .orientation-member-row, ${r} .tix-callout-head, ${r} .tix-ref, ${r} .tix-pdf-title { break-inside: avoid; page-break-inside: avoid; }
+    ${r} .tix-callout-head { break-after: avoid; page-break-after: avoid; }
+    ${r} thead { display: table-header-group; } /* the header row repeats on the next page */
+    /* a scrolling box is never split by the browser: open them up inside breakable blocks */
+    ${r} [data-pdf-break="yes"] .overflow-x-auto, ${r} [data-pdf-break="yes"] .overflow-auto, ${r} [data-pdf-break="yes"] .notes-table-scroll-container,
+      ${r} [data-pdf-break="yes"] .obsidian-table-block { overflow: visible !important; }
+    ${r} [data-pdf-break="yes"] .tix-callout { -webkit-box-decoration-break: clone; box-decoration-break: clone; }
     ${r} .notes-heading-container, ${r} .obsidian-heading, ${r} .notes-block-item:has(.notes-heading-container) { break-after: avoid; page-break-after: avoid; break-inside: avoid; }
     ${r} .live-line, ${r} p, ${r} li { orphans: 3; widows: 3; }
     ${r} img { max-width: 100% !important; }
@@ -91,13 +109,15 @@ function pdfPrintCss(font, { sizePt, margins }) {
 
 /**
  * Builds the print copy of one note (nothing is printed yet).
- * opts: { font: key, sizePt: 10|11|12, margins: 'latex'|'narrow', title: bool, date: bool }
+ * opts: { font: key, sizePt: 10|11|12, margins: 'latex'|'narrow'|'minimal'|'none', title: bool, date: bool,
+ *         breaks: 'blocks' (each block's Breakable setting) | 'all' | 'none' }
  * @returns {Promise<() => void>} cleanup
  */
 export async function PrepareNotePdf(noteId, opts = {}) {
   const note = (NotesState.notes || []).find(n => n.id === noteId);
   if (!note) throw new Error('Note not found.');
-  const options = { font: 'lmodern', sizePt: 11, margins: 'latex', title: true, date: true, ...opts };
+  const options = { font: 'lmodern', sizePt: 11, margins: 'latex', title: true, date: true, breaks: 'blocks', ...opts };
+  if (!PDF_BREAK_MODES[options.breaks]) options.breaks = 'blocks';
   CleanupNotePdf();
   const font = await EnsurePdfFont(options.font);
 
@@ -122,7 +142,13 @@ export async function PrepareNotePdf(noteId, opts = {}) {
   root.setAttribute('lang', 'en'); // hyphenation dictionary
   // Tag every block with its type so the print stylesheet can give each the LaTeX look.
   const types = new Map((note.blocks || []).map(b => [b.id, b.type || 'text']));
-  body.querySelectorAll('[data-block-id]').forEach(el => el.setAttribute('data-pdf-type', types.get(el.getAttribute('data-block-id')) || 'text'));
+  const byId = new Map((note.blocks || []).map(b => [b.id, b]));
+  body.querySelectorAll('[data-block-id]').forEach(el => {
+    const id = el.getAttribute('data-block-id');
+    el.setAttribute('data-pdf-type', types.get(id) || 'text');
+    // Breakable or kept whole (the block's own setting, or the dialog's "break all / keep all")
+    el.setAttribute('data-pdf-break', PdfBreakValue(byId.get(id) || { type: 'text' }, options.breaks));
+  });
 
   // Every image must be loaded before printing (the reading view uses loading="lazy").
   const imgs = Array.from(root.querySelectorAll('img'));

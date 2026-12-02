@@ -2547,6 +2547,7 @@ async function SaveAndDownloadApp() {
       '03_Notes/I_PDF_Export/02_PDF_Fonts.js',
       '03_Notes/I_PDF_Export/03_PDF_Print_Layout.js',
       '03_Notes/I_PDF_Export/04_PDF_Export_Dialog.js',
+      '03_Notes/I_PDF_Export/05_Block_Breakable.js',
       '03_Notes/J_Paper_PDFs/01_Paper_Name.js',
       '03_Notes/J_Paper_PDFs/02_Paper_Folders.js',
       '03_Notes/J_Paper_PDFs/03_Local_PDF_Folder.js',
@@ -4034,6 +4035,7 @@ const tabModuleFiles = [
   '03_Notes/I_PDF_Export/02_PDF_Fonts.js',
   '03_Notes/I_PDF_Export/03_PDF_Print_Layout.js',
   '03_Notes/I_PDF_Export/04_PDF_Export_Dialog.js',
+  '03_Notes/I_PDF_Export/05_Block_Breakable.js',
   '03_Notes/J_Paper_PDFs/01_Paper_Name.js',
   '03_Notes/J_Paper_PDFs/02_Paper_Folders.js',
   '03_Notes/J_Paper_PDFs/03_Local_PDF_Folder.js',
@@ -5507,6 +5509,7 @@ const ICON_PATHS = {
   plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
   'rotate-ccw': '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
   'arrow-down': '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
+  scissors: '<circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/>',
   // ---- callout symbols (also usable elsewhere)
   sigma: '<path d="M18 7V4H6l6 8-6 8h12v-3"/>',
   layers: '<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>',
@@ -22920,6 +22923,8 @@ function CreateBlockItem({
 
   const blockEl = renderBlockContent(block, isEditing, onUpdate, allNotes, actionHandlers);
   wrap.appendChild(blockEl);
+  // PDF: "Breakable" toggle in the action row (text, image, table, callout, columns)
+  if (isEditing) AttachBreakableToggle(wrap, block, onUpdate);
   if (blockEl && typeof blockEl.__blockCleanup === 'function') {
     wrap.__blockCleanup = () => blockEl.__blockCleanup();
   }
@@ -33455,7 +33460,15 @@ async function EnsurePdfFont(key) {
  */
 const PDF_MARGINS = {
   latex: { label: 'LaTeX article', top: 35, bottom: 38, side: 41 }, // ≈ article class, a4paper, 11pt
-  narrow: { label: 'Narrow (2 cm)', top: 20, bottom: 22, side: 20 }
+  narrow: { label: 'Narrow (2 cm)', top: 20, bottom: 22, side: 20 },
+  minimal: { label: 'Minimal (5 mm)', top: 5, bottom: 9, side: 5 },
+  // No margin at all: content reaches the paper edge; there is no room for page numbers
+  none: { label: 'None (0 mm)', top: 0, bottom: 0, side: 0, noPageNumbers: true }
+};
+const PDF_BREAK_MODES = {
+  blocks: "Each block's setting",
+  all: 'Break all blocks',
+  none: 'Keep all blocks whole'
 };
 const PDF_A4_WIDTH_MM = 210;
 
@@ -33469,7 +33482,7 @@ function pdfPrintCss(font, { sizePt, margins }) {
   const r = '#tix-print-root';
   return `
     @page { size: A4; margin: ${m.top}mm ${m.side}mm ${m.bottom}mm ${m.side}mm;
-      @bottom-center { content: counter(page); font-family: ${fam}; font-size: ${sizePt}pt; color: #000; }
+      @bottom-center { content: ${m.noPageNumbers ? "''" : 'counter(page)'}; font-family: ${fam}; font-size: ${m.bottom < 12 ? Math.min(sizePt, 9) : sizePt}pt; color: #000; }
       /* Empty margin boxes: Chrome/Brave leave out their own header/footer text (date, title, URL,
          page x/y) where the page already uses that margin. The print option "Headers and footers"
          can stay on. */
@@ -33508,16 +33521,25 @@ function pdfPrintCss(font, { sizePt, margins }) {
     ${r} [data-pdf-type="block"] > *, ${r} [data-pdf-type="theorem"] > * { background: transparent !important; }
     ${r} .doc-header, ${r} .notes-sidebar-overlay, ${r} .notes-floating-toolbar, ${r} button, ${r} .nft-numbering-panel,
       ${r} .eq-number-badge:empty, ${r} .tix-shared-banner { display: none !important; }
-    ${r} .notes-block-item { border-color: transparent !important; box-shadow: none !important; background: transparent !important; }
+    ${r} .notes-block-item { border-color: transparent !important; box-shadow: none !important; background: transparent !important;
+      padding-left: 0 !important; padding-right: 0 !important; } /* the page margin is the only side margin (exact LaTeX / Minimal / None) */
     ${r} .notes-heading-container h1, ${r} .notes-heading-container h2, ${r} .notes-heading-container h3 { font-weight: 700 !important; color: #000 !important;
       letter-spacing: 0 !important; margin: 1.1em 0 0.45em !important; line-height: 1.25 !important; }
     ${r} .notes-heading-container h1 { font-size: 1.31em !important; }
     ${r} .notes-heading-container h2 { font-size: 1.09em !important; }
     ${r} .notes-heading-container h3 { font-size: 1em !important; }
     ${r} a { color: #000 !important; text-decoration: none !important; }
-    /* keep blocks whole */
-    ${r} .notes-block-item:not(:has(.obsidian-markdown-body)), ${r} .obsidian-display-math, ${r} .katex-display, ${r} .obsidian-table-block,
-      ${r} .obsidian-code-block, ${r} .obsidian-callout-wrap, ${r} table, ${r} pre, ${r} figure, ${r} img, ${r} svg, ${r} .tix-pdf-title { break-inside: avoid; page-break-inside: avoid; }
+    /* Page breaks (05_Block_Breakable.js): data-pdf-break="no" keeps a block whole; "yes" lets it continue
+       on the next page, but only between its rows — the pieces below are never cut. */
+    ${r} [data-pdf-break="no"] { break-inside: avoid; page-break-inside: avoid; }
+    ${r} .obsidian-display-math, ${r} .katex-display, ${r} figure, ${r} img, ${r} svg, ${r} tr, ${r} .ig-cell,
+      ${r} .orientation-member-row, ${r} .tix-callout-head, ${r} .tix-ref, ${r} .tix-pdf-title { break-inside: avoid; page-break-inside: avoid; }
+    ${r} .tix-callout-head { break-after: avoid; page-break-after: avoid; }
+    ${r} thead { display: table-header-group; } /* the header row repeats on the next page */
+    /* a scrolling box is never split by the browser: open them up inside breakable blocks */
+    ${r} [data-pdf-break="yes"] .overflow-x-auto, ${r} [data-pdf-break="yes"] .overflow-auto, ${r} [data-pdf-break="yes"] .notes-table-scroll-container,
+      ${r} [data-pdf-break="yes"] .obsidian-table-block { overflow: visible !important; }
+    ${r} [data-pdf-break="yes"] .tix-callout { -webkit-box-decoration-break: clone; box-decoration-break: clone; }
     ${r} .notes-heading-container, ${r} .obsidian-heading, ${r} .notes-block-item:has(.notes-heading-container) { break-after: avoid; page-break-after: avoid; break-inside: avoid; }
     ${r} .live-line, ${r} p, ${r} li { orphans: 3; widows: 3; }
     ${r} img { max-width: 100% !important; }
@@ -33529,13 +33551,15 @@ function pdfPrintCss(font, { sizePt, margins }) {
 
 /**
  * Builds the print copy of one note (nothing is printed yet).
- * opts: { font: key, sizePt: 10|11|12, margins: 'latex'|'narrow', title: bool, date: bool }
+ * opts: { font: key, sizePt: 10|11|12, margins: 'latex'|'narrow'|'minimal'|'none', title: bool, date: bool,
+ *         breaks: 'blocks' (each block's Breakable setting) | 'all' | 'none' }
  * @returns {Promise<() => void>} cleanup
  */
 async function PrepareNotePdf(noteId, opts = {}) {
   const note = (NotesState.notes || []).find(n => n.id === noteId);
   if (!note) throw new Error('Note not found.');
-  const options = { font: 'lmodern', sizePt: 11, margins: 'latex', title: true, date: true, ...opts };
+  const options = { font: 'lmodern', sizePt: 11, margins: 'latex', title: true, date: true, breaks: 'blocks', ...opts };
+  if (!PDF_BREAK_MODES[options.breaks]) options.breaks = 'blocks';
   CleanupNotePdf();
   const font = await EnsurePdfFont(options.font);
 
@@ -33560,7 +33584,13 @@ async function PrepareNotePdf(noteId, opts = {}) {
   root.setAttribute('lang', 'en'); // hyphenation dictionary
   // Tag every block with its type so the print stylesheet can give each the LaTeX look.
   const types = new Map((note.blocks || []).map(b => [b.id, b.type || 'text']));
-  body.querySelectorAll('[data-block-id]').forEach(el => el.setAttribute('data-pdf-type', types.get(el.getAttribute('data-block-id')) || 'text'));
+  const byId = new Map((note.blocks || []).map(b => [b.id, b]));
+  body.querySelectorAll('[data-block-id]').forEach(el => {
+    const id = el.getAttribute('data-block-id');
+    el.setAttribute('data-pdf-type', types.get(id) || 'text');
+    // Breakable or kept whole (the block's own setting, or the dialog's "break all / keep all")
+    el.setAttribute('data-pdf-break', PdfBreakValue(byId.get(id) || { type: 'text' }, options.breaks));
+  });
 
   // Every image must be loaded before printing (the reading view uses loading="lazy").
   const imgs = Array.from(root.querySelectorAll('img'));
@@ -33618,7 +33648,7 @@ async function PrintNotePdf(noteId, opts = {}) {
 
 
 const PDF_OPTIONS_KEY = 'tixidian-pdf-options';
-const PDF_DEFAULT_OPTIONS = { font: 'lmodern', sizePt: 11, margins: 'latex', title: true, date: true };
+const PDF_DEFAULT_OPTIONS = { font: 'lmodern', sizePt: 11, margins: 'latex', title: true, date: true, breaks: 'blocks' };
 
 if (typeof document !== 'undefined' && !document.getElementById('pdf-export-styles')) {
   const style = document.createElement('style');
@@ -33641,6 +33671,8 @@ if (typeof document !== 'undefined' && !document.getElementById('pdf-export-styl
     .pdx-font code { font-size: 11px; color: var(--text-secondary, #a0a4b8); }
     .pdx-row { display: flex; flex-wrap: wrap; gap: 6px; }
     .pdx-chip { padding: 5px 11px; border-radius: 8px; border: 1px solid var(--border, #2a2e40); cursor: pointer; background: transparent; color: inherit; font: inherit; font-size: 12px; }
+    .pdx-hint { margin: 6px 0 0; font-size: 11.5px; color: #f59e0b; }
+    .pdx-hint[hidden] { display: none; }
     .pdx-chip.is-on { border-color: var(--accent, #8b6dff); background: var(--accent-soft, rgba(139,109,255,0.1)); color: var(--accent, #8b6dff); font-weight: 600; }
     .pdx-check { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; cursor: pointer; }
     .pdx-note { margin-top: 12px; font-size: 11.5px; color: var(--text-dim, #6b7088); line-height: 1.45; }
@@ -33654,7 +33686,11 @@ if (typeof document !== 'undefined' && !document.getElementById('pdf-export-styl
 }
 
 function loadPdfOptions() {
-  try { return { ...PDF_DEFAULT_OPTIONS, ...(JSON.parse(localStorage.getItem(PDF_OPTIONS_KEY) || '{}') || {}) }; } catch (_) { return { ...PDF_DEFAULT_OPTIONS }; }
+  let o;
+  try { o = { ...PDF_DEFAULT_OPTIONS, ...(JSON.parse(localStorage.getItem(PDF_OPTIONS_KEY) || '{}') || {}) }; } catch (_) { o = { ...PDF_DEFAULT_OPTIONS }; }
+  if (!PDF_MARGINS[o.margins]) o.margins = PDF_DEFAULT_OPTIONS.margins;
+  if (!PDF_BREAK_MODES[o.breaks]) o.breaks = PDF_DEFAULT_OPTIONS.breaks;
+  return o;
 }
 
 function savePdfOptions(opts) {
@@ -33691,10 +33727,15 @@ function OpenPdfExportDialog(noteId) {
       <div class="pdx-row" data-group="margins">
         ${Object.keys(PDF_MARGINS).map(k => `<button type="button" class="pdx-chip${opts.margins === k ? ' is-on' : ''}" data-val="${k}">${escapeHtml(PDF_MARGINS[k].label)}</button>`).join('')}
       </div>
+      <p class="pdx-hint pdx-margin-hint"${opts.margins === 'none' ? '' : ' hidden'}>No margin: the content reaches the paper edge and there are no page numbers. Some printers cut the edges.</p>
+      <div class="pdx-label">Page breaks</div>
+      <div class="pdx-row" data-group="breaks">
+        ${Object.keys(PDF_BREAK_MODES).map(k => `<button type="button" class="pdx-chip${opts.breaks === k ? ' is-on' : ''}" data-val="${k}">${escapeHtml(PDF_BREAK_MODES[k])}</button>`).join('')}
+      </div>
       <div class="pdx-label">Title</div>
       <label class="pdx-check"><input type="checkbox" class="pdx-title" ${opts.title ? 'checked' : ''} /> Title block (title, author, date)</label>
       <label class="pdx-check"><input type="checkbox" class="pdx-date" ${opts.date ? 'checked' : ''} /> Include today’s date</label>
-      <p class="pdx-note">Equations, tables, figures, TikZ diagrams, code and callouts are kept whole (never split across pages). Math uses the LaTeX (Computer Modern) math font.<br>
+      <p class="pdx-note">Blocks marked <strong>Breakable</strong> (the default; set it in each block's edit row) may continue on the next page, only between their rows — table headers repeat. Equations, single images, TikZ and code are never split. Math uses the LaTeX (Computer Modern) math font.<br>
         In the print window choose <strong>Save as PDF</strong>. If a date or title line still appears at the top, untick <strong>Headers and footers</strong> there.</p>
       <div class="pdx-error"></div>
       <div class="pdx-actions">
@@ -33720,6 +33761,7 @@ function OpenPdfExportDialog(noteId) {
       const group = chip.parentElement.getAttribute('data-group');
       opts[group] = group === 'sizePt' ? Number(chip.getAttribute('data-val')) : chip.getAttribute('data-val');
       chip.parentElement.querySelectorAll('.pdx-chip').forEach(c => c.classList.toggle('is-on', c === chip));
+      if (group === 'margins') dialog.querySelector('.pdx-margin-hint').hidden = opts.margins !== 'none';
     }
     const act = e.target.closest('[data-act]')?.getAttribute('data-act');
     if (act === 'cancel') close();
@@ -33744,6 +33786,92 @@ function OpenPdfExportDialog(noteId) {
 }
 
 if (typeof window !== 'undefined') window.OpenPdfExportDialog = OpenPdfExportDialog;
+
+
+/* --- 03_Notes/I_PDF_Export/05_Block_Breakable.js --- */
+/**
+ * 03_Notes/I_PDF_Export/05_Block_Breakable.js
+ * "Breakable" — like LaTeX's breakable boxes: may this block continue on the next PDF page?
+ *
+ *   block.breakable === false → kept whole on one page; absent (default) → breakable.
+ *   It only ever splits between its rows: lines of text, image-grid rows, table rows (the header
+ *   row repeats), rows of a Columns block, the text of a callout (its title line stays with it).
+ *   Single images, equations, TikZ, code and headings are never split.
+ *
+ * The toggle sits in the action row of text, image, table, callout and columns blocks while
+ * editing. The PDF dialog can override it for one export: each block's setting / break all /
+ * keep all whole (03_PDF_Print_Layout.js reads PdfBreakValue).
+ */
+
+const BREAKABLE_TYPES = new Set(['text', 'image', 'table', 'block', 'theorem', 'columns', 'multicolumn', 'multi-column']);
+
+if (typeof document !== 'undefined' && !document.getElementById('pdf-breakable-styles')) {
+  const style = document.createElement('style');
+  style.id = 'pdf-breakable-styles';
+  style.textContent = `
+    .pdf-break-toggle { display: inline-flex; align-items: center; gap: 4px; height: 25px; padding: 0 7px; border-radius: 6px; cursor: pointer;
+      border: 1px solid var(--border, #2a2e40); background: var(--surface, #181b27); color: var(--text-secondary, #a0a4b8);
+      font: 600 10.5px Inter, system-ui, sans-serif; user-select: none; }
+    .pdf-break-toggle:hover { color: var(--text, #e8eaf2); }
+    .pdf-break-toggle[aria-pressed="true"] { color: #0ea5e9; border-color: rgba(14, 165, 233, .5); background: rgba(14, 165, 233, .1); }
+    .pdf-break-toggle .pdf-break-box { width: 11px; height: 11px; border-radius: 3px; border: 1.5px solid currentColor; display: inline-flex; align-items: center; justify-content: center; }
+    .pdf-break-toggle[aria-pressed="true"] .pdf-break-box::after { content: ''; width: 5px; height: 5px; border-radius: 1px; background: currentColor; }
+  `;
+  document.head.appendChild(style);
+}
+
+/** Blocks that get the toggle (the others are single pieces: never split). */
+function IsBreakableBlockType(block) {
+  return Boolean(block) && BREAKABLE_TYPES.has(block.type || 'text');
+}
+
+/** The block's own setting (default on). */
+function IsBlockBreakable(block) {
+  return IsBreakableBlockType(block) && block.breakable !== false;
+}
+
+/**
+ * 'yes' | 'no' for the print copy. mode (PDF dialog): 'blocks' (each block's setting), 'all', 'none'.
+ * Single pieces (equation, TikZ, code, heading, a one-image block) are always 'no'.
+ */
+function PdfBreakValue(block, mode = 'blocks') {
+  if (!IsBreakableBlockType(block)) return 'no';
+  if (block.type === 'image' && !(block.grid && block.gridOn)) return 'no';
+  if (mode === 'all') return 'yes';
+  if (mode === 'none') return 'no';
+  return block.breakable === false ? 'no' : 'yes';
+}
+
+const BREAK_TITLE_ON = 'Breakable in the PDF: this block may continue on the next page (only between its rows). Click to keep it whole on one page.';
+const BREAK_TITLE_OFF = 'Kept whole on one page in the PDF. Click to let it continue on the next page (between its rows).';
+
+/**
+ * Adds the "Breakable" toggle to the block's action row (`.block-action-tools`) while editing.
+ * onUpdate(fields) is the editor's block update (marks the note unsaved).
+ */
+function AttachBreakableToggle(wrap, block, onUpdate) {
+  if (!wrap || !IsBreakableBlockType(block)) return;
+  const tools = wrap.querySelector('.block-action-tools');
+  if (!tools || tools.querySelector('.pdf-break-toggle')) return;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'pdf-break-toggle';
+  const paint = () => {
+    const on = block.breakable !== false;
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.title = on ? BREAK_TITLE_ON : BREAK_TITLE_OFF;
+    btn.innerHTML = `<span class="pdf-break-box"></span>${Icon('scissors', { size: 11 })}<span>Breakable</span>`;
+  };
+  paint();
+  btn.addEventListener('mousedown', (e) => e.preventDefault()); // keep the text caret
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (block.breakable === false) delete block.breakable; else block.breakable = false;
+    paint();
+    if (typeof onUpdate === 'function') onUpdate(block.breakable === false ? { breakable: false } : {});
+  });
+  tools.insertBefore(btn, tools.firstChild);
+}
 
 
 /* --- 03_Notes/J_Paper_PDFs/01_Paper_Name.js --- */
@@ -36113,7 +36241,7 @@ if (typeof document !== 'undefined' && !document.getElementById('tix-callout-sty
     .tix-callout-body { line-height: 1.6; }
     .tix-callout.is-proof .tix-callout-body { position: relative; padding-right: 1.4em; }
     .tix-callout-qed { position: absolute; right: 0; bottom: 0; color: var(--co-ac); line-height: 1.6; }
-    #tix-print-root .tix-callout { break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    #tix-print-root .tix-callout { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   `;
   document.head.appendChild(style);
 }
