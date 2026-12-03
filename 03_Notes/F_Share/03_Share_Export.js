@@ -22,6 +22,7 @@ export async function ExportEverythingAsHtml() {
   const payload = BuildNotesPayload();
   payload.vaultMeta = { ...payload.vaultMeta, exportedAt: Date.now() };
   delete payload.vaultMeta.shared;
+  delete payload.vaultMeta.googlePicker;
   const d = new Date();
   const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const fileName = `TeXidian_export_${stamp}.html`;

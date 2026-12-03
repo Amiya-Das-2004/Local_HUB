@@ -14,7 +14,7 @@ import { escapeHtml } from '../02_Utils.js';
 import { HasUnsavedNotesChanges } from '../00_State.js';
 import { BuildNotesPayload, SerializeNotesPayload } from '../D_Data_File/01_Data_Payload.js';
 import { AttachDataFileHandle, GetDataFileState } from '../D_Data_File/03_Data_File_Mode.js';
-import { IsDriveCapableOrigin, GetDriveClientId, SetDriveClientId, GetHostLocallyCommands, GetDrivePickerConfig, SetDrivePickerConfig, HasDrivePickerConfig } from './01_Drive_Config.js';
+import { IsDriveCapableOrigin, GetDriveClientId, SetDriveClientId, GetHostLocallyCommands, GetDrivePickerConfig, SetDrivePickerConfig, HasDrivePickerConfig, GetFilePickerSuggestion, MaskApiKey } from './01_Drive_Config.js';
 import { LoadGoogleSignIn, GetDriveToken } from './02_Drive_Auth.js';
 import { ListDriveJsonFiles, CreateDriveJsonFile } from './03_Drive_Files.js';
 import { MakeDriveFileHandle, IsDriveHandle } from './04_Drive_Handle.js';
@@ -36,6 +36,9 @@ if (typeof document !== 'undefined' && !document.getElementById('drive-ui-styles
     .gd-file:hover { border-color: var(--accent, #8b6dff); }
     .gd-file small { display: block; color: var(--text-dim, #6b7088); font-size: 11px; }
     .gd-note { font-size: 11.5px; color: var(--text-dim, #6b7088); }
+    .gd-help { margin: 4px 0 8px; font-size: 12px; color: var(--text-secondary, #a0a4b8); }
+    .gd-help summary { cursor: pointer; color: #f59e0b; font-weight: 600; }
+    .gd-help code, .gd-note code { font-size: 11px; }
   `;
   document.head.appendChild(style);
 }
@@ -99,6 +102,8 @@ export function ShowHostLocallyDialog() {
 export function ShowDriveSetupDialog() {
   const origin = location.origin;
   const picker = GetDrivePickerConfig();
+  const fromFile = !picker.apiKey ? GetFilePickerSuggestion() : null;
+  const shown = fromFile || picker;
   openDriveDialog('Google Drive setup', `
     <p>Once, at <strong>console.cloud.google.com</strong> (free) — full steps in <em>Google_Drive_Setup.md</em>:</p>
     <ol class="gd-steps">
@@ -110,8 +115,22 @@ export function ShowDriveSetupDialog() {
     <p class="gd-note"><strong>Client ID</strong> (ends with .apps.googleusercontent.com):</p>
     <input class="gd-input gd-client" type="text" placeholder="1234567890-abc….apps.googleusercontent.com" value="${escapeHtml(GetDriveClientId())}" />
     <p class="gd-note" style="margin-top:8px">For browsing your Drive folders: <em>Credentials → Create credentials → API key</em> (restrict it to the Google Picker API), and the <strong>project number</strong> (project dashboard / settings):</p>
-    <input class="gd-input gd-apikey" type="text" placeholder="API key — AIza…" value="${escapeHtml(picker.apiKey)}" />
-    <input class="gd-input gd-projnum" type="text" placeholder="Project number — digits, e.g. 123456789012" value="${escapeHtml(picker.projectNumber)}" style="margin-top:6px" />
+    <input class="gd-input gd-apikey" type="text" placeholder="API key — AIza…" value="${escapeHtml(shown.apiKey)}" />
+    <input class="gd-input gd-projnum" type="text" placeholder="Project number — digits, e.g. 123456789012" value="${escapeHtml(shown.projectNumber)}" style="margin-top:6px" />
+    <p class="gd-note">${picker.apiKey
+      ? `This browser uses key <code>${escapeHtml(MaskApiKey(picker.apiKey))}</code>. The key and project number are kept in this browser only, never in your notes file — set them once on each computer.`
+      : (fromFile
+        ? `<strong>Filled in from your notes file</strong> (saved there by an older version, e.g. on another computer). Check it belongs to the same Cloud project as the client ID, then Save — it is then kept in this browser only.`
+        : 'Kept in this browser only (not in your notes file) — set it once on each computer.')}</p>
+    <details class="gd-help"><summary>Browse shows “The API developer key is invalid” / “Sign in to access this content”</summary>
+      <ul class="gd-steps">
+        <li>Copy the key again from <em>APIs &amp; Services → Credentials</em> (the <strong>Show key</strong> button) of the <strong>same project</strong> as the client ID and the project number. A key from another project or a deleted key gives this error.</li>
+        <li><em>APIs &amp; Services → Library</em>: <strong>Google Picker API</strong> and <strong>Google Drive API</strong> are <strong>Enabled</strong> in that project.</li>
+        <li>The key's <em>Application restrictions</em>: <strong>None</strong>, or <strong>Websites</strong> with <code>${escapeHtml(origin)}/*</code> added (each address and port separately). <em>API restrictions</em>: None, or include <strong>Google Picker API</strong>.</li>
+        <li>Key changes can take up to 5 minutes. Then reload this page.</li>
+        <li>Brave / strict cookie blocking: Google's window needs Google's cookies. Click the Brave lion (Shields) on this page and allow cookies (or turn Shields off for this address), then try again.</li>
+      </ul>
+    </details>
     <p class="gd-note">TeXidian only gets access to files it creates or that you pick (scope drive.file).</p>
     <div class="df-actions">
       <button type="button" class="df-btn df-primary" data-act="save">Save</button>

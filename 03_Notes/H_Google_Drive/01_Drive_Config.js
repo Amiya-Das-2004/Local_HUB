@@ -43,17 +43,35 @@ export function SetDriveClientId(id) {
 
 // Google's Drive picker (06_Drive_Picker.js) needs, besides the client ID, an API key and the
 // Cloud project number (so a picked file/folder is shared with TeXidian under drive.file).
+// They are kept in THIS browser only (localStorage, per address) — never in the notes file:
+// a key from another computer or Cloud project made the picker fail ("The API developer key is
+// invalid"), and a notes file should not carry a key. Older files may still hold
+// vaultMeta.googlePicker: it is only offered as a suggestion in the setup dialog and removed on Save.
 const DRIVE_PICKER_KEY = 'tixidian-google-picker';
 
-/** { apiKey, projectNumber } — empty strings when not set. */
+/** { apiKey, projectNumber } of this browser — empty strings when not set. */
 export function GetDrivePickerConfig() {
   let cfg = null;
   try { cfg = JSON.parse(localStorage.getItem(DRIVE_PICKER_KEY) || 'null'); } catch (_) { cfg = null; }
-  const meta = (NotesState.vaultMeta && NotesState.vaultMeta.googlePicker) || {};
   return {
-    apiKey: String((cfg && cfg.apiKey) || meta.apiKey || '').trim(),
-    projectNumber: String((cfg && cfg.projectNumber) || meta.projectNumber || '').trim()
+    apiKey: String((cfg && cfg.apiKey) || '').trim(),
+    projectNumber: String((cfg && cfg.projectNumber) || '').trim()
   };
+}
+
+/** The key + project number an older notes file carries (vaultMeta.googlePicker), or null. */
+export function GetFilePickerSuggestion() {
+  const m = NotesState.vaultMeta && NotesState.vaultMeta.googlePicker;
+  if (!m || typeof m !== 'object') return null;
+  const apiKey = String(m.apiKey || '').trim();
+  const projectNumber = String(m.projectNumber || '').trim();
+  return apiKey || projectNumber ? { apiKey, projectNumber } : null;
+}
+
+/** "AIza…Xy12" — enough to recognise a key without showing it. */
+export function MaskApiKey(key) {
+  const k = String(key || '');
+  return k.length > 10 ? `${k.slice(0, 4)}…${k.slice(-4)}` : (k ? '…' : '');
 }
 
 export function HasDrivePickerConfig() {
@@ -71,7 +89,8 @@ export function SetDrivePickerConfig(apiKey, projectNumber) {
     if (key || num) localStorage.setItem(DRIVE_PICKER_KEY, JSON.stringify({ apiKey: key, projectNumber: num }));
     else localStorage.removeItem(DRIVE_PICKER_KEY);
   } catch (_) { return 'This browser blocks saving settings.'; }
-  if (NotesState.vaultMeta && typeof NotesState.vaultMeta === 'object') NotesState.vaultMeta.googlePicker = { apiKey: key, projectNumber: num };
+  // Older versions copied it into the notes file; drop that copy (it is also stripped on Save)
+  if (NotesState.vaultMeta && typeof NotesState.vaultMeta === 'object') delete NotesState.vaultMeta.googlePicker;
   return '';
 }
 

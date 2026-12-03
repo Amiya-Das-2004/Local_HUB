@@ -46,7 +46,10 @@ if (typeof document !== 'undefined' && !document.getElementById('data-file-ui-st
     .df-overlay { position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,0.6); display: flex;
       align-items: center; justify-content: center; padding: 16px; }
     .df-dialog { width: 100%; max-width: 420px; border-radius: 16px; border: 1px solid var(--border, #2a2e40);
-      background: var(--card, #1c1f2e); color: var(--text, #e8eaf2); padding: 20px; box-shadow: 0 24px 64px rgba(0,0,0,0.6); }
+      background: var(--card, #1c1f2e); color: var(--text, #e8eaf2); padding: 20px; box-shadow: 0 24px 64px rgba(0,0,0,0.6);
+      max-height: calc(100vh - 32px); overflow-y: auto; }
+    /* the sticky "move to a data file" offer stays under dialogs (z 200); short toasts stay on top (400) */
+    .df-toast.df-move-offer { z-index: 150; }
     .df-dialog h3 { margin: 0 0 6px; font-size: 16px; font-weight: 700; }
     .df-dialog p { margin: 0 0 14px; font-size: 13px; line-height: 1.5; color: var(--text-secondary, #a0a4b8); }
     .df-dialog .df-actions { display: flex; flex-direction: column; gap: 8px; }

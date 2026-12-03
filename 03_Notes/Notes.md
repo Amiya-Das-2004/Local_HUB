@@ -293,13 +293,13 @@ Module-level side effects: exports `window.SaveNotesState` / `flushNotesSave` / 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
 | `TAB_OUTPUT_NAME` | 11 - 11 | Output filename constant (`TeXidian.html`) for the tab standalone bundle (built into `Standalone/TeXidian.html`). |
-| `syncTabStatesToDOM(doc)` | 15 - 102 | Local copy of the shared vault-sync logic: flushes pending notes saves, walks every `<script type="application/json" id>` in the CLONED document, resolves each vault's live window state (candidate-key mapping incl. `Bookmarks→BookmarkState`, `NotesData→NotesState`, `LandingPageData→AppState`), falls back to `*_Local_Cache` localStorage slices for non-Notes vaults, stamps `vaultMeta.lastSaved` / `_lastSaved`, and writes the JSON back into both the clone and the live document. The `#NotesData` vault is stamped with the shared data format (`vaultMeta.format = 'tixidian-notes'`, `formatVersion`) so an embedded vault and an external data file are interchangeable. |
-| `clearAllTabLocalCaches()` | 105 - 142 | Clears every `*_Local_Cache` localStorage key (plus ProffTrack/RD/Papers keys), resets `window.__NOTES_UNSAVED__`/`__HAS_UNSAVED_CHANGES__`/`__NOTES_UNSAVED_COUNT__`, calls `window.ClearNotesLocalCache()`, and resets the unsaved badge via `MarkUnsavedChanges(false, 0)`. |
-| `bundleTabFile(filePath)` | 146 - 170 | Fetches one modular JS file (resolved against the project root via `import.meta.url`), strips `import`/`export` statements, and returns a commented flat code chunk; missing files are skipped with a warning. |
-| `bundleTabGroup(files)` | 172 - 176 | Sequentially concatenates `bundleTabFile` output for a file list. |
-| `sharedComponentFiles` / `tabHandlerFiles` / `tabModuleFiles` | 178 - 321 | The tab bundler's three registration arrays: 8 shared `00_Components` files, the 3 `Tab_Notes` handler adapters, and the full ordered ordered Notes module graph (dependency-ordered: state → utils → engines → block infra → block renderers → text submodules → editor chrome → card view → graph → header → Notes.js). New Notes modules MUST be added here. `Writing_Engine/Asset_Store.js` and `Asset_Migrate.js` come BEFORE `00_State.js` (it uses them at load); `G_Automation/` and `H_Google_Drive/` come after `D_Data_File/03_Data_File_Mode.js` and before `04_Data_File_UI.js`; `I_PDF_Export/` and `J_Paper_PDFs/` come before `01_Header.js`. |
-| `SaveNotesStandalone(options = {})` | 331 - 481 | Bundles the Notes page into a self-contained, standalone single-file HTML document: clones the document, syncs vaults via `syncTabStatesToDOM`, and (when not already standalone) flattens shared components + handlers + tab modules into one inline module that defines `LoadThisPage()` (boots `initNotesApp` + all three tab overrides) and a `handlePageRoute()` hash router, replacing the `#localhub-router` boot script. Inside an already-standalone file it just re-emits itself with fresh vault data. Cleans injected dev/live-reload and TikZ engine tags, empties runtime containers, downloads via blob, clears local caches, and flashes the Save button green for 2s. Before download it strips dev scripts and runtime TikZ elements (`#tikzjax-js`, `#tikzjax-css`, `#tikz-engine-host`, `#tikz-saved-fonts` — saved fonts already live in `#NotesData`). Options: `appOnly` (#NotesData becomes an empty vault marked `vaultMeta.appOnly` + `dataFileName` — the notes live in the data file), `payload` (embed this vault instead of the live one — share/export), `fileName`, `markSaved` (only a full embedded save clears the unsaved state). A full save drops a stale `appOnly` marker. Transient UI (`.df-overlay`, `.df-toast`, `.df-menu`) is stripped from the clone. |
-| `InitTabSaveOverride()` | 485 - 539 | Swaps the shared Save-button binding (which would build the all-in-one app) for the per-tab `SaveNotesStandalone` by cloning the button, and provides a standalone implementation of `window.MarkUnsavedChanges(dirty, count)` driving the `.save-badge` unsaved-changes pill (restoring any count present on mount). The Save click goes to `window.HandleNotesSave` (data-file mode decides: overwrite the data file, ask to reconnect, or fall back to `SaveNotesStandalone`); it also exposes `window.SaveNotesStandalone` and calls `window.MountDataFileUI()` after every header mount. |
+| `syncTabStatesToDOM(doc)` | 15 - 103 | Local copy of the shared vault-sync logic: flushes pending notes saves, walks every `<script type="application/json" id>` in the CLONED document, resolves each vault's live window state (candidate-key mapping incl. `Bookmarks→BookmarkState`, `NotesData→NotesState`, `LandingPageData→AppState`), falls back to `*_Local_Cache` localStorage slices for non-Notes vaults, stamps `vaultMeta.lastSaved` / `_lastSaved`, and writes the JSON back into both the clone and the live document. The `#NotesData` vault is stamped with the shared data format (`vaultMeta.format = 'tixidian-notes'`, `formatVersion`) so an embedded vault and an external data file are interchangeable. |
+| `clearAllTabLocalCaches()` | 106 - 143 | Clears every `*_Local_Cache` localStorage key (plus ProffTrack/RD/Papers keys), resets `window.__NOTES_UNSAVED__`/`__HAS_UNSAVED_CHANGES__`/`__NOTES_UNSAVED_COUNT__`, calls `window.ClearNotesLocalCache()`, and resets the unsaved badge via `MarkUnsavedChanges(false, 0)`. |
+| `bundleTabFile(filePath)` | 147 - 171 | Fetches one modular JS file (resolved against the project root via `import.meta.url`), strips `import`/`export` statements, and returns a commented flat code chunk; missing files are skipped with a warning. |
+| `bundleTabGroup(files)` | 173 - 177 | Sequentially concatenates `bundleTabFile` output for a file list. |
+| `sharedComponentFiles` / `tabHandlerFiles` / `tabModuleFiles` | 179 - 322 | The tab bundler's three registration arrays: 8 shared `00_Components` files, the 3 `Tab_Notes` handler adapters, and the full ordered ordered Notes module graph (dependency-ordered: state → utils → engines → block infra → block renderers → text submodules → editor chrome → card view → graph → header → Notes.js). New Notes modules MUST be added here. `Writing_Engine/Asset_Store.js` and `Asset_Migrate.js` come BEFORE `00_State.js` (it uses them at load); `G_Automation/` and `H_Google_Drive/` come after `D_Data_File/03_Data_File_Mode.js` and before `04_Data_File_UI.js`; `I_PDF_Export/` and `J_Paper_PDFs/` come before `01_Header.js`. |
+| `SaveNotesStandalone(options = {})` | 332 - 482 | Bundles the Notes page into a self-contained, standalone single-file HTML document: clones the document, syncs vaults via `syncTabStatesToDOM`, and (when not already standalone) flattens shared components + handlers + tab modules into one inline module that defines `LoadThisPage()` (boots `initNotesApp` + all three tab overrides) and a `handlePageRoute()` hash router, replacing the `#localhub-router` boot script. Inside an already-standalone file it just re-emits itself with fresh vault data. Cleans injected dev/live-reload and TikZ engine tags, empties runtime containers, downloads via blob, clears local caches, and flashes the Save button green for 2s. Before download it strips dev scripts and runtime TikZ elements (`#tikzjax-js`, `#tikzjax-css`, `#tikz-engine-host`, `#tikz-saved-fonts` — saved fonts already live in `#NotesData`). Options: `appOnly` (#NotesData becomes an empty vault marked `vaultMeta.appOnly` + `dataFileName` — the notes live in the data file), `payload` (embed this vault instead of the live one — share/export), `fileName`, `markSaved` (only a full embedded save clears the unsaved state). A full save drops a stale `appOnly` marker. Transient UI (`.df-overlay`, `.df-toast`, `.df-menu`) is stripped from the clone. |
+| `InitTabSaveOverride()` | 486 - 540 | Swaps the shared Save-button binding (which would build the all-in-one app) for the per-tab `SaveNotesStandalone` by cloning the button, and provides a standalone implementation of `window.MarkUnsavedChanges(dirty, count)` driving the `.save-badge` unsaved-changes pill (restoring any count present on mount). The Save click goes to `window.HandleNotesSave` (data-file mode decides: overwrite the data file, ask to reconnect, or fall back to `SaveNotesStandalone`); it also exposes `window.SaveNotesStandalone` and calls `window.MountDataFileUI()` after every header mount. |
 
 **Tab_Notes/Tab_Logo_Handler.js**
 
@@ -681,11 +681,11 @@ Two storage modes, one data format. **Data-file mode** (Chromium with the File S
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
 | `NOTES_DATA_FORMAT` | 13 - 13 | `'tixidian-notes'` (written to `vaultMeta.format`, with `formatVersion`). |
-| `BuildNotesPayload()` | 17 - 31 | Flushes pending edits and returns a deep copy of the live vault, stamped with format, version and `lastSaved` (drops the `appOnly` marker). Also drops `exportedAt` (a data file is never an export). |
-| `SerializeNotesPayload(payload)` | 34 - 36 | JSON text written to the data file (1-space indent). |
-| `ParseNotesDataText(text)` | 42 - 53 | Parses data-file text → `{ ok, payload }` or `{ ok: false, error }` (invalid JSON / no `notes` list). |
-| `IsAppOnlyHtml()` | 56 - 58 | True when this HTML was saved as app-only (`vaultMeta.appOnly`). |
-| `HasEmbeddedNotes()` | 61 - 63 | True when the HTML carries notes of its own. |
+| `BuildNotesPayload()` | 17 - 32 | Flushes pending edits and returns a deep copy of the live vault, stamped with format, version and `lastSaved` (drops the `appOnly` marker). Also drops `exportedAt` (a data file is never an export). |
+| `SerializeNotesPayload(payload)` | 35 - 37 | JSON text written to the data file (1-space indent). |
+| `ParseNotesDataText(text)` | 43 - 54 | Parses data-file text → `{ ok, payload }` or `{ ok: false, error }` (invalid JSON / no `notes` list). |
+| `IsAppOnlyHtml()` | 57 - 59 | True when this HTML was saved as app-only (`vaultMeta.appOnly`). |
+| `HasEmbeddedNotes()` | 62 - 64 | True when the HTML carries notes of its own. |
 
 **02_Handle_Store.js**
 
@@ -754,24 +754,24 @@ Module side effect: registers `window.InitDataFileMode`, `window.SaveNotesSmart`
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
 | `isDriveFile(state)` | 19 - 19 | The open data file is a Google Drive file (chip "☁ name", Drive wording, "Stop using this Google Drive file"). |
-| `GetDataFileSlotHTML()` | 67 - 69 | `<span id="notes-data-file-slot">` placed in the header before Save. |
-| `ShowDataFileToast(message, kind, ms)` | 71 - 78 | Bottom toast (`ok` / `error` / `info`). |
-| `runDataFileAction(fn, okMessage)` | 86 - 96 | Runs a menu action with success/error toasts (closing a picker is silent). |
-| `buildDataFileMenuItems(state, inboxState)` | 106 - 148 | Menu per status (+ Google Drive items of `GetDriveMenuItems`, then image-folder items of `GetImageInboxMenuItems`, each after a divider; items that need a local file picker are hidden when the browser has none) — unsupported (no File System Access API, e.g. Brave without the flag, Firefox, Safari): Save this HTML, Export everything, Copy the Brave setting address; connected: Save, Download app-only HTML, Open another, New empty, Export everything as one HTML, backup folder, Stop using; needs-permission: Reconnect, Open another, Stop using; embedded: Move my notes to a data file… (when the HTML carries notes), Open data file, New empty data file, Export everything as one HTML. |
-| `copyBraveFlagAddress()` | 151 - 156 | Copies `brave://flags/#file-system-access-api` (pages cannot open `brave://` links) and toasts how to use it. |
-| `dataFileMenuHead(state)` | 158 - 164 | One-sentence explanation of where the notes live (incl. the Brave flag hint when unsupported). |
-| `openDataFileMenu(chip)` / `closeDataFileMenu()` | 98 - 190 | Dropdown under the chip (async: reads the image-folder state first); closes on outside click. |
-| `renderDataFileChip(state)` | 192 - 204 | Chip: green dot + file name (connected), amber "Reconnect <name>", or grey "In this HTML". |
-| `ShowDataFileReconnect()` | 207 - 240 | Modal: "Open <name>" (one click), "Open a different file…", "Keep notes in this HTML instead" (declines: `DisconnectDataFile()` → embedded mode, Save downloads the HTML; the file is not asked for again), "Not now"; shows errors inline. |
-| `flashSaveButton(title)` | 242 - 255 | Green tick on the Save button after a data-file save. |
-| `RunExportEverything()` | 258 - 265 | Menu action: `ExportEverythingAsHtml()` with a toast. |
-| `DownloadAppOnlyHtml()` | 268 - 272 | Downloads `TeXidian.html` with NO notes inside (`SaveNotesStandalone({ appOnly: true, dataFileName, markSaved: false })`); the notes stay in the data file. |
-| `showDataFileDialog({ title, html, actions })` | 274 - 295 | Generic modal with primary/secondary actions; an action returning `false` keeps it open; errors show inline. |
-| `MoveNotesToDataFileFlow()` | 298 - 311 | Migration: writes all notes shown now (including unsaved edits) to a new data file via `CreateDataFile({ withCurrentNotes: true })`, connects to it, then offers "Download app-only HTML". |
-| `showAppOnlyWelcome(state)` | 314 - 333 | App-only HTML opened with no remembered data file: "Open your notes" (Open data file… / New empty data file… / Start without a data file); in browsers without the API it explains where the notes are and to use an "Export everything" copy. |
-| `maybeOfferMoveToDataFile(state)` | 337 - 349 | One-time, dismissible bar for HTMLs that still carry their notes (embedded mode, API available): "Move my notes to a data file" / "Not now" (remembered per HTML path in `localStorage`). |
-| `HandleNotesSave()` | 353 - 372 | Single save entry for the Save button and Ctrl+S: `SaveNotesSmart()` → toast / reconnect dialog / `window.SaveNotesStandalone()` fallback. |
-| `MountDataFileUI()` | 376 - 397 | Notes page only: renders the chip after each header mount; the first call subscribes to state, installs Ctrl+S, runs `InitDataFileMode()` and then shows the app-only welcome or the move offer. Skipped entirely in shared read-only files. |
+| `GetDataFileSlotHTML()` | 70 - 72 | `<span id="notes-data-file-slot">` placed in the header before Save. |
+| `ShowDataFileToast(message, kind, ms)` | 74 - 81 | Bottom toast (`ok` / `error` / `info`). |
+| `runDataFileAction(fn, okMessage)` | 89 - 99 | Runs a menu action with success/error toasts (closing a picker is silent). |
+| `buildDataFileMenuItems(state, inboxState)` | 109 - 151 | Menu per status (+ Google Drive items of `GetDriveMenuItems`, then image-folder items of `GetImageInboxMenuItems`, each after a divider; items that need a local file picker are hidden when the browser has none) — unsupported (no File System Access API, e.g. Brave without the flag, Firefox, Safari): Save this HTML, Export everything, Copy the Brave setting address; connected: Save, Download app-only HTML, Open another, New empty, Export everything as one HTML, backup folder, Stop using; needs-permission: Reconnect, Open another, Stop using; embedded: Move my notes to a data file… (when the HTML carries notes), Open data file, New empty data file, Export everything as one HTML. |
+| `copyBraveFlagAddress()` | 154 - 159 | Copies `brave://flags/#file-system-access-api` (pages cannot open `brave://` links) and toasts how to use it. |
+| `dataFileMenuHead(state)` | 161 - 167 | One-sentence explanation of where the notes live (incl. the Brave flag hint when unsupported). |
+| `openDataFileMenu(chip)` / `closeDataFileMenu()` | 101 - 193 | Dropdown under the chip (async: reads the image-folder state first); closes on outside click. |
+| `renderDataFileChip(state)` | 195 - 207 | Chip: green dot + file name (connected), amber "Reconnect <name>", or grey "In this HTML". |
+| `ShowDataFileReconnect()` | 210 - 243 | Modal: "Open <name>" (one click), "Open a different file…", "Keep notes in this HTML instead" (declines: `DisconnectDataFile()` → embedded mode, Save downloads the HTML; the file is not asked for again), "Not now"; shows errors inline. |
+| `flashSaveButton(title)` | 245 - 258 | Green tick on the Save button after a data-file save. |
+| `RunExportEverything()` | 261 - 268 | Menu action: `ExportEverythingAsHtml()` with a toast. |
+| `DownloadAppOnlyHtml()` | 271 - 275 | Downloads `TeXidian.html` with NO notes inside (`SaveNotesStandalone({ appOnly: true, dataFileName, markSaved: false })`); the notes stay in the data file. |
+| `showDataFileDialog({ title, html, actions })` | 277 - 298 | Generic modal with primary/secondary actions; an action returning `false` keeps it open; errors show inline. |
+| `MoveNotesToDataFileFlow()` | 301 - 314 | Migration: writes all notes shown now (including unsaved edits) to a new data file via `CreateDataFile({ withCurrentNotes: true })`, connects to it, then offers "Download app-only HTML". |
+| `showAppOnlyWelcome(state)` | 317 - 336 | App-only HTML opened with no remembered data file: "Open your notes" (Open data file… / New empty data file… / Start without a data file); in browsers without the API it explains where the notes are and to use an "Export everything" copy. |
+| `maybeOfferMoveToDataFile(state)` | 340 - 352 | One-time, dismissible bar for HTMLs that still carry their notes (embedded mode, API available): "Move my notes to a data file" / "Not now" (remembered per HTML path in `localStorage`). |
+| `HandleNotesSave()` | 356 - 375 | Single save entry for the Save button and Ctrl+S: `SaveNotesSmart()` → toast / reconnect dialog / `window.SaveNotesStandalone()` fallback. |
+| `MountDataFileUI()` | 379 - 400 | Notes page only: renders the chip after each header mount; the first call subscribes to state, installs Ctrl+S, runs `InitDataFileMode()` and then shows the app-only welcome or the move offer. Skipped entirely in shared read-only files. |
 
 Module side effects: injects `#data-file-ui-styles`; registers `window.HandleNotesSave`, `window.MountDataFileUI`. Also sets `window.ShowDataFileToast` (used by `H_Google_Drive/05_Drive_UI.js`).
 
@@ -997,8 +997,8 @@ Module side effects (shared files only): sets `window.__TIX_SHARED_READONLY__`, 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
 | `shareFileName(title)` | 14 - 17 | Safe `<title>.html` file name. |
-| `ExportEverythingAsHtml()` | 20 - 30 | Full standalone with ALL notes (incl. unsaved edits), fonts, bibliography and macros — `TeXidian_export_<date>.html` — for backup or other browsers. Marked `vaultMeta.exportedAt` so opening it never auto-attaches to the data file. Data file and unsaved state untouched. |
-| `ShareNoteAsHtml(noteId)` | 33 - 39 | `window.SaveNotesStandalone({ payload, fileName, markSaved: false })` — the user's own file, data file and unsaved state stay untouched. |
+| `ExportEverythingAsHtml()` | 20 - 31 | Full standalone with ALL notes (incl. unsaved edits), fonts, bibliography and macros — `TeXidian_export_<date>.html` — for backup or other browsers. Marked `vaultMeta.exportedAt` so opening it never auto-attaches to the data file. Data file and unsaved state untouched. |
+| `ShareNoteAsHtml(noteId)` | 34 - 40 | `window.SaveNotesStandalone({ payload, fileName, markSaved: false })` — the user's own file, data file and unsaved state stay untouched. |
 
 ## G_Automation
 
@@ -1080,9 +1080,9 @@ The data file can live in Google Drive: open it from Drive, edit, Save / Ctrl+S 
 | `DRIVE_CLIENT_ID_KEY` / `DRIVE_LOCAL_PORT` / `DRIVE_LOCAL_SPARE_PORTS` | 15 - 17 | localStorage key; port 8000; spares 8001, 8080. |
 | `IsDriveCapableOrigin()` | 20 - 22 | http/https page (Google sign-in impossible on `file://`). |
 | `GetDriveClientId()` / `SetDriveClientId(id)` | 24 - 42 | Client ID from localStorage (per address), else `vaultMeta.googleClientId`; setting validates the `…apps.googleusercontent.com` shape and also writes `vaultMeta.googleClientId`. |
-| `GetDrivePickerConfig()` / `HasDrivePickerConfig()` / `SetDrivePickerConfig(apiKey, projectNumber)` | 49 - 76 | Picker settings (localStorage `tixidian-google-picker`, else `vaultMeta.googlePicker`): API key (`AIza…`) + Cloud project number (digits); setting validates both and returns an error message or `''`. |
-| `detectOs()` / `pageFileLocation()` | 78 - 93 | Windows / macOS / Linux; the page's folder and file name from its own `file://` path (`/C:/…` → `C:\…`). |
-| `GetHostLocallyCommands(port)` | 99 - 105 | `{ os, dir, file, url, command, plainCommand, spare }` — e.g. `cd "<folder>" && python3 -m http.server 8000` (Windows: `cd /d "<folder>" && py -m http.server 8000`) and `http://localhost:8000/<file>`. |
+| `GetDrivePickerConfig()` / `GetFilePickerSuggestion()` / `MaskApiKey(key)` / `HasDrivePickerConfig()` / `SetDrivePickerConfig(apiKey, projectNumber)` | 53 - 95 | Picker settings from **this browser only** (localStorage `tixidian-google-picker`): API key (`AIza…`) + Cloud project number. A copy in an older notes file (`vaultMeta.googlePicker`) is never used — a key from another computer/project made Google answer "The API developer key is invalid" — it is only pre-filled (marked) in the setup dialog; saving removes it, and `BuildNotesPayload`, the HTML save and "Export everything" strip it. Setting validates both and returns an error message or `''`. |
+| `detectOs()` / `pageFileLocation()` | 97 - 112 | Windows / macOS / Linux; the page's folder and file name from its own `file://` path (`/C:/…` → `C:\…`). |
+| `GetHostLocallyCommands(port)` | 118 - 124 | `{ os, dir, file, url, command, plainCommand, spare }` — e.g. `cd "<folder>" && python3 -m http.server 8000` (Windows: `cd /d "<folder>" && py -m http.server 8000`) and `http://localhost:8000/<file>`. |
 
 **02_Drive_Auth.js**
 
@@ -1148,17 +1148,17 @@ Module side effect: `RegisterDataFileSource(DriveDataFileSource)`.
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `driveToast(message, kind, ms)` | 43 - 45 | Through `window.ShowDataFileToast`. |
-| `openDriveDialog(title, bodyHtml, wire)` | 48 - 60 | Modal in the data-file dialog style (`.df-overlay`), with an error line. |
-| `driveCopyText(text, btn)` / `cmdRow(text, label)` | 62 - 72 | Copy to clipboard (button shows "Copied"); a command line with a Copy button. |
-| `ShowHostLocallyDialog()` | 75 - 96 | `file://` page: OS-detected command (with this folder) + the localhost link, port-busy alternative, how to stop. |
-| `ShowDriveSetupDialog()` | 99 - 138 | "Google Drive setup": one-time Google Cloud steps, this page's origin to authorize (copyable), client ID + API key + project number boxes (validated). |
-| `pickWithDialogHidden(overlay, mode)` | 141 - 144 | Hides our dialog while Google's picker is open, restores it after. |
-| `confirmDiscardUnsaved(name)` | 146 - 149 | Confirm before replacing unsaved notes. |
-| `openDriveFile(file)` | 151 - 157 | Confirm if unsaved → `AttachDataFileHandle(MakeDriveFileHandle(file))` → toast. |
-| `ShowDriveOpenDialog()` | 163 - 194 | Sign in → **Browse Google Drive…** (picker over all folders; without API key: a link to setup) plus the notes files TeXidian already used → the chosen one becomes the data file. |
-| `ShowDriveCreateDialog()` | 200 - 236 | File name + folder (My Drive, or **Choose folder…** in the picker) → creates the JSON there with the notes shown now (incl. unsaved) → switches to it. |
-| `GetDriveMenuItems(state)` | 239 - 251 | `file://`: "Use Google Drive (host locally)…"; no client ID: "Set up Google Drive…"; else "Open notes from Google Drive…", "Save my notes to Google Drive (new file)…", "Google Drive setup…" (preloads the sign-in and picker scripts). |
+| `driveToast(message, kind, ms)` | 46 - 48 | Through `window.ShowDataFileToast`. |
+| `openDriveDialog(title, bodyHtml, wire)` | 51 - 63 | Modal in the data-file dialog style (`.df-overlay`), with an error line. |
+| `driveCopyText(text, btn)` / `cmdRow(text, label)` | 65 - 75 | Copy to clipboard (button shows "Copied"); a command line with a Copy button. |
+| `ShowHostLocallyDialog()` | 78 - 99 | `file://` page: OS-detected command (with this folder) + the localhost link, port-busy alternative, how to stop. |
+| `ShowDriveSetupDialog()` | 102 - 157 | "Google Drive setup": one-time Google Cloud steps, this page's origin to authorize (copyable), client ID + API key + project number boxes (validated). | Shows which key this browser uses (masked) or that the fields came from the notes file; a fold-out *“The API developer key is invalid”* help (same project, APIs enabled, Websites restriction with this address, 5-minute delay, Brave Shields / cookies).
+| `pickWithDialogHidden(overlay, mode)` | 160 - 163 | Hides our dialog while Google's picker is open, restores it after. |
+| `confirmDiscardUnsaved(name)` | 165 - 168 | Confirm before replacing unsaved notes. |
+| `openDriveFile(file)` | 170 - 176 | Confirm if unsaved → `AttachDataFileHandle(MakeDriveFileHandle(file))` → toast. |
+| `ShowDriveOpenDialog()` | 182 - 213 | Sign in → **Browse Google Drive…** (picker over all folders; without API key: a link to setup) plus the notes files TeXidian already used → the chosen one becomes the data file. |
+| `ShowDriveCreateDialog()` | 219 - 255 | File name + folder (My Drive, or **Choose folder…** in the picker) → creates the JSON there with the notes shown now (incl. unsaved) → switches to it. |
+| `GetDriveMenuItems(state)` | 258 - 270 | `file://`: "Use Google Drive (host locally)…"; no client ID: "Set up Google Drive…"; else "Open notes from Google Drive…", "Save my notes to Google Drive (new file)…", "Google Drive setup…" (preloads the sign-in and picker scripts). |
 
 Module side effect: injects `#drive-ui-styles`.
 

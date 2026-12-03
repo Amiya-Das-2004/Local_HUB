@@ -76,6 +76,7 @@ function syncTabStatesToDOM(doc) {
           // Same data format as the external data file (D_Data_File/01_Data_Payload.js)
           cleanData.vaultMeta.format = 'tixidian-notes';
           cleanData.vaultMeta.formatVersion = 1;
+          delete cleanData.vaultMeta.googlePicker; // the Picker API key stays in each browser
           if (window.NotesState && window.NotesState.vaultMeta) {
             window.NotesState.vaultMeta.lastSaved = now;
           }

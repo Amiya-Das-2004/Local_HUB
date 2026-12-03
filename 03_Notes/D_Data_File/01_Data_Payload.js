@@ -27,6 +27,7 @@ export function BuildNotesPayload() {
   };
   delete payload.vaultMeta.appOnly;
   delete payload.vaultMeta.exportedAt; // only "Export everything" HTMLs carry it
+  delete payload.vaultMeta.googlePicker; // the Picker API key stays in each browser (H_Google_Drive/01)
   return payload;
 }
 

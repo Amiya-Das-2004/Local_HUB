@@ -3811,6 +3811,7 @@ function syncTabStatesToDOM(doc) {
           // Same data format as the external data file (D_Data_File/01_Data_Payload.js)
           cleanData.vaultMeta.format = 'tixidian-notes';
           cleanData.vaultMeta.formatVersion = 1;
+          delete cleanData.vaultMeta.googlePicker; // the Picker API key stays in each browser
           if (window.NotesState && window.NotesState.vaultMeta) {
             window.NotesState.vaultMeta.lastSaved = now;
           }
@@ -25961,6 +25962,7 @@ async function ExportEverythingAsHtml() {
   const payload = BuildNotesPayload();
   payload.vaultMeta = { ...payload.vaultMeta, exportedAt: Date.now() };
   delete payload.vaultMeta.shared;
+  delete payload.vaultMeta.googlePicker;
   const d = new Date();
   const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const fileName = `TeXidian_export_${stamp}.html`;
@@ -31412,6 +31414,7 @@ function BuildNotesPayload() {
   };
   delete payload.vaultMeta.appOnly;
   delete payload.vaultMeta.exportedAt; // only "Export everything" HTMLs carry it
+  delete payload.vaultMeta.googlePicker; // the Picker API key stays in each browser (H_Google_Drive/01)
   return payload;
 }
 
@@ -32228,17 +32231,35 @@ function SetDriveClientId(id) {
 
 // Google's Drive picker (06_Drive_Picker.js) needs, besides the client ID, an API key and the
 // Cloud project number (so a picked file/folder is shared with TeXidian under drive.file).
+// They are kept in THIS browser only (localStorage, per address) — never in the notes file:
+// a key from another computer or Cloud project made the picker fail ("The API developer key is
+// invalid"), and a notes file should not carry a key. Older files may still hold
+// vaultMeta.googlePicker: it is only offered as a suggestion in the setup dialog and removed on Save.
 const DRIVE_PICKER_KEY = 'tixidian-google-picker';
 
-/** { apiKey, projectNumber } — empty strings when not set. */
+/** { apiKey, projectNumber } of this browser — empty strings when not set. */
 function GetDrivePickerConfig() {
   let cfg = null;
   try { cfg = JSON.parse(localStorage.getItem(DRIVE_PICKER_KEY) || 'null'); } catch (_) { cfg = null; }
-  const meta = (NotesState.vaultMeta && NotesState.vaultMeta.googlePicker) || {};
   return {
-    apiKey: String((cfg && cfg.apiKey) || meta.apiKey || '').trim(),
-    projectNumber: String((cfg && cfg.projectNumber) || meta.projectNumber || '').trim()
+    apiKey: String((cfg && cfg.apiKey) || '').trim(),
+    projectNumber: String((cfg && cfg.projectNumber) || '').trim()
   };
+}
+
+/** The key + project number an older notes file carries (vaultMeta.googlePicker), or null. */
+function GetFilePickerSuggestion() {
+  const m = NotesState.vaultMeta && NotesState.vaultMeta.googlePicker;
+  if (!m || typeof m !== 'object') return null;
+  const apiKey = String(m.apiKey || '').trim();
+  const projectNumber = String(m.projectNumber || '').trim();
+  return apiKey || projectNumber ? { apiKey, projectNumber } : null;
+}
+
+/** "AIza…Xy12" — enough to recognise a key without showing it. */
+function MaskApiKey(key) {
+  const k = String(key || '');
+  return k.length > 10 ? `${k.slice(0, 4)}…${k.slice(-4)}` : (k ? '…' : '');
 }
 function HasDrivePickerConfig() {
   const c = GetDrivePickerConfig();
@@ -32255,7 +32276,8 @@ function SetDrivePickerConfig(apiKey, projectNumber) {
     if (key || num) localStorage.setItem(DRIVE_PICKER_KEY, JSON.stringify({ apiKey: key, projectNumber: num }));
     else localStorage.removeItem(DRIVE_PICKER_KEY);
   } catch (_) { return 'This browser blocks saving settings.'; }
-  if (NotesState.vaultMeta && typeof NotesState.vaultMeta === 'object') NotesState.vaultMeta.googlePicker = { apiKey: key, projectNumber: num };
+  // Older versions copied it into the notes file; drop that copy (it is also stripped on Save)
+  if (NotesState.vaultMeta && typeof NotesState.vaultMeta === 'object') delete NotesState.vaultMeta.googlePicker;
   return '';
 }
 
@@ -32714,6 +32736,9 @@ if (typeof document !== 'undefined' && !document.getElementById('drive-ui-styles
     .gd-file:hover { border-color: var(--accent, #8b6dff); }
     .gd-file small { display: block; color: var(--text-dim, #6b7088); font-size: 11px; }
     .gd-note { font-size: 11.5px; color: var(--text-dim, #6b7088); }
+    .gd-help { margin: 4px 0 8px; font-size: 12px; color: var(--text-secondary, #a0a4b8); }
+    .gd-help summary { cursor: pointer; color: #f59e0b; font-weight: 600; }
+    .gd-help code, .gd-note code { font-size: 11px; }
   `;
   document.head.appendChild(style);
 }
@@ -32777,6 +32802,8 @@ function ShowHostLocallyDialog() {
 function ShowDriveSetupDialog() {
   const origin = location.origin;
   const picker = GetDrivePickerConfig();
+  const fromFile = !picker.apiKey ? GetFilePickerSuggestion() : null;
+  const shown = fromFile || picker;
   openDriveDialog('Google Drive setup', `
     <p>Once, at <strong>console.cloud.google.com</strong> (free) — full steps in <em>Google_Drive_Setup.md</em>:</p>
     <ol class="gd-steps">
@@ -32788,8 +32815,22 @@ function ShowDriveSetupDialog() {
     <p class="gd-note"><strong>Client ID</strong> (ends with .apps.googleusercontent.com):</p>
     <input class="gd-input gd-client" type="text" placeholder="1234567890-abc….apps.googleusercontent.com" value="${escapeHtml(GetDriveClientId())}" />
     <p class="gd-note" style="margin-top:8px">For browsing your Drive folders: <em>Credentials → Create credentials → API key</em> (restrict it to the Google Picker API), and the <strong>project number</strong> (project dashboard / settings):</p>
-    <input class="gd-input gd-apikey" type="text" placeholder="API key — AIza…" value="${escapeHtml(picker.apiKey)}" />
-    <input class="gd-input gd-projnum" type="text" placeholder="Project number — digits, e.g. 123456789012" value="${escapeHtml(picker.projectNumber)}" style="margin-top:6px" />
+    <input class="gd-input gd-apikey" type="text" placeholder="API key — AIza…" value="${escapeHtml(shown.apiKey)}" />
+    <input class="gd-input gd-projnum" type="text" placeholder="Project number — digits, e.g. 123456789012" value="${escapeHtml(shown.projectNumber)}" style="margin-top:6px" />
+    <p class="gd-note">${picker.apiKey
+      ? `This browser uses key <code>${escapeHtml(MaskApiKey(picker.apiKey))}</code>. The key and project number are kept in this browser only, never in your notes file — set them once on each computer.`
+      : (fromFile
+        ? `<strong>Filled in from your notes file</strong> (saved there by an older version, e.g. on another computer). Check it belongs to the same Cloud project as the client ID, then Save — it is then kept in this browser only.`
+        : 'Kept in this browser only (not in your notes file) — set it once on each computer.')}</p>
+    <details class="gd-help"><summary>Browse shows “The API developer key is invalid” / “Sign in to access this content”</summary>
+      <ul class="gd-steps">
+        <li>Copy the key again from <em>APIs &amp; Services → Credentials</em> (the <strong>Show key</strong> button) of the <strong>same project</strong> as the client ID and the project number. A key from another project or a deleted key gives this error.</li>
+        <li><em>APIs &amp; Services → Library</em>: <strong>Google Picker API</strong> and <strong>Google Drive API</strong> are <strong>Enabled</strong> in that project.</li>
+        <li>The key's <em>Application restrictions</em>: <strong>None</strong>, or <strong>Websites</strong> with <code>${escapeHtml(origin)}/*</code> added (each address and port separately). <em>API restrictions</em>: None, or include <strong>Google Picker API</strong>.</li>
+        <li>Key changes can take up to 5 minutes. Then reload this page.</li>
+        <li>Brave / strict cookie blocking: Google's window needs Google's cookies. Click the Brave lion (Shields) on this page and allow cookies (or turn Shields off for this address), then try again.</li>
+      </ul>
+    </details>
     <p class="gd-note">TeXidian only gets access to files it creates or that you pick (scope drive.file).</p>
     <div class="df-actions">
       <button type="button" class="df-btn df-primary" data-act="save">Save</button>
@@ -32973,7 +33014,10 @@ if (typeof document !== 'undefined' && !document.getElementById('data-file-ui-st
     .df-overlay { position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,0.6); display: flex;
       align-items: center; justify-content: center; padding: 16px; }
     .df-dialog { width: 100%; max-width: 420px; border-radius: 16px; border: 1px solid var(--border, #2a2e40);
-      background: var(--card, #1c1f2e); color: var(--text, #e8eaf2); padding: 20px; box-shadow: 0 24px 64px rgba(0,0,0,0.6); }
+      background: var(--card, #1c1f2e); color: var(--text, #e8eaf2); padding: 20px; box-shadow: 0 24px 64px rgba(0,0,0,0.6);
+      max-height: calc(100vh - 32px); overflow-y: auto; }
+    /* the sticky "move to a data file" offer stays under dialogs (z 200); short toasts stay on top (400) */
+    .df-toast.df-move-offer { z-index: 150; }
     .df-dialog h3 { margin: 0 0 6px; font-size: 16px; font-weight: 700; }
     .df-dialog p { margin: 0 0 14px; font-size: 13px; line-height: 1.5; color: var(--text-secondary, #a0a4b8); }
     .df-dialog .df-actions { display: flex; flex-direction: column; gap: 8px; }

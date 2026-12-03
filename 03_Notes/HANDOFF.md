@@ -101,6 +101,11 @@ single-HTML, Overleaf + Obsidian style notes app.
   scrolling box (the print CSS opens them up). Breakable means normal flow (less blank space): an image
   grid used to jump to a new page because its `<figure>` wrapper was `break-inside: avoid` — fixed; the test
   checks that the page before a breakable block never leaves room for its first row.
+- **Drive picker key per browser (Dec 2026):** the Picker API key + project number are read from this
+  browser's localStorage only and stripped from saved notes files (they used to travel in
+  `vaultMeta.googlePicker`; on a second computer that key made the picker fail with "The API developer key is
+  invalid"). Setup pre-fills an old file copy (marked) and has a troubleshooting fold-out. The sticky
+  "move to a data file" toast now sits under dialogs (z 150), and `.df-dialog` scrolls on short screens.
 - **Columns:** new Columns blocks use `members`/`rows` (+ docked text blocks); legacy `cols` from
   outside edits is converted immediately; numeric heading levels are normalised.
 - **B1–B2 (`F_Share/`):** share one note as a read-only HTML; export everything as one HTML.
