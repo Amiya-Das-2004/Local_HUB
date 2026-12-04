@@ -166,7 +166,7 @@ export function computeFigureNumbers(blocks = [], style = 'numeric', showCaption
     // note.blocks and get numbered by the normal pass.
     if (block.type === 'columns' || block.type === 'multicolumn' || block.type === 'multi-column') return;
 
-    if (block.type === 'image' || block.type === 'tikz') {
+    if (block.type === 'image' || block.type === 'tikz' || block.type === 'three') {
       const blockKey = String(block.id || fallbackKey);
       const isNumberingAllowed = block.allowNumbering !== false;
       const rawTag = (block.tag || '').trim();

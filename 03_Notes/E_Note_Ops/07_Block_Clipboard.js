@@ -24,6 +24,7 @@ export function BlocksToPlainText(blocks) {
       case 'equation': return `$$\n${b.tex || b.content || ''}\n$$`;
       case 'code': return '```' + (b.language || '') + '\n' + (b.code || b.content || '') + '\n```';
       case 'tikz': return b.code || b.content || '';
+      case 'three': return '```javascript\n' + (b.code || '') + '\n```';
       case 'image': return b.url && !String(b.url).startsWith('data:') && !IsAssetRef(b.url) ? `![${b.caption || ''}](${b.url})` : `[image${b.caption ? ': ' + b.caption : ''}]`;
       case 'block':
       case 'theorem': {

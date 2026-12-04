@@ -8,6 +8,7 @@ import { renderHeadingBlock } from './Heading_Block.js';
 import { renderTextBlock } from './Text_Block.js';
 import { renderEquationBlock } from './Equation_Block.js';
 import { renderTikzBlock } from './Tikz_Block.js';
+import { renderThreeBlock } from '../../M_Three_View/04_Three_Block.js';
 import { renderImageBlock } from './Image_Block.js';
 import { renderTableBlock } from './Table_Block.js';
 import { renderCodeBlock } from './Code_Block.js';
@@ -40,6 +41,9 @@ export function renderBlockContent(block, isEditing = false, onUpdate = null, al
 
     case 'tikz':
       return renderTikzBlock(block, isEditing, onUpdate, options);
+
+    case 'three':
+      return renderThreeBlock(block, isEditing, onUpdate, options);
 
     case 'image':
       return renderImageBlock(block, isEditing, onUpdate, options);

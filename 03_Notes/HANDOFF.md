@@ -106,6 +106,14 @@ single-HTML, Overleaf + Obsidian style notes app.
   `vaultMeta.googlePicker`; on a second computer that key made the picker fail with "The API developer key is
   invalid"). Setup pre-fills an old file copy (marked) and has a troubleshooting fold-out. The sticky
   "move to a data file" toast now sits under dialogs (z 150), and `.df-dialog` scrolls on short screens.
+- **3D views (Dec 2026, `M_Three_View/`):** block type `three` — JavaScript that builds a three.js scene. three.js 0.160.0 +
+  OrbitControls are embedded as text (`01_Three_Lib_Source.js`, generated, ~710 KB) and turned into modules with Blob URLs only
+  when a view is Run, so it works offline from `file://`, `localhost` and `TeXidian.html`. Code runs only on **Run**. A note
+  opens with each block's **snapshot picture** (Snapshot = picture + camera angle, stored once like images); the PDF prints
+  it. Width % and Height px per block; max 4 live views (oldest stops), off-screen views pause, removed ones are freed;
+  errors show inside the block. "Learn three.js" (edit bar) opens/creates a tutorial note with 10 lessons (shapes … bending,
+  torsion, shear, grains). Not yet (owner wants to discuss first): a function library / Examples menu, data files.
+  Testing: headless Chromium draws WebGL with `--use-angle=swiftshader --enable-unsafe-swiftshader`.
 - **Columns:** new Columns blocks use `members`/`rows` (+ docked text blocks); legacy `cols` from
   outside edits is converted immediately; numeric heading levels are normalised.
 - **B1–B2 (`F_Share/`):** share one note as a read-only HTML; export everything as one HTML.

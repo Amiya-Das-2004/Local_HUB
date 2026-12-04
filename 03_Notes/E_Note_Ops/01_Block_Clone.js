@@ -10,7 +10,7 @@
  *     (\fig{} \eq{} \eqref{} \ref{} \label{}) follow the rename
  */
 
-const FIGURE_BLOCK_TYPES = new Set(['image', 'tikz']);
+const FIGURE_BLOCK_TYPES = new Set(['image', 'tikz', 'three']);
 const COLUMN_BLOCK_TYPES = new Set(['columns', 'multicolumn', 'multi-column']);
 const CALLOUT_BLOCK_TYPES = new Set(['block', 'theorem']);
 // Fields that can hold LaTeX labels (equation blocks keep their source in `tex`).

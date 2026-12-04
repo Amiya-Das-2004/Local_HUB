@@ -112,9 +112,17 @@ export function ResolveAssetUrl(value) {
   return data;
 }
 
-/** Image fields of one block that may hold an image (url/content, grid cells). */
+/** Image fields of one block that may hold an image (url/content, grid cells; a 3D view's snapshot). */
 export function ForEachBlockImageField(block, fn) {
-  if (!block || typeof block !== 'object' || block.type !== 'image') return;
+  if (!block || typeof block !== 'object') return;
+  if (block.type === 'three') {
+    if (typeof block.snapshot === 'string') {
+      const next = fn(block.snapshot);
+      if (typeof next === 'string') block.snapshot = next;
+    }
+    return;
+  }
+  if (block.type !== 'image') return;
   ['url', 'content'].forEach((k) => {
     if (typeof block[k] === 'string') {
       const next = fn(block[k]);

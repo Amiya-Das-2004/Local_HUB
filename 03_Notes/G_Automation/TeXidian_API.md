@@ -26,7 +26,7 @@ Insert/add calls save + re-render and return `{ noteId, index, ids }` (ids of th
 | :--- | :--- |
 | `listNotes()` | `[{ id, title, folder, blocks }]` (block count only — cheap). |
 | `getNote(noteRef)` | The note object (with `blocks`). |
-| `blockTypes()` | `['heading','text','equation','tikz','image','table','code','block','columns']`. |
+| `blockTypes()` | `['heading','text','equation','tikz','three','image','table','code','block','columns']` (`three` = 3D view). |
 | `createNewBlock(type, options)` | One new block with defaults and a fresh id. |
 | `createBlockWithMembers(type, options)` | `[block, ...members]`. For `'columns'`: the container plus two empty text blocks it docks. |
 | `insertBlock(noteRef, blockOrArray, at, { render })` | Inserts a block or `[container, ...members]`. Blocks without `id` get one. |
@@ -126,6 +126,16 @@ Any text, image, table, callout or columns block may carry `breakable: false`: i
 whole on one page. Without the field (the default) it may continue on the next page, only between its rows
 (text lines, image-grid rows, table rows with the header repeated, Columns rows, a callout's text). Set it
 with `insertBlock` / by editing the block object, then `rerender()`; unsaved until Save.
+
+## 3D view blocks (block type `three`)
+
+`createNewBlock('three', { code, width, height })` / `addBlock(note, 'three', { code })` makes a three.js block:
+`{ type: 'three', code, width (10–100 %), height (px, 120–1200), snapshot?, camera?, hasBorder?, caption?, tag?, allowNumbering? }`.
+`code` is JavaScript run (only when the user presses **Run**) with these names ready: `THREE`, `OrbitControls`, `scene`,
+`camera`, `renderer`, `controls`, `lights`, `ui` (`slider`, `checkbox`, `button`, `text`), `onFrame(fn(t, dt))`, `view`.
+`snapshot` (`asset:<hash>`) and `camera` are written by the block's Snapshot button — do not invent them; a block without a
+snapshot shows a "press Run" box and prints as one short line in the PDF. Lessons: the "Learn three.js" note
+(button in the block's edit bar). No API version change: this is only a new block type.
 
 ## Example
 

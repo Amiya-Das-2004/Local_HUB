@@ -4,6 +4,8 @@
  * Manages block definitions, default data structures, contextual insertion, and global note typography.
  */
 
+import { THREE_DEFAULT_CODE, THREE_DEFAULT_HEIGHT } from '../M_Three_View/00_Three_Defaults.js';
+
 export const GLOBAL_FONT_FAMILIES = {
   serif: { label: 'Serif', css: '"Times New Roman", Times, "Liberation Serif", FreeSerif, serif' },
   sans: { label: 'Sans-Serif', css: 'ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' },
@@ -88,6 +90,20 @@ export const BLOCK_DEFINITIONS = [
       type: 'tikz',
       code: opts.code || '\\draw[thick, fill=purple!20] (0,0) circle (1.2);\n\\draw[->, thick, purple] (0,0) -- (1.2,0) node[midway, above] {$r$};\n\\node at (0,-1.6) {Circle diagram};',
       width: opts.width || 100
+    })
+  },
+  {
+    type: 'three',
+    label: '3D view',
+    shortLabel: '3D',
+    badge: 'three.js',
+    icon: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 2 21 7v10l-9 5-9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg>`,
+    description: 'three.js 3D scene: Run to rotate / zoom, Snapshot keeps the picture (M_Three_View/)',
+    createDefault: (opts = {}) => ({
+      type: 'three',
+      code: opts.code || THREE_DEFAULT_CODE,
+      width: opts.width || 100,
+      height: opts.height || THREE_DEFAULT_HEIGHT
     })
   },
   {

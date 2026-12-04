@@ -161,6 +161,14 @@ Comprehensive modular documentation of the Local_HUB Notes engine. Includes card
 │   ├── 03_Callout_Render.js                ← The callout box HTML + CSS variables (theme switch without redraw)
 │   └── 04_Callout_Styles_Page.js           ← "Callout styles" settings page (colours with live preview, symbols, custom types)
 │
+├── M_Three_View/                           ← "3D view" blocks with three.js (offline), Run / Snapshot, the "Learn three.js" note
+│   ├── 00_Three_Defaults.js                ← A new block's starting code and size limits
+│   ├── 01_Three_Lib_Source.js              ← GENERATED: three.js 0.160.0 + OrbitControls as text (~710 KB), run only when needed
+│   ├── 02_Three_Loader.js                  ← Text → modules via Blob URLs + import(), once (works on file://, localhost, standalone)
+│   ├── 03_Three_Live_View.js               ← One running view: scene/camera/controls/lights/ui for the code, limits, snapshot
+│   ├── 04_Three_Block.js                   ← The block (view + edit mode): picture or live view, Width/Height/Border, code editor
+│   └── 05_Three_Tutorial.js                ← The "Learn three.js" note (10 lessons) — added on first "Learn three.js" click
+│
 └── Writing_Engine/                         ← Core text, math, TikZ, and formatting compilers
     ├── Asset_Store.js                      ← Image store: each image once by content hash, blocks hold asset:<hash>, files get only referenced images
     ├── Asset_Migrate.js                    ← Moves older files' inline data-URL images into the asset store (idempotent, on load)
@@ -297,9 +305,9 @@ Module-level side effects: exports `window.SaveNotesState` / `flushNotesSave` / 
 | `clearAllTabLocalCaches()` | 106 - 143 | Clears every `*_Local_Cache` localStorage key (plus ProffTrack/RD/Papers keys), resets `window.__NOTES_UNSAVED__`/`__HAS_UNSAVED_CHANGES__`/`__NOTES_UNSAVED_COUNT__`, calls `window.ClearNotesLocalCache()`, and resets the unsaved badge via `MarkUnsavedChanges(false, 0)`. |
 | `bundleTabFile(filePath)` | 147 - 171 | Fetches one modular JS file (resolved against the project root via `import.meta.url`), strips `import`/`export` statements, and returns a commented flat code chunk; missing files are skipped with a warning. |
 | `bundleTabGroup(files)` | 173 - 177 | Sequentially concatenates `bundleTabFile` output for a file list. |
-| `sharedComponentFiles` / `tabHandlerFiles` / `tabModuleFiles` | 179 - 322 | The tab bundler's three registration arrays: 8 shared `00_Components` files, the 3 `Tab_Notes` handler adapters, and the full ordered ordered Notes module graph (dependency-ordered: state → utils → engines → block infra → block renderers → text submodules → editor chrome → card view → graph → header → Notes.js). New Notes modules MUST be added here. `Writing_Engine/Asset_Store.js` and `Asset_Migrate.js` come BEFORE `00_State.js` (it uses them at load); `G_Automation/` and `H_Google_Drive/` come after `D_Data_File/03_Data_File_Mode.js` and before `04_Data_File_UI.js`; `I_PDF_Export/` and `J_Paper_PDFs/` come before `01_Header.js`. |
-| `SaveNotesStandalone(options = {})` | 332 - 482 | Bundles the Notes page into a self-contained, standalone single-file HTML document: clones the document, syncs vaults via `syncTabStatesToDOM`, and (when not already standalone) flattens shared components + handlers + tab modules into one inline module that defines `LoadThisPage()` (boots `initNotesApp` + all three tab overrides) and a `handlePageRoute()` hash router, replacing the `#localhub-router` boot script. Inside an already-standalone file it just re-emits itself with fresh vault data. Cleans injected dev/live-reload and TikZ engine tags, empties runtime containers, downloads via blob, clears local caches, and flashes the Save button green for 2s. Before download it strips dev scripts and runtime TikZ elements (`#tikzjax-js`, `#tikzjax-css`, `#tikz-engine-host`, `#tikz-saved-fonts` — saved fonts already live in `#NotesData`). Options: `appOnly` (#NotesData becomes an empty vault marked `vaultMeta.appOnly` + `dataFileName` — the notes live in the data file), `payload` (embed this vault instead of the live one — share/export), `fileName`, `markSaved` (only a full embedded save clears the unsaved state). A full save drops a stale `appOnly` marker. Transient UI (`.df-overlay`, `.df-toast`, `.df-menu`) is stripped from the clone. |
-| `InitTabSaveOverride()` | 486 - 540 | Swaps the shared Save-button binding (which would build the all-in-one app) for the per-tab `SaveNotesStandalone` by cloning the button, and provides a standalone implementation of `window.MarkUnsavedChanges(dirty, count)` driving the `.save-badge` unsaved-changes pill (restoring any count present on mount). The Save click goes to `window.HandleNotesSave` (data-file mode decides: overwrite the data file, ask to reconnect, or fall back to `SaveNotesStandalone`); it also exposes `window.SaveNotesStandalone` and calls `window.MountDataFileUI()` after every header mount. |
+| `sharedComponentFiles` / `tabHandlerFiles` / `tabModuleFiles` | 179 - 328 | The tab bundler's three registration arrays: 8 shared `00_Components` files, the 3 `Tab_Notes` handler adapters, and the full ordered ordered Notes module graph (dependency-ordered: state → utils → engines → block infra → block renderers → text submodules → editor chrome → card view → graph → header → Notes.js). New Notes modules MUST be added here. `Writing_Engine/Asset_Store.js` and `Asset_Migrate.js` come BEFORE `00_State.js` (it uses them at load); `G_Automation/` and `H_Google_Drive/` come after `D_Data_File/03_Data_File_Mode.js` and before `04_Data_File_UI.js`; `I_PDF_Export/` and `J_Paper_PDFs/` come before `01_Header.js`; `M_Three_View/00_Three_Defaults.js` comes before `Block_Engine.js`, the other `M_Three_View/` files right after `Tikz_Block.js`. |
+| `SaveNotesStandalone(options = {})` | 338 - 488 | Bundles the Notes page into a self-contained, standalone single-file HTML document: clones the document, syncs vaults via `syncTabStatesToDOM`, and (when not already standalone) flattens shared components + handlers + tab modules into one inline module that defines `LoadThisPage()` (boots `initNotesApp` + all three tab overrides) and a `handlePageRoute()` hash router, replacing the `#localhub-router` boot script. Inside an already-standalone file it just re-emits itself with fresh vault data. Cleans injected dev/live-reload and TikZ engine tags, empties runtime containers, downloads via blob, clears local caches, and flashes the Save button green for 2s. Before download it strips dev scripts and runtime TikZ elements (`#tikzjax-js`, `#tikzjax-css`, `#tikz-engine-host`, `#tikz-saved-fonts` — saved fonts already live in `#NotesData`). Options: `appOnly` (#NotesData becomes an empty vault marked `vaultMeta.appOnly` + `dataFileName` — the notes live in the data file), `payload` (embed this vault instead of the live one — share/export), `fileName`, `markSaved` (only a full embedded save clears the unsaved state). A full save drops a stale `appOnly` marker. Transient UI (`.df-overlay`, `.df-toast`, `.df-menu`) is stripped from the clone. |
+| `InitTabSaveOverride()` | 492 - 546 | Swaps the shared Save-button binding (which would build the all-in-one app) for the per-tab `SaveNotesStandalone` by cloning the button, and provides a standalone implementation of `window.MarkUnsavedChanges(dirty, count)` driving the `.save-badge` unsaved-changes pill (restoring any count present on mount). The Save click goes to `window.HandleNotesSave` (data-file mode decides: overwrite the data file, ask to reconnect, or fall back to `SaveNotesStandalone`); it also exposes `window.SaveNotesStandalone` and calls `window.MountDataFileUI()` after every header mount. |
 
 **Tab_Notes/Tab_Logo_Handler.js**
 
@@ -362,7 +370,7 @@ Module-level side effects: exports `window.SaveNotesState` / `flushNotesSave` / 
 ## Writing_Engine
 **Asset_Store.js** *(pure; bundled before `00_State.js`)*
 
-Images are stored ONCE by content hash in memory, outside `NotesState`. Image blocks (`url`/`content`) and image-grid cells (`grid.cells[].src`) hold `asset:<hash>`. Files carry `assets: { hash: dataUrl }` next to `notes` (same key in `#NotesData`, the data file, exports and shared notes) with only the images the notes still reference — unused images are dropped on save, while the in-memory copy stays so undo keeps working.
+Images are stored ONCE by content hash in memory, outside `NotesState`. Image blocks (`url`/`content`), image-grid cells (`grid.cells[].src`) and 3D view snapshots (`three` blocks' `snapshot`) hold `asset:<hash>`. Files carry `assets: { hash: dataUrl }` next to `notes` (same key in `#NotesData`, the data file, exports and shared notes) with only the images the notes still reference — unused images are dropped on save, while the in-memory copy stays so undo keeps working.
 
 | Import Location | Functions Imported | used in Functions |
 | :--- | :--- | :--- |
@@ -379,14 +387,14 @@ Images are stored ONCE by content hash in memory, outside `NotesState`. Image bl
 | `GetAssetData(value)` | 79 - 82 | Data URL of a ref (`''` when unknown); non-refs unchanged. |
 | `dataUrlToBlob(dataUrl)` | 84 - 96 | base64 / URL-encoded data URL → `Blob`. |
 | `ResolveAssetUrl(value)` | 99 - 113 | `<img src>` for a ref: one cached object URL per image (data-URL fallback); non-refs unchanged. |
-| `ForEachBlockImageField(block, fn)` | 116 - 131 | Visits an image block's `url`, `content` and grid-cell `src`; `fn` may return a replacement. |
-| `CollectBlockAssets(blocks)` | 134 - 143 | `{ hash: dataUrl }` of the images those blocks reference (share, clipboard). |
-| `CollectReferencedAssets(state)` | 146 - 150 | Same over every note (what a save writes). |
-| `InstallAssetSerializer(state)` | 153 - 161 | Non-enumerable `toJSON` → `{ ...state, assets: CollectReferencedAssets(state) }`; so Save, data file, Export and the hub's Save button all write images without knowing about the store. |
-| `StateWithoutAssets(state)` | 164 - 168 | Shallow copy without `toJSON`/`assets` for hot paths (live `#NotesData`, recovery snapshot). |
-| `TakeSessionAssetsIfChanged()` | 171 - 177 | Images added this session, or `null` when none were added since the last call (recovery snapshot `NotesAssets`). |
-| `MarkAssetsSaved()` | 180 - 183 | After a save: nothing is session-only any more. |
-| `GetAssetStats()` | 185 - 189 | `{ count, bytes, sessionNew }` (for a future storage meter, Issue 6). |
+| `ForEachBlockImageField(block, fn)` | 116 - 139 | Visits an image block's `url`, `content` and grid-cell `src`, and a 3D view block's `snapshot`; `fn` may return a replacement. |
+| `CollectBlockAssets(blocks)` | 142 - 151 | `{ hash: dataUrl }` of the images those blocks reference (share, clipboard). |
+| `CollectReferencedAssets(state)` | 154 - 158 | Same over every note (what a save writes). |
+| `InstallAssetSerializer(state)` | 161 - 169 | Non-enumerable `toJSON` → `{ ...state, assets: CollectReferencedAssets(state) }`; so Save, data file, Export and the hub's Save button all write images without knowing about the store. |
+| `StateWithoutAssets(state)` | 172 - 176 | Shallow copy without `toJSON`/`assets` for hot paths (live `#NotesData`, recovery snapshot). |
+| `TakeSessionAssetsIfChanged()` | 179 - 185 | Images added this session, or `null` when none were added since the last call (recovery snapshot `NotesAssets`). |
+| `MarkAssetsSaved()` | 188 - 191 | After a save: nothing is session-only any more. |
+| `GetAssetStats()` | 193 - 197 | `{ count, bytes, sessionNew }` (for a future storage meter, Issue 6). |
 
 **Asset_Migrate.js** *(bundled before `00_State.js`)*
 
@@ -417,21 +425,21 @@ Images are stored ONCE by content hash in memory, outside `NotesState`. Image bl
 
 | Import Location | Functions Imported | used in Functions |
 | :--- | :--- | :--- |
-| - | - | - |
+| `../M_Three_View/00_Three_Defaults.js` | `THREE_DEFAULT_CODE`, `THREE_DEFAULT_HEIGHT` | `BLOCK_DEFINITIONS` (the `three` entry) |
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `GLOBAL_FONT_FAMILIES` | 7 - 16 | Constant dictionary defining 5 supported font families (Serif, Sans-Serif, Georgia, Garamond, Monospace) and their CSS font stacks, plus backward-compatibility aliases. |
-| `GLOBAL_FONT_SIZES` | 18 - 28 | Constant dictionary defining 4 supported font size presets (Tiny, Small, Medium, Large) with corresponding rem values and line-height ratios, plus legacy aliases. |
-| `normalizeHeadingLevel(level)` | 35 - 38 | Heading blocks have three levels stored as `'h1'|'h2'|'h3'`: accepts numbers (`2`) and digit strings (`'2'`, `'H2'`); 4–6 → `'h3'`, anything else → `'h1'`. |
-| `BLOCK_DEFINITIONS` | 40 - 169 | Registry array of available block types (heading, text, equation, tikz, image, table, code, callout block, columns) with icons and default constructors. Columns use the reference model: `createDefault` gives `{ type: 'columns', layout, members: [], rows: [] }` and `createMembers` the two starter text blocks (never the legacy `cols`). |
-| `BLOCK_DEF_MAP` | 171 - 171 | Fast lookup Map mapping block type string keys to their corresponding block schema definitions. |
-| `createNewBlock(type, options = {})` | 176 - 183 | Instantiates a new note block object with a unique timestamped ID, block type, and default payload schema. |
-| `createBlockWithMembers(type, options = {})` | 190 - 200 | `[block, ...members]`: a block plus the member blocks its definition starts with (`createMembers`; only Columns has any); the container gets `members` = their ids and one row with all of them. Insert them together, in order. |
-| `insertBlocksAt(blocks = [], newBlocks = [], targetIndex = -1)` | 206 - 211 | Inserts several blocks (container + members) at an index (or appends), keeping their order; returns the first index. |
-| `insertBlockAt(blocks = [], newBlock, targetIndex = -1)` | 218 - 226 | Inserts a block object into a blocks array at a specified index or appends it to the end if index is out of bounds. |
-| `isOrientationContainer(block)` | 232 - 237 | Returns true for Callout ('block'/'theorem') and Multi-Column ('columns'/'multicolumn'/'multi-column') blocks — the orientation container types that reference members by ID. |
-| `normalizeOrientationRows(block)` | 244 - 273 | Normalizes a container's `members`/`rows`: every member id appears in exactly one row, rows only reference live members, unplaced members append as a trailing row, and derives proportional `rowRatios` (e.g. 50/50) per row. Returns `{ members, rows, rowRatios }`. |
+| `GLOBAL_FONT_FAMILIES` | 9 - 18 | Constant dictionary defining 5 supported font families (Serif, Sans-Serif, Georgia, Garamond, Monospace) and their CSS font stacks, plus backward-compatibility aliases. |
+| `GLOBAL_FONT_SIZES` | 20 - 30 | Constant dictionary defining 4 supported font size presets (Tiny, Small, Medium, Large) with corresponding rem values and line-height ratios, plus legacy aliases. |
+| `normalizeHeadingLevel(level)` | 37 - 40 | Heading blocks have three levels stored as `'h1'|'h2'|'h3'`: accepts numbers (`2`) and digit strings (`'2'`, `'H2'`); 4–6 → `'h3'`, anything else → `'h1'`. |
+| `BLOCK_DEFINITIONS` | 42 - 185 | Registry array of available block types (heading, text, equation, tikz, three (3D view), image, table, code, callout block, columns) with icons and default constructors. Columns use the reference model: `createDefault` gives `{ type: 'columns', layout, members: [], rows: [] }` and `createMembers` the two starter text blocks (never the legacy `cols`). |
+| `BLOCK_DEF_MAP` | 187 - 187 | Fast lookup Map mapping block type string keys to their corresponding block schema definitions. |
+| `createNewBlock(type, options = {})` | 192 - 199 | Instantiates a new note block object with a unique timestamped ID, block type, and default payload schema. |
+| `createBlockWithMembers(type, options = {})` | 206 - 216 | `[block, ...members]`: a block plus the member blocks its definition starts with (`createMembers`; only Columns has any); the container gets `members` = their ids and one row with all of them. Insert them together, in order. |
+| `insertBlocksAt(blocks = [], newBlocks = [], targetIndex = -1)` | 222 - 227 | Inserts several blocks (container + members) at an index (or appends), keeping their order; returns the first index. |
+| `insertBlockAt(blocks = [], newBlock, targetIndex = -1)` | 234 - 242 | Inserts a block object into a blocks array at a specified index or appends it to the end if index is out of bounds. |
+| `isOrientationContainer(block)` | 248 - 253 | Returns true for Callout ('block'/'theorem') and Multi-Column ('columns'/'multicolumn'/'multi-column') blocks — the orientation container types that reference members by ID. |
+| `normalizeOrientationRows(block)` | 260 - 289 | Normalizes a container's `members`/`rows`: every member id appears in exactly one row, rows only reference live members, unplaced members append as a trailing row, and derives proportional `rowRatios` (e.g. 50/50) per row. Returns `{ members, rows, rowRatios }`. |
 
 **Block_History.js**
 
@@ -581,7 +589,7 @@ Module-level document handlers (registered once, guarded by window flags): captu
 | `toAlpha(num, upper)` | 28 - 38 | Converts an integer into alphabetic representation (uppercase A, B, C or lowercase a, b, c). |
 | `formatSingleNumber(num, style)` | 40 - 47 | Formats an integer using the chosen numbering style (numeric, roman-upper, roman-lower, alpha-upper, alpha-lower). |
 | `computeHeadingPrefixes(blocks, autoNumberingConfig)` | 65 - 136 | Calculates hierarchical section numbering prefixes (e.g. 1., 1.1., 1.1.1.) across all heading blocks based on configuration. |
-| `computeFigureNumbers(blocks, style = 'numeric', showCaptions = true)` | 149 - 231 | Calculates sequential figure numbers across Image and TikZ blocks (recursing into columns), returning a block-to-figure metadata map (numeric `figNumber`, styled `label`, caption `prefix`, `tag`, `showCaptions`) and a tag citation lookup map of formatted labels consumed by `\fig{tag}` chips (first-wins). Each entry carries `usedTags` — tags held by OTHER figure blocks — consumed by the Tag input validation in Image/TikZ blocks. Style per-note `note.figureNumbering` (numeric/alphabetic/alphabetic_small/roman/roman_small), caption visibility per-note `note.showFigureCaptions`. |
+| `computeFigureNumbers(blocks, style = 'numeric', showCaptions = true)` | 149 - 231 | Calculates sequential figure numbers across Image, TikZ and 3D view blocks (recursing into columns), returning a block-to-figure metadata map (numeric `figNumber`, styled `label`, caption `prefix`, `tag`, `showCaptions`) and a tag citation lookup map of formatted labels consumed by `\fig{tag}` chips (first-wins). Each entry carries `usedTags` — tags held by OTHER figure blocks — consumed by the Tag input validation in Image/TikZ/3D view blocks. Style per-note `note.figureNumbering` (numeric/alphabetic/alphabetic_small/roman/roman_small), caption visibility per-note `note.showFigureCaptions`. |
 | `normalizeEquationNumbering(style)` | 266 - 277 | Normalizes `note.equationNumbering` into `{ level1, level2, level3 }` (legacy plain strings become level1; defaults numeric / alphabetic_small / roman_small). |
 | `computeEquationNumbers(blocks, style)` | 279 - 297 | Overleaf-style, pure-`\label` equation numbering (no `\tag`/`%sub` support). An equation is numbered ONLY when it carries `\label{name}`; unlabeled equations consume no counter. Scans `equation` blocks AND text blocks' display math (each labeled `$$...$$` segment becomes a numbered equation with synthetic anchor `${blockId}__m${i}`). 3-tier hierarchy: group N → labeled part/row N.x → labeled row-in-part N.x.y, per-tier styles via `{ level1, level2, level3 }` (numeric/alphabetic/alphabetic_small/roman/roman_small — e.g. `1.1.1` or `1.a.i`). Conventions: blank lines split parts, a `\label{}` alone on its line = BLOCK/GROUP label (referenceable, badge-less), inline labels name their part — or the row when a part carries 2+ inline labels. Returns `{ eqMap, tagMap }`; tagMap (label → `{ label, blockId }`) feeds `\ref{}`/`\eqref{}`/`\eq{}` badges. |
 | `computeCitationNumbers(blocks)` *(kept for compatibility; the editor now uses `K_References` `ComputeNoteCitationMap`)* | 507 - 524 | Traverses note text blocks in document order to assign sequential first-appearance numbers to `\cite{...}` keys for numeric citation formatting. |
@@ -886,11 +894,11 @@ Copy, move and merge of whole notes (C1) and of blocks (C2). Every operation rec
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `BlocksToPlainText(blocks)` | 17 - 42 | Markdown/LaTeX per block type (heading `#`, equation `$$`, code fences, TikZ source, callout `>` quote, image placeholder; containers emit nothing). |
-| `SetBlockClipboard(blocks, sourceNote)` | 48 - 63 | Stores `{ format: 'tixidian-blocks', at, sourceNoteId, sourceTitle, blocks, assets, text }` (`assets` = the blocks' images, so another tab or file can paste them) in memory and `localStorage` (other tabs); returns `{ text, storedAcrossTabs }` (false when too large for localStorage). |
-| `GetBlockClipboard()` | 66 - 76 | Newest of memory / localStorage; loads its `assets` into the asset store (and migrates inline images from older builds). |
-| `ClipboardTextMatchesBlocks(systemText, payload)` | 81 - 85 | A paste inserts blocks only while the system clipboard still holds their text (otherwise the user copied something else). |
-| `WriteSystemClipboardText(text)` | 88 - 102 | `navigator.clipboard.writeText` with an `execCommand('copy')` fallback. |
+| `BlocksToPlainText(blocks)` | 17 - 43 | Markdown/LaTeX per block type (heading `#`, equation `$$`, code fences, TikZ source, 3D view code as a ```javascript fence, callout `>` quote, image placeholder; containers emit nothing). |
+| `SetBlockClipboard(blocks, sourceNote)` | 49 - 64 | Stores `{ format: 'tixidian-blocks', at, sourceNoteId, sourceTitle, blocks, assets, text }` (`assets` = the blocks' images, so another tab or file can paste them) in memory and `localStorage` (other tabs); returns `{ text, storedAcrossTabs }` (false when too large for localStorage). |
+| `GetBlockClipboard()` | 67 - 77 | Newest of memory / localStorage; loads its `assets` into the asset store (and migrates inline images from older builds). |
+| `ClipboardTextMatchesBlocks(systemText, payload)` | 82 - 86 | A paste inserts blocks only while the system clipboard still holds their text (otherwise the user copied something else). |
+| `WriteSystemClipboardText(text)` | 89 - 103 | `navigator.clipboard.writeText` with an `execCommand('copy')` fallback. |
 
 **08_Block_Operations.js**
 
@@ -1407,7 +1415,7 @@ The **References** section at the end of every note that cites library entries. 
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `REF_SKIP_BLOCK_TYPES` / `REF_SKIP_KEYS` / `REF_CITE_RE` / `refsBlockStrings(block)` | 22 - 40 | Every string of a block in field order (a callout's title first); code / TikZ blocks and ids / SVG / src skipped. |
+| `REF_SKIP_BLOCK_TYPES` / `REF_SKIP_KEYS` / `REF_CITE_RE` / `refsBlockStrings(block)` | 22 - 40 | Every string of a block in field order (a callout's title first); code / TikZ / 3D view blocks and ids / SVG / src skipped. |
 | `CollectNoteCitations(blocks)` | 46 - 61 | `[{ key (lower case), raw }]` in first-appearance order (`\cite`, `\citet`, `\citep`, optional `[…]`). |
 | `refsSplitName(raw)` / `refsInitials(first)` / `ReferenceAuthors(entry)` | 66 - 95 | `Last, First` / `First Last` (von/van/de particles kept), `{Organisation}`, "and others" → `{ names, others }`. |
 | `refsIeeeAuthors(entry)` / `refsApaAuthors(entry)` / `refsSortKey(entry, key)` | 97 - 123 | "A. Ask, S. Forest, and K. Ammar" (et al. after 6) / "Ask, A., Forest, S., & Ammar, K." / surname-year-title sort key (accents ignored). |
@@ -1522,6 +1530,90 @@ Callouts (block `type: 'block'`, legacy `'theorem'`; fields `env`, `title`, `con
 | `csNotify()` | 79 - 81 | Fires `tix-callout-styles-changed` on `document` (the open note redraws). |
 | `csLum(hex)` / `CalloutContrast(a, b)` | 84 - 91 | WCAG contrast; the page shows the accent-on-background ratio and warns under 3:1. |
 | `CS_SAMPLE` / `OpenCalloutStylesPage(selected)` | 93 - 181 | Modal (z 200): type list (custom / changed tags, "New type" field), light + dark previews, colour pickers per mode, symbol grid, Numbered, Reset to default / Delete type, Accent bar toggle; Esc / Done closes. Changes apply live. |
+
+## M_Three_View
+
+**3D view blocks** (block `type: 'three'`) — a three.js scene built by the block's JavaScript code. **three.js 0.160.0 + OrbitControls are inside the app** (`01_Three_Lib_Source.js`, generated from the npm package, MIT licence in its header) and start only when a view is Run, so they work offline, from `file://`, `localhost` and the one-file `TeXidian.html`. Code runs **only after a click on Run**. Saved fields (normal block fields, count as unsaved changes): `code`, `width` (10–100 %), `height` (px, 120–1200, default 400), `snapshot` (`asset:<hash>`, stored once like images — `ForEachBlockImageField` knows it), `camera` (`{ position, target, zoom }` of the snapshot; a later Run starts from it), `hasBorder`, `caption`, `tag`, `allowNumbering` (3D views are numbered figures like images and TikZ). A note opens with each block's **snapshot picture** (or a "press Run" box); the **PDF prints the snapshot** (buttons hidden; a block without a snapshot prints as one short line). At most 4 live views run at once (the oldest stops); an off-screen view stops drawing; a view whose block left the page is freed (2 s sweep). Errors (syntax or run time) show in red under the view; the rest of the note keeps working. Not yet: a function library / Examples menu (to be discussed), loading data files.
+
+**00_Three_Defaults.js**
+
+| Import Location | Functions Imported | used in Functions |
+| :--- | :--- | :--- |
+| *(None)* | — | — |
+
+| Functions | Line Range | Description |
+| :--- | :--- | :--- |
+| `THREE_DEFAULT_HEIGHT` / `THREE_MIN_HEIGHT` / `THREE_MAX_HEIGHT` | 7 - 9 | 400 / 120 / 1200 px. |
+| `THREE_DEFAULT_CODE` | 11 - 21 | A new block's code: a steel-blue cube + axes, with comments. |
+
+**01_Three_Lib_Source.js** — GENERATED; do not edit by hand. Each source is one JSON string on one line with every `<` written as `<` (so it can never close the page's `<script>`, and the bundler's line-based `import`/`export` stripping never touches it). Update steps are in its header.
+
+| Functions | Line Range | Description |
+| :--- | :--- | :--- |
+| `THREE_LIB_VERSION` / `THREE_MODULE_SOURCE` / `THREE_ORBIT_CONTROLS_SOURCE` | 33 - 35 | `'0.160.0'`; `build/three.module.min.js`; `examples/jsm/controls/OrbitControls.js`. |
+
+**02_Three_Loader.js**
+
+| Import Location | Functions Imported | used in Functions |
+| :--- | :--- | :--- |
+| `./01_Three_Lib_Source.js` | `THREE_MODULE_SOURCE`, `THREE_ORBIT_CONTROLS_SOURCE` | `LoadThreeLibrary()` |
+
+| Functions | Line Range | Description |
+| :--- | :--- | :--- |
+| `threeLibPromise` / `threeBlobUrl(source)` | 11 - 15 | One load per page; text → `blob:` URL. |
+| `LoadThreeLibrary()` | 18 - 30 | `{ THREE, OrbitControls }`: `import()` of the three.js Blob URL, then of OrbitControls with its `from 'three'` pointed at that URL. A failed load can be retried. |
+
+**03_Three_Live_View.js** — injects `#three-live-view-styles` (`.three-live-canvas`, `.three-ui-panel`).
+
+| Import Location | Functions Imported | used in Functions |
+| :--- | :--- | :--- |
+| `./02_Three_Loader.js` | `LoadThreeLibrary` | `StartThreeLiveView()` |
+
+| Functions | Line Range | Description |
+| :--- | :--- | :--- |
+| `THREE_MAX_LIVE_VIEWS` / `THREE_DEFAULT_BACKGROUND` / `threeLiveViews` / `threeSweepTimer` / `ThreeAsyncFunction` / `THREE_CODE_NAMES` | 16 - 25 | 4 views at once; background `#f8fafc`; running views; the code runs as an async function (may `await`) with the names `THREE, OrbitControls, scene, camera, renderer, controls, lights, ui, onFrame, view`. |
+| `ensureThreeLiveStyles()` | 27 - 47 | Canvas + control panel CSS (panel: dark glass, top-left, z 2 inside the view). |
+| `makeThreeUi(panel)` | 50 - 106 | `ui.slider(label, { min, max, step, value }, fn)` (fn also runs once at start), `ui.checkbox(label, checked, fn)`, `ui.button(label, fn)`, `ui.text(text)` → element. The panel is DOM, so it is never in a snapshot. |
+| `threeDisposeScene(scene)` | 108 - 117 | Frees geometries, materials and their textures. |
+| `threeSweep()` / `StopAllThreeLiveViews()` | 119 - 130 | Frees views whose block left the page; stop every view. |
+| `StartThreeLiveView(host, { code, cameraPose, onError, onStopped })` | 139 - 336 | Makes room (stops the oldest beyond 4), loads three.js, builds renderer (pixel ratio ≤ 2) / scene / camera (45°, at 4,3,6) / OrbitControls (damping) / `lights` group (ambient 0.6 + sun 1.3), runs the code; the code's camera is the Reset pose, a saved `cameraPose` wins at start. ResizeObserver keeps the size; IntersectionObserver pauses drawing off screen; `onFrame(fn(t, dt))` callbacks run each frame. Returns `{ ready, isRunning, getCameraPose, resetView, snapshot, stop }`; `snapshot()` draws one frame at pixel ratio ≥ 2 and returns `{ dataUrl (WebP, PNG fallback), camera, width, height }`; `stop()` frees WebGL (`dispose`, `forceContextLoss`). Clicks inside the view never open the block editor. Errors: `ready` rejects (code error), `onError` (error in a frame). |
+
+**04_Three_Block.js** — injects `#three-block-styles` (stage, buttons over the view, red error box, print rules).
+
+| Import Location | Functions Imported | used in Functions |
+| :--- | :--- | :--- |
+| `../02_Utils.js` | `escapeHtml` | edit-mode HTML |
+| `../B_Editor_View/01_Blocks/Block_Actions.js` | `getBlockActionsHTML`, `initBlockActions` | `renderThreeBlock()` |
+| `../B_Editor_View/01_Blocks/Figure_Utils.js` | `applyFigureAttributes`, `formatFigureCaptionText`, `appendFigureCaption` | `renderThreeBlock()` |
+| `../B_Editor_View/01_Blocks/Block_Textarea.js` | `createCodeEditor` | `renderThreeBlock()` |
+| `../Writing_Engine/Asset_Store.js` | `PutAsset`, `ResolveAssetUrl` | `createThreeStage()` |
+| `./03_Three_Live_View.js` | `StartThreeLiveView` | `createThreeStage()` |
+| `./05_Three_Tutorial.js` | `OpenThreeTutorialNote` | "Learn three.js" button |
+| `./00_Three_Defaults.js` | `THREE_DEFAULT_CODE`, height limits | `renderThreeBlock()`, `clampThreeHeight()` |
+
+| Functions | Line Range | Description |
+| :--- | :--- | :--- |
+| `THREE_SVG` | 23 - 30 | Inline SVG icons (cube, play, stop, camera, reset, book). |
+| `ensureThreeBlockStyles()` | 32 - 66 | Stage / buttons / error / flash CSS; `@media print` hides the buttons and the error and shrinks a picture-less block to one line. |
+| `clampThreeWidth(v)` / `clampThreeHeight(v)` / `threeErrorText(err)` | 68 - 83 | 10–100 %; 120–1200 px; "TypeError: …". |
+| `createThreeStage(block, { getCode, save, width, height, hasBorder })` | 89 - 245 | The picture area of both modes: snapshot `<img>` (its own shape) or a placeholder of the chosen height, with ▶ Run; Run → live view (Snapshot / Reset view / Stop over it). Snapshot → `PutAsset` → `save({ snapshot, camera })`, a white flash and a toast. Returns `{ el, run, stop, isLive, setWidth, setHeight, setBorder, cleanup }`. |
+| `renderThreeBlock(block, isEditing, onUpdate, options)` | 247 - 438 | View mode: `<figure>` + stage + caption. Edit mode: header (3D view, Run, Width %, Height px, Border, Learn three.js, block actions), stage, code editor (badge "three.js"), the list of ready names, Allow Numbering / Tag (shared figure namespace) / Caption. `__blockCleanup` stops the live view. |
+
+**05_Three_Tutorial.js**
+
+| Import Location | Functions Imported | used in Functions |
+| :--- | :--- | :--- |
+| `../00_State.js` | `NotesState`, `SaveNotesState` | `FindThreeTutorialNote()`, `OpenThreeTutorialNote()` |
+
+| Functions | Line Range | Description |
+| :--- | :--- | :--- |
+| `THREE_TUTORIAL_SLUG` / `THREE_TUTORIAL_TITLE` / `threeTx` | 10 - 14 | `learn-three-js` / "Learn three.js"; lesson text is raw (LaTeX backslashes kept) with `` \` `` → `` ` ``. |
+| `THREE_LESSONS` | 16 - 475 | 10 lessons `{ title, text, height, code }`: first object; shapes / position / rotation / scale; materials and light; arrows, lines, grid, text labels (beam diagram); sliders and check boxes; animation (mass on a spring); cantilever bending (deformed vertices, stress colours); torsion (twisted bar, helices, τ ∝ r); simple shear; grains (Voronoi voxels, InstancedMesh, cut, boundaries). |
+| `THREE_TUTORIAL_INTRO` / `THREE_TUTORIAL_CHEATSHEET` | 477 - 503 | How the block works + the ready names; a one-page summary. |
+| `threeTutorialIdCounter` / `threeTutorialBlockId()` | 505 - 509 | Unique block ids. |
+| `BuildThreeTutorialBlocks()` | 512 - 527 | Intro, then heading + text + 3D view block per lesson, then the cheat sheet. |
+| `FindThreeTutorialNote()` | 529 - 531 | By slug or title. |
+| `OpenThreeTutorialNote()` | 534 - 560 | Opens it; adds it first (folder "Tutorials", unsaved until Save) when missing. Afterwards it is an ordinary note. |
 
 ## A_Notes_Card_View
 **01_Navbar.js**
@@ -1795,6 +1887,7 @@ Inside `RenderLaTeXEditor`: `insertBlock(type, level, targetIndex)` (the "Add Bl
 | `./Text_Block.js` | `renderTextBlock` | `renderBlockContent()` |
 | `./Equation_Block.js` | `renderEquationBlock` | `renderBlockContent()` |
 | `./Tikz_Block.js` | `renderTikzBlock` | `renderBlockContent()` |
+| `../../M_Three_View/04_Three_Block.js` | `renderThreeBlock` | `renderBlockContent()` (`'three'`) |
 | `./Image_Block.js` | `renderImageBlock` | `renderBlockContent()` |
 | `./Table_Block.js` | `renderTableBlock` | `renderBlockContent()` |
 | `./Code_Block.js` | `renderCodeBlock` | `renderBlockContent()` |
@@ -1828,9 +1921,9 @@ Inside `RenderLaTeXEditor`: `insertBlock(type, level, targetIndex)` (the "Add Bl
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `OpenOrientationModal(containerBlock, note = null, { onCommit = null } = {})` | 91 - 354 | Opens the Orientation Manager dialog: available (undocked) blocks listed by note index with add buttons, layout rows with per-chip reorder (◀ ▶ within row, ▲ ▼ across rows) and remove (un-dock only), add-row support, per-row percentage width controls (`.row-col-pct-input`) with "Equalize" reset button (`.btn-equalize-row`), and Save/Cancel committing `{ members, rows, rowRatios }` back to the container block. Escape/backdrop dismissible. |
-| `CloseOrientationModal()` | 356 - 363 | Removes the modal backdrop and its document key listener. |
-| `renderOrientationMemberRows(containerBlock, options = {})` | 370 - 491 | Renders a container's member rows in view/study mode — each row rendered with proportional column widths from `rowRatios` (`flex: ${share} ${share} 0%`), interactive draggable column splitters (`.orientation-col-splitter`) allowing live horizontal resizing per row (with double-click reset to equalize), per-member `figureInfo`/`eqInfo`/`prefix` from options, per-member view persistence (task checkboxes) via scoped onUpdate, and depth guard against circular nesting. |
+| `OpenOrientationModal(containerBlock, note = null, { onCommit = null } = {})` | 92 - 355 | Opens the Orientation Manager dialog: available (undocked) blocks listed by note index with add buttons, layout rows with per-chip reorder (◀ ▶ within row, ▲ ▼ across rows) and remove (un-dock only), add-row support, per-row percentage width controls (`.row-col-pct-input`) with "Equalize" reset button (`.btn-equalize-row`), and Save/Cancel committing `{ members, rows, rowRatios }` back to the container block. Escape/backdrop dismissible. |
+| `CloseOrientationModal()` | 357 - 364 | Removes the modal backdrop and its document key listener. |
+| `renderOrientationMemberRows(containerBlock, options = {})` | 371 - 492 | Renders a container's member rows in view/study mode — each row rendered with proportional column widths from `rowRatios` (`flex: ${share} ${share} 0%`), interactive draggable column splitters (`.orientation-col-splitter`) allowing live horizontal resizing per row (with double-click reset to equalize), per-member `figureInfo`/`eqInfo`/`prefix` from options, per-member view persistence (task checkboxes) via scoped onUpdate, and depth guard against circular nesting. |
 
 **Block_Textarea.js**
 

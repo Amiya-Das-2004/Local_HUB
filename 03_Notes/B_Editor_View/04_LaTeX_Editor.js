@@ -191,7 +191,7 @@ export function RenderLaTeXEditor(container, noteId, isEditMode = true) {
         </span>
         <button type="button" class="close-selector-btn text-[var(--text-dim)] hover:text-red-400 text-xs px-1.5 py-0.5 rounded transition-colors cursor-pointer" title="Cancel">${Icon('x', { size: 13 })}</button>
       </div>
-      <div class="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-9 gap-1.5">
+      <div class="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-10 gap-1.5">
         ${BLOCK_DEFINITIONS.map(def => `
           <button type="button" data-type="${def.type}" class="block-pick-btn flex flex-col items-center justify-center p-2 rounded-lg border border-[var(--border)] hover:border-purple-500 bg-[var(--card)] hover:bg-purple-500/10 text-[var(--text)] transition-all cursor-pointer group shadow-xs" title="${escapeHtml(def.description)}">
             <span class="text-purple-400 group-hover:scale-110 transition-transform mb-1">${def.icon}</span>

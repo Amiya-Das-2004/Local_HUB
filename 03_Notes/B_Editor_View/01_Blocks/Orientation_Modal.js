@@ -30,6 +30,7 @@ function blockPreviewText(block) {
   if (block.type === 'equation') return (block.tex || block.content || '').split('\n')[0] || 'equation';
   if (block.type === 'image') return block.caption || 'image';
   if (block.type === 'tikz') return block.caption || 'tikz diagram';
+  if (block.type === 'three') return block.caption || '3D view';
   if (block.type === 'code') return block.title || 'code';
   if (block.type === 'table') return 'table';
   return (block.content || '').replace(/\s+/g, ' ').trim().slice(0, 40);

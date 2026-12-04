@@ -18,8 +18,8 @@ import { FindLibraryEntryByKey, bibDisplayText } from '../03_Library.js';
 import { escapeHtml } from '../02_Utils.js';
 import { parseBibtex } from '../Writing_Engine/BibTeX_Parser.js';
 
-// Block types whose strings never hold citations (code listings, TikZ source, raw SVG).
-const REF_SKIP_BLOCK_TYPES = new Set(['code', 'tikz']);
+// Block types whose strings never hold citations (code listings, TikZ source, raw SVG, 3D view code).
+const REF_SKIP_BLOCK_TYPES = new Set(['code', 'tikz', 'three']);
 const REF_SKIP_KEYS = new Set(['svg', 'src', 'id', 'type', 'members', 'rows', 'assetHash']);
 const REF_CITE_RE = /\\cite[tp]?\*?(?:\[[^\]]*\])?\{([^}]*)\}/g;
 
