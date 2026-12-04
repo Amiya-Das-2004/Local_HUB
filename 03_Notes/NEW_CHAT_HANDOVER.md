@@ -39,38 +39,26 @@ Paste this into the new chat as the first message (or tell it to read this file)
 3. Never break or lose existing notes: old notes must open as before. Keep the Save button behaviour.
 4. No new tools or servers that I have to run, unless you ask me first.
 5. Work in phases: change → test → update docs → commit → push to `Notes`.
-6. **Test before you say it works.** Use the Playwright/Chromium that is installed:
-   test both `03_Notes/Tab_Notes/Notes.html` (through a local `python3 -m http.server`) and the
-   rebuilt `Standalone/TeXidian.html`, including from `file://` when it matters. Check light and
-   dark mode, and a small window (about 1000×700). Take screenshots of UI changes and show me.
-   `HANDOFF.md` has the test tips: no CDN access, so route CDN files to local copies; use the
-   Tailwind v3 Play CDN, not v4.
-7. After every change, update `03_Notes/Notes.md` (folder tree, imports, function tables with line
+6. After every change, update `03_Notes/Notes.md` (folder tree, imports, function tables with line
    ranges), plus `HANDOFF.md` and `G_Automation/TeXidian_API.md` when relevant.
-8. Rebuild `Standalone/TeXidian.html` from the source page's own save function, so the bundle is real.
-9. Look and feel: inline SVG icons (`03_Notes/04_Icons.js`), no emoji as icons. Keep to the
+7. Rebuild `Standalone/TeXidian.html` from the source page's own save function, so the bundle is real.
+8. Look and feel: inline SVG icons (`03_Notes/04_Icons.js`), no emoji as icons. Keep to the
    stacking order in `Notes.md` (modals 200, menus 150/300, toasts 400). Check readable contrast.
-10. At the end: a short summary in plain words, what I need to do on my side, and any choices I may
+9. At the end: a short summary in plain words, what I need to do on my side, and any choices I may
     want to change.
 
 ## The next feature: 3D views with three.js (not started)
 
-I open TeXidian in Chrome **straight from disk (`file://`)** and save with the Save button into `Diary.json`.
-
-Already checked in Chrome on `file://`:
-- `<script src="lib/…js">` (a normal script) works.
-- `<script type="module" src=…>`, `import()` and `fetch()` of local files are **blocked**.
-- Module code written inside the HTML works (TeXidian is built that way), and WebGL works.
+Notes are saved with the Save button into `Diary.json`.
 
 What I want:
 
-1. **three.js fully offline.** One fixed version (0.160.0) plus OrbitControls, built once into a
-   normal script (e.g. `lib/three/three-bundle.js` that sets `window.THREE`). Load it only when a
-   note shows a 3D block. Ask me where `lib/` must sit relative to the HTML file I open.
+1. **three.js fully offline.** One fixed version (e.g. 0.160.0) plus OrbitControls, kept locally
+   (e.g. in `lib/three/`). Load it only when a note shows a 3D block.
 2. **A "3D view" block** (like the TikZ block):
    - Edit mode (code + optional data) and view mode (a 3D picture I can rotate, zoom and pan).
    - An error in one block shows inside that block; the app keeps working.
-   - Chrome allows only a few 3D views at once: draw a block only when it is on screen or clicked,
+   - Browsers allow only a few 3D views at once: draw a block only when it is on screen or clicked,
      and free it when hidden.
    - It saves and loads with `Diary.json` like other blocks.
 3. **A function library, like LaTeX macros:**
@@ -88,13 +76,13 @@ What I want:
    `setupScene`, `colormap` (viridis), `densityVoxels` (threshold), `domainOutline`, `axes`, and a
    slider helper. Later: a deformed mesh with a displacement-scale slider, and a player for
    optimisation iterations.
-5. **Getting my results in** (from Julia / Gridap), working from `file://`:
-   - small results: a pasted JSON `{ nx, ny, nz, rho: [...] }`;
-   - big results: a small `.js` data file loaded by a normal script tag.
+5. **Getting my results in** (from Julia / Gridap): suggest the simplest format, e.g. a pasted JSON
+   `{ nx, ny, nz, rho: [...] }` or a small data file next to the HTML.
    - Show me the few lines of Julia to write it.
 
 Open questions to ask me before starting:
-- which HTML file I open, and where it sits in my LocalHUB folder;
+- how I open TeXidian (from disk `file://`, or through `localhost`) and which HTML file — this decides
+  how three.js and data files can be loaded;
 - whether code in notes shared by others should only run after a click;
 - what the PDF export should show for a 3D block (a saved snapshot picture, or a placeholder).
 
