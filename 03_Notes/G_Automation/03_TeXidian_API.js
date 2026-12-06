@@ -20,12 +20,14 @@ import { FindLocalPdfCandidates } from '../J_Paper_PDFs/03_Local_PDF_Folder.js';
 import { GetLocalPaperFolderState } from '../J_Paper_PDFs/02_Paper_Folders.js';
 import { OpenEntryPaper } from '../J_Paper_PDFs/05_PDF_Open.js';
 import { OpenPdfViewer } from '../J_Paper_PDFs/08_PDF_Viewer.js';
+import { GetPdfAnnotations, PdfAnnotationsForKey, GetPdfAnnotation, PdfLinkMarkup } from '../N_PDF_Reader/04_Pdf_Annotations.js';
+import { OpenPdfLink } from '../N_PDF_Reader/07_Pdf_Links.js';
 import { GetNoteReferences } from '../K_References/03_References_Section.js';
 import { GetCalloutTypes, SetCalloutTypeStyle, AddCustomCalloutType, RemoveCustomCalloutType } from '../L_Callouts/01_Callout_Types.js';
 import { GetCalloutNumbering, SetCalloutNumbering } from '../L_Callouts/02_Callout_Numbering.js';
 import { GetGlobalReferenceSettings, SetGlobalReferenceSettings, GetNoteReferenceSettings, SetNoteReferenceOverrides, SetReferenceEdit, ResetReferenceEdit } from '../K_References/02_Reference_Settings.js';
 
-export const TEXIDIAN_API_VERSION = 4;
+export const TEXIDIAN_API_VERSION = 5;
 
 // ---- BibTeX entries ↔ PDFs (J_Paper_PDFs/) ------------------------------------
 function bibEntryByKey(key) {
@@ -117,6 +119,14 @@ export const TeXidianAPI = Object.freeze({
    * 'window' | 'tab' | 'download': the in-app PDF viewer (falls back to the DOI / link).
    */
   openBibPdf: (key, view) => (view ? OpenPdfViewer(bibEntryByKey(key), view) : OpenEntryPaper(bibEntryByKey(key))),
+
+  // ---- links into papers / highlights (version 5, N_PDF_Reader/) -----------------
+  /** [{ id, key, kind: 'text'|'area', page, rects, text, color }] — all, or one paper's (BibTeX key). */
+  listPdfLinks: (key) => (key ? PdfAnnotationsForKey(key) : GetPdfAnnotations()).map(a => JSON.parse(JSON.stringify(a))),
+  /** The text to put in a note for a link: \href{pdf:key#id}{…}. style 'quote-cite' | 'cite' | 'quote'. */
+  pdfLinkMarkup: (id, style) => PdfLinkMarkup(GetPdfAnnotation(id), style),
+  /** Opens the paper at a link: 'pdf:key#id', or an annotation id. view 'window' | 'beside' (default: the setting). */
+  openPdfLink: (linkOrId, view) => OpenPdfLink(/^pdf:/i.test(String(linkOrId)) ? String(linkOrId) : { key: (GetPdfAnnotation(linkOrId) || {}).key || '', id: linkOrId }, { view }),
 
   // ---- automatic References (version 3) — all unsaved until Save; call rerender() to redraw
   /** [{ key, label, number, inLibrary, text, edited, doi, url }] in list order (only cited papers). */

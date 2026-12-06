@@ -382,6 +382,10 @@ function libraryFingerprints(state) {
   // Vault-wide display settings kept in vaultMeta (References defaults; callout styles)
   try { map.set('referenceSettings', JSON.stringify((state && state.vaultMeta && state.vaultMeta.referenceSettings) || null)); } catch (_) {}
   try { map.set('calloutStyles', JSON.stringify((state && state.vaultMeta && state.vaultMeta.calloutStyles) || null)); } catch (_) {}
+  // PDF links / highlights (N_PDF_Reader/04): each annotation is one change, plus the link settings
+  const pdfAnns = state && state.vaultMeta && Array.isArray(state.vaultMeta.pdfAnnotations) ? state.vaultMeta.pdfAnnotations : [];
+  pdfAnns.forEach((a, i) => { try { map.set('pdfann:' + ((a && a.id) || i), JSON.stringify(a)); } catch (_) {} });
+  try { map.set('pdfLinkSettings', JSON.stringify((state && state.vaultMeta && state.vaultMeta.pdfLinkSettings) || null)); } catch (_) {}
   return map;
 }
 

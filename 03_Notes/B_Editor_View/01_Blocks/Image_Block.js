@@ -111,7 +111,7 @@ export function renderImageBlock(
   block,
   isEditing = false,
   onUpdate = null,
-  { onDone = null, onMoveUp = null, onMoveDown = null, onDelete = null, index = 0, totalBlocks = 1, figureInfo = null } = {}
+  { onDone = null, onMoveUp = null, onMoveDown = null, onDelete = null, index = 0, totalBlocks = 1, figureInfo = null, isEditMode = false } = {}
 ) {
   const container = document.createElement('div');
   container.className = 'w-full my-1.5';
@@ -164,6 +164,10 @@ export function renderImageBlock(
     }
     if (captionText) {
       appendFigureCaption(wrap, captionText, 'mt-1.5');
+    }
+    // A snip from a PDF (N_PDF_Reader): caption / image / corner button open the paper at that spot
+    if (block.pdfLink && url && typeof window.TeXidianDecoratePdfImage === 'function') {
+      window.TeXidianDecoratePdfImage(wrap, block, { isEditMode });
     }
 
     container.appendChild(wrap);

@@ -169,6 +169,15 @@ Comprehensive modular documentation of the Local_HUB Notes engine. Includes card
 │   ├── 04_Three_Block.js                   ← The block (view + edit mode): picture or live view, Width/Height/Border, code editor
 │   └── 05_Three_Tutorial.js                ← The "Learn three.js" note (10 lessons) — added on first "Learn three.js" click
 │
+├── N_PDF_Reader/                           ← TeXidian's own PDF reader (PDF.js, offline) + links / highlights / snips into notes
+│   ├── 01_PdfJs_Source.js                  ← GENERATED: PDF.js 4.10.38 library + worker as text (~1.8 MB), run only when a PDF opens
+│   ├── 02_PdfJs_Loader.js                  ← Text → module (Blob URL import()) + classic background worker (file://-safe), once
+│   ├── 03_Pdf_Cache.js                     ← Drive PDFs stored in this browser (IndexedDB, 500 MB, least-recently-used first out)
+│   ├── 04_Pdf_Annotations.js               ← The link / highlight data (vaultMeta.pdfAnnotations), link text in 3 looks, settings
+│   ├── 05_Pdf_Reader.js                    ← The reader: pages drawn only near the view, text layer, zoom, find, go to a linked spot
+│   ├── 06_Pdf_Reader_Tools.js              ← Select → Copy link / colour; click a highlight; Snip → image block; ⋯ settings
+│   └── 07_Pdf_Links.js                     ← \href{pdf:key#id}{…} and snipped images open the paper at the linked spot
+│
 └── Writing_Engine/                         ← Core text, math, TikZ, and formatting compilers
     ├── Asset_Store.js                      ← Image store: each image once by content hash, blocks hold asset:<hash>, files get only referenced images
     ├── Asset_Migrate.js                    ← Moves older files' inline data-URL images into the asset store (idempotent, on load)
@@ -216,20 +225,20 @@ Comprehensive modular documentation of the Local_HUB Notes engine. Includes card
 | `absorbStrayAssets(state)` | 239 - 248 | A payload copied straight into `NotesState` (JSON Import, older code) may carry `assets` or inline images: moves them into the asset store. Called on every `LoadNotesState` reuse and before every persist; also runs `normalizeLiveBlocks`. |
 | `normalizeLiveBlocks(state)` | 251 - 259 | Cheap idempotent pass for blocks edited from outside (`TeXidianAPI`, skills, older files): legacy `cols` containers → `members`/`rows` (`migrateOrientationContainers`), numeric heading levels → `'hN'`. Also run synchronously by `SaveNotesState`, so the next render already sees the fixed shape. |
 | `ApplyNotesPayload(parsed)` | 222 - 233 | Replaces the whole vault with a payload read from the data file: assign, mirror into the DOM `#NotesData`, clear block undo history and re-capture the baseline (unsaved count → 0). Returns `false` for a non-vault object. |
-| `baselineLibraryMap` / `libraryFingerprints(state)` / `countLibraryChanges()` | 371 - 394 | Library-level unsaved changes: one per BibTeX entry added/changed/removed (incl. PDF links), plus citation style and `vaultMeta.paperFolders`. Before, library edits did not count as unsaved at all. |
-| `noteSettingsFingerprint(note)` *(also `note.calloutNumbering`; `libraryFingerprints` also tracks `vaultMeta.calloutStyles`)* | 374 - 399 | `note.references` as JSON: per-note References settings / edits count as one change of that note (`settingsFp` in the note baseline). `libraryFingerprints` also tracks `vaultMeta.referenceSettings`. |
-| `getBlockFingerprint(block)` | 401 - 411 | Stable JSON fingerprint of a block for baseline diffing; strips transient `_isEditing`/`_temp` fields and falls back to a string key when the block is not JSON-serializable. |
-| `CaptureNotesBaseline(state = NotesState)` | 413 - 454 | Captures initial/committed baseline snapshot of all note blocks (fingerprints via `getBlockFingerprint`) and metadata (title, folder, tags, description, order) for idempotent change diffing; mirrors the maps into `window.__NOTES_BASELINE_*`, resets unsaved status and badge count to 0. |
-| `CalculateNotesBlockChanges()` | 456 - 534 | Computes exact count of modified, added, deleted blocks across all notes, plus metadata changes (including deleted notes), comparing current state against the captured baseline snapshot. | Adds `countLibraryChanges()` to the metadata changes.
-| `GetNotesUnsavedChangesCount()` | 536 - 539 | Returns the exact number of unsaved block/metadata changes across all notes. |
-| `HasUnsavedNotesChanges()` | 541 - 545 | Returns boolean whether any uncommitted block or metadata changes exist. |
-| `SetNotesUnsavedChanges(dirty = true)` | 547 - 571 | Computes block diff and syncs unsaved state and count with `window.MarkUnsavedChanges(isDirty, overallCount)` (aggregated across all tabs via `window.HasUnsavedChanges`/`window.GetUnsavedChangesCount` when present) and global window flags. |
-| `persistNotesToStorageImmediate()` | 573 - 604 | Cancels any pending debounce, absorbs stray images into the asset store, serializes `NotesState` WITHOUT images into the live DOM `<script id="NotesData">` vault, then refreshes this file's path-scoped crash-recovery snapshots in sessionStorage: `NotesData` (note text only, small) and — only when an image was added — `NotesAssets` (images added this session). A refused write shows a one-time warning toast (`warnRecoveryFailed`) instead of failing silently; localStorage is deliberately never written. |
-| `warnRecoveryFailed()` | 608 - 614 | Once per session: "Crash recovery is off for this session …" via `window.ShowStructureToast` (console fallback). |
-| `RestoreNotesFromSnapshot(snapData)` | 620 - 642 | Applies a user-approved recovery snapshot (Restore banner): loads the `NotesAssets` snapshot into the asset store, sanitizes snapshot notes into `NotesState` (migrating inline images from older snapshots), persists to the DOM vault, re-renders via `initNotesApp()`. The baseline is deliberately NOT recaptured so restored edits keep counting as unsaved until the next SAVE. |
-| `flushNotesSave()` | 645 - 647 | Immediately flushes any pending debounced state writes to DOM #NotesData. |
-| `SaveNotesState(newState = null, { immediate = false } = {})` | 674 - 702 | A replacement state gets the asset serializer; outside edits are normalised (`normalizeLiveBlocks`). Re-derives active folder/tag lists through `mergeOrderedLists` (append-only, so drag order and intentionally-empty folders survive saves), updates unsaved change diff count, and persists the active working buffer to the DOM vault with debouncing (~280ms) or immediately. |
-| `ClearNotesLocalCache()` | 705 - 724 | Clears pending debounce, the legacy localStorage recovery cache, and this file's recovery snapshots (`NotesData` + `NotesAssets`) after save/export, marks session images as saved (`MarkAssetsSaved`), re-captures the baseline to reset change tracking to 0, and clears all per-block undo/redo history via `clearAllBlockHistory()`. |
+| `baselineLibraryMap` / `libraryFingerprints(state)` / `countLibraryChanges()` | 371 - 398 | Library-level unsaved changes: one per BibTeX entry added/changed/removed (incl. PDF links), plus citation style and `vaultMeta.paperFolders`; also one per link / highlight into a PDF (`vaultMeta.pdfAnnotations`, key `pdfann:<id>`) and `vaultMeta.pdfLinkSettings` (`N_PDF_Reader/`). Before, library edits did not count as unsaved at all. |
+| `noteSettingsFingerprint(note)` *(also `note.calloutNumbering`; `libraryFingerprints` also tracks `vaultMeta.calloutStyles`)* | 401 - 403 | `note.references` as JSON: per-note References settings / edits count as one change of that note (`settingsFp` in the note baseline). `libraryFingerprints` also tracks `vaultMeta.referenceSettings`. |
+| `getBlockFingerprint(block)` | 405 - 415 | Stable JSON fingerprint of a block for baseline diffing; strips transient `_isEditing`/`_temp` fields and falls back to a string key when the block is not JSON-serializable. |
+| `CaptureNotesBaseline(state = NotesState)` | 417 - 458 | Captures initial/committed baseline snapshot of all note blocks (fingerprints via `getBlockFingerprint`) and metadata (title, folder, tags, description, order) for idempotent change diffing; mirrors the maps into `window.__NOTES_BASELINE_*`, resets unsaved status and badge count to 0. |
+| `CalculateNotesBlockChanges()` | 460 - 538 | Computes exact count of modified, added, deleted blocks across all notes, plus metadata changes (including deleted notes), comparing current state against the captured baseline snapshot. | Adds `countLibraryChanges()` to the metadata changes.
+| `GetNotesUnsavedChangesCount()` | 540 - 543 | Returns the exact number of unsaved block/metadata changes across all notes. |
+| `HasUnsavedNotesChanges()` | 545 - 549 | Returns boolean whether any uncommitted block or metadata changes exist. |
+| `SetNotesUnsavedChanges(dirty = true)` | 551 - 575 | Computes block diff and syncs unsaved state and count with `window.MarkUnsavedChanges(isDirty, overallCount)` (aggregated across all tabs via `window.HasUnsavedChanges`/`window.GetUnsavedChangesCount` when present) and global window flags. |
+| `persistNotesToStorageImmediate()` | 577 - 608 | Cancels any pending debounce, absorbs stray images into the asset store, serializes `NotesState` WITHOUT images into the live DOM `<script id="NotesData">` vault, then refreshes this file's path-scoped crash-recovery snapshots in sessionStorage: `NotesData` (note text only, small) and — only when an image was added — `NotesAssets` (images added this session). A refused write shows a one-time warning toast (`warnRecoveryFailed`) instead of failing silently; localStorage is deliberately never written. |
+| `warnRecoveryFailed()` | 612 - 618 | Once per session: "Crash recovery is off for this session …" via `window.ShowStructureToast` (console fallback). |
+| `RestoreNotesFromSnapshot(snapData)` | 624 - 646 | Applies a user-approved recovery snapshot (Restore banner): loads the `NotesAssets` snapshot into the asset store, sanitizes snapshot notes into `NotesState` (migrating inline images from older snapshots), persists to the DOM vault, re-renders via `initNotesApp()`. The baseline is deliberately NOT recaptured so restored edits keep counting as unsaved until the next SAVE. |
+| `flushNotesSave()` | 649 - 651 | Immediately flushes any pending debounced state writes to DOM #NotesData. |
+| `SaveNotesState(newState = null, { immediate = false } = {})` | 678 - 706 | A replacement state gets the asset serializer; outside edits are normalised (`normalizeLiveBlocks`). Re-derives active folder/tag lists through `mergeOrderedLists` (append-only, so drag order and intentionally-empty folders survive saves), updates unsaved change diff count, and persists the active working buffer to the DOM vault with debouncing (~280ms) or immediately. |
+| `ClearNotesLocalCache()` | 709 - 728 | Clears pending debounce, the legacy localStorage recovery cache, and this file's recovery snapshots (`NotesData` + `NotesAssets`) after save/export, marks session images as saved (`MarkAssetsSaved`), re-captures the baseline to reset change tracking to 0, and clears all per-block undo/redo history via `clearAllBlockHistory()`. |
 
 Module-level side effects: exports `window.SaveNotesState` / `flushNotesSave` / `ClearNotesLocalCache` / `CaptureNotesBaseline` / `CalculateNotesBlockChanges` / `GetNotesUnsavedChangesCount` / `HasUnsavedNotesChanges` / `SetNotesUnsavedChanges` for flat-bundle/standalone use, installs a one-shot `beforeunload` guard that prompts when `hasUnsavedNotesChanges` (or any tab's unsaved flag) is set, and runs `NotesState = LoadNotesState()` on import.
 
@@ -305,9 +314,9 @@ Module-level side effects: exports `window.SaveNotesState` / `flushNotesSave` / 
 | `clearAllTabLocalCaches()` | 106 - 143 | Clears every `*_Local_Cache` localStorage key (plus ProffTrack/RD/Papers keys), resets `window.__NOTES_UNSAVED__`/`__HAS_UNSAVED_CHANGES__`/`__NOTES_UNSAVED_COUNT__`, calls `window.ClearNotesLocalCache()`, and resets the unsaved badge via `MarkUnsavedChanges(false, 0)`. |
 | `bundleTabFile(filePath)` | 147 - 171 | Fetches one modular JS file (resolved against the project root via `import.meta.url`), strips `import`/`export` statements, and returns a commented flat code chunk; missing files are skipped with a warning. |
 | `bundleTabGroup(files)` | 173 - 177 | Sequentially concatenates `bundleTabFile` output for a file list. |
-| `sharedComponentFiles` / `tabHandlerFiles` / `tabModuleFiles` | 179 - 328 | The tab bundler's three registration arrays: 8 shared `00_Components` files, the 3 `Tab_Notes` handler adapters, and the full ordered ordered Notes module graph (dependency-ordered: state → utils → engines → block infra → block renderers → text submodules → editor chrome → card view → graph → header → Notes.js). New Notes modules MUST be added here. `Writing_Engine/Asset_Store.js` and `Asset_Migrate.js` come BEFORE `00_State.js` (it uses them at load); `G_Automation/` and `H_Google_Drive/` come after `D_Data_File/03_Data_File_Mode.js` and before `04_Data_File_UI.js`; `I_PDF_Export/` and `J_Paper_PDFs/` come before `01_Header.js`; `M_Three_View/00_Three_Defaults.js` comes before `Block_Engine.js`, the other `M_Three_View/` files right after `Tikz_Block.js`. |
-| `SaveNotesStandalone(options = {})` | 338 - 488 | Bundles the Notes page into a self-contained, standalone single-file HTML document: clones the document, syncs vaults via `syncTabStatesToDOM`, and (when not already standalone) flattens shared components + handlers + tab modules into one inline module that defines `LoadThisPage()` (boots `initNotesApp` + all three tab overrides) and a `handlePageRoute()` hash router, replacing the `#localhub-router` boot script. Inside an already-standalone file it just re-emits itself with fresh vault data. Cleans injected dev/live-reload and TikZ engine tags, empties runtime containers, downloads via blob, clears local caches, and flashes the Save button green for 2s. Before download it strips dev scripts and runtime TikZ elements (`#tikzjax-js`, `#tikzjax-css`, `#tikz-engine-host`, `#tikz-saved-fonts` — saved fonts already live in `#NotesData`). Options: `appOnly` (#NotesData becomes an empty vault marked `vaultMeta.appOnly` + `dataFileName` — the notes live in the data file), `payload` (embed this vault instead of the live one — share/export), `fileName`, `markSaved` (only a full embedded save clears the unsaved state). A full save drops a stale `appOnly` marker. Transient UI (`.df-overlay`, `.df-toast`, `.df-menu`) is stripped from the clone. |
-| `InitTabSaveOverride()` | 492 - 546 | Swaps the shared Save-button binding (which would build the all-in-one app) for the per-tab `SaveNotesStandalone` by cloning the button, and provides a standalone implementation of `window.MarkUnsavedChanges(dirty, count)` driving the `.save-badge` unsaved-changes pill (restoring any count present on mount). The Save click goes to `window.HandleNotesSave` (data-file mode decides: overwrite the data file, ask to reconnect, or fall back to `SaveNotesStandalone`); it also exposes `window.SaveNotesStandalone` and calls `window.MountDataFileUI()` after every header mount. |
+| `sharedComponentFiles` / `tabHandlerFiles` / `tabModuleFiles` | 179 - 335 | The tab bundler's three registration arrays: 8 shared `00_Components` files, the 3 `Tab_Notes` handler adapters, and the full ordered ordered Notes module graph (dependency-ordered: state → utils → engines → block infra → block renderers → text submodules → editor chrome → card view → graph → header → Notes.js). New Notes modules MUST be added here. `Writing_Engine/Asset_Store.js` and `Asset_Migrate.js` come BEFORE `00_State.js` (it uses them at load); `G_Automation/` and `H_Google_Drive/` come after `D_Data_File/03_Data_File_Mode.js` and before `04_Data_File_UI.js`; `I_PDF_Export/` and `J_Paper_PDFs/` come before `01_Header.js`; `M_Three_View/00_Three_Defaults.js` comes before `Block_Engine.js`, the other `M_Three_View/` files right after `Tikz_Block.js`; `N_PDF_Reader/01`–`06` come right before `J_Paper_PDFs/08_PDF_Viewer.js` and `N_PDF_Reader/07` right after it. |
+| `SaveNotesStandalone(options = {})` | 345 - 495 | Bundles the Notes page into a self-contained, standalone single-file HTML document: clones the document, syncs vaults via `syncTabStatesToDOM`, and (when not already standalone) flattens shared components + handlers + tab modules into one inline module that defines `LoadThisPage()` (boots `initNotesApp` + all three tab overrides) and a `handlePageRoute()` hash router, replacing the `#localhub-router` boot script. Inside an already-standalone file it just re-emits itself with fresh vault data. Cleans injected dev/live-reload and TikZ engine tags, empties runtime containers, downloads via blob, clears local caches, and flashes the Save button green for 2s. Before download it strips dev scripts and runtime TikZ elements (`#tikzjax-js`, `#tikzjax-css`, `#tikz-engine-host`, `#tikz-saved-fonts` — saved fonts already live in `#NotesData`). Options: `appOnly` (#NotesData becomes an empty vault marked `vaultMeta.appOnly` + `dataFileName` — the notes live in the data file), `payload` (embed this vault instead of the live one — share/export), `fileName`, `markSaved` (only a full embedded save clears the unsaved state). A full save drops a stale `appOnly` marker. Transient UI (`.df-overlay`, `.df-toast`, `.df-menu`) is stripped from the clone. |
+| `InitTabSaveOverride()` | 499 - 553 | Swaps the shared Save-button binding (which would build the all-in-one app) for the per-tab `SaveNotesStandalone` by cloning the button, and provides a standalone implementation of `window.MarkUnsavedChanges(dirty, count)` driving the `.save-badge` unsaved-changes pill (restoring any count present on mount). The Save click goes to `window.HandleNotesSave` (data-file mode decides: overwrite the data file, ask to reconnect, or fall back to `SaveNotesStandalone`); it also exposes `window.SaveNotesStandalone` and calls `window.MountDataFileUI()` after every header mount. |
 
 **Tab_Notes/Tab_Logo_Handler.js**
 
@@ -346,6 +355,7 @@ Module-level side effects: exports `window.SaveNotesState` / `flushNotesSave` / 
 | `./G_Automation/03_TeXidian_API.js` | *(side-effect import)* | Installs `window.TeXidianAPI` (automation API). |
 | `./I_PDF_Export/04_PDF_Export_Dialog.js` | *(side-effect import)* | Installs `window.OpenPdfExportDialog` (toolbar PDF button). |
 | `./J_Paper_PDFs/07_Library_PDF_UI.js` | *(side-effect import)* | Registers the PDF features in the BibTeX library and the cite popup. |
+| `./N_PDF_Reader/07_Pdf_Links.js` | *(side-effect import)* | Installs `window.TeXidianOpenPdfLink` / `window.TeXidianDecoratePdfImage`: `pdf:` links in text and snipped images open the paper at the linked spot. |
 | `./B_Editor_View/01_Blocks/Text_Block/Wiki_Link_Popup.js` | *(side-effect import)* | Registers `window.openWikiNotePopup` / `window.wikiLinkTabUrl` and the delegated `a.notes-wikilink` click handler before any note renders. |
 
 | Functions | Line Range | Description |
@@ -1062,14 +1072,16 @@ The "image folder": one folder the user connects once from the storage-chip menu
 | `./02_Image_Insert.js` | `ResolveApiNote`, `InsertApiBlocks`, `AddImageBlock`, `RerenderNotesApp` | `TeXidianAPI` |
 | `../H_Google_Drive/03_Drive_Files.js` | `GetDriveFileInfo` | `linkApiPdf()` |
 | `../J_Paper_PDFs/*` | `SetEntryDrivePdf`, `UnlinkEntryPdf`, `HasDriveSearchPermission`, `FindDrivePdfCandidates`, `FindLocalPdfCandidates`, `GetLocalPaperFolderState`, `OpenEntryPaper` | v2 functions |
+| `../N_PDF_Reader/04_Pdf_Annotations.js` | `GetPdfAnnotations`, `PdfAnnotationsForKey`, `GetPdfAnnotation`, `PdfLinkMarkup` | v5 functions |
+| `../N_PDF_Reader/07_Pdf_Links.js` | `OpenPdfLink` | `openPdfLink` |
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `TEXIDIAN_API_VERSION` | 28 - 28 | `4` (v2: BibTeX ↔ PDF calls; v3: References; v4: callouts). |
-| `bibEntryByKey(key)` / `linkApiPdf(key, driveFileId)` / `findApiPdfCandidates(key)` | 31 - 57 | Library entry by key (case-insensitive); link a Drive file (name + folder from `GetDriveFileInfo`, refused when trashed); local + Drive suggestions with notes on what was not searched. |
-| `listApiNotes()` | 60 - 62 | `[{ id, title, folder, blocks }]` (block count only). |
-| `readClipboardImage()` | 65 - 73 | First image on the system clipboard (`navigator.clipboard.read`), readable errors. |
-| `TeXidianAPI` | 75 - 142 | Frozen object: `version`, `listNotes`, `getNote`, `blockTypes`, `createNewBlock`, `createBlockWithMembers`, `insertBlock(note, blockOrArray, at, { render })`, `addBlock(note, type, options, at)`, `rerender`, `imageInboxStatus`, `listInboxImages`, `addImageFromInbox(note, fileName, opts)`, `addImageFromClipboard(note, opts)`, `addImageFromDataUrl(note, dataUrl, opts)`; v2: `listBib()`, `getBibPdf(key)`, `linkPdf(key, driveFileId)`, `unlinkPdf(key)`, `findPdfCandidates(key)`, `openBibPdf(key, view?)` (view `'beside' | 'window' | 'tab' | 'download'` → in-app viewer); v3: `getReferences(note)`, `getReferenceSettings(note?)`, `setReferenceSettings(patch, note?)`, `editReference(note, key, text|null)`; v4: `calloutTypes()`, `setCalloutStyle(name, patch)`, `addCalloutType(name, from)`, `removeCalloutType(name)`, `getCalloutNumbering(note)`, `setCalloutNumbering(note, patch)`. |
+| `TEXIDIAN_API_VERSION` | 30 - 30 | `5` (v2: BibTeX ↔ PDF calls; v3: References; v4: callouts; v5: links into PDFs). |
+| `bibEntryByKey(key)` / `linkApiPdf(key, driveFileId)` / `findApiPdfCandidates(key)` | 33 - 59 | Library entry by key (case-insensitive); link a Drive file (name + folder from `GetDriveFileInfo`, refused when trashed); local + Drive suggestions with notes on what was not searched. |
+| `listApiNotes()` | 62 - 64 | `[{ id, title, folder, blocks }]` (block count only). |
+| `readClipboardImage()` | 67 - 75 | First image on the system clipboard (`navigator.clipboard.read`), readable errors. |
+| `TeXidianAPI` | 77 - 152 | Frozen object: `version`, `listNotes`, `getNote`, `blockTypes`, `createNewBlock`, `createBlockWithMembers`, `insertBlock(note, blockOrArray, at, { render })`, `addBlock(note, type, options, at)`, `rerender`, `imageInboxStatus`, `listInboxImages`, `addImageFromInbox(note, fileName, opts)`, `addImageFromClipboard(note, opts)`, `addImageFromDataUrl(note, dataUrl, opts)`; v2: `listBib()`, `getBibPdf(key)`, `linkPdf(key, driveFileId)`, `unlinkPdf(key)`, `findPdfCandidates(key)`, `openBibPdf(key, view?)` (view `'beside' | 'window' | 'tab' | 'download'` → in-app viewer); v3: `getReferences(note)`, `getReferenceSettings(note?)`, `setReferenceSettings(patch, note?)`, `editReference(note, key, text|null)`; v4: `calloutTypes()`, `setCalloutStyle(name, patch)`, `addCalloutType(name, from)`, `removeCalloutType(name)`, `getCalloutNumbering(note)`, `setCalloutNumbering(note, patch)`; v5: `listPdfLinks(key?)`, `pdfLinkMarkup(id, style?)`, `openPdfLink(linkOrId, view?)`. |
 
 Module side effect: `window.TeXidianAPI = TeXidianAPI` (imported for side effects by `Notes.js`).
 
@@ -1373,31 +1385,36 @@ Each BibTeX entry can point to its paper PDF. **Open order** (the main button's 
 | `ShowUploadDialog(entry, ctx)` | 344 - 392 | Choose a local PDF → paper folder or a sub-folder (picker) → upload as the scheme's name → link. |
 | `ShowFindPdfsDialog(ctx, { searchDrive })` | 399 - 460 | Suggestions (local + Drive after "Search Google Drive too"), nothing ticked by default, "Link ticked". |
 
-**08_PDF_Viewer.js** — injects `#pdf-viewer-styles`. Reading a paper inside TeXidian. Drive PDFs are downloaded with the Drive API (`ReadDriveFileBlob`, `drive.file`) and shown as a `blob:` URL in an `<iframe>` (the browser's own PDF viewer); local PDFs come from the local paper folder. **Beside the note:** a panel docked on the right below the header (`body.tix-pdf-docked` pads `#root`, so the note shrinks and stays usable; the floating toolbar re-centres), resizable by its left edge (width in `localStorage` `tixidian-pdf-panel-width`). **Floating window:** draggable by its header, resizable from the corner, like a `[[ ]]` preview. Header: swap dock/window, new tab, download, close (Esc closes the top viewer). If the PDF cannot be loaded (offline, signed out, missing, no local copy) the panel shows a short message and **Open in new tab** (Drive page / DOI / link) — never a blank panel. z-index 97 (above the page, below menus 150 and modals 200).
+**08_PDF_Viewer.js** — injects `#pdf-viewer-styles`. Reading a paper inside TeXidian. Drive PDFs: the copy stored in this browser (`N_PDF_Reader/03_Pdf_Cache.js`, IndexedDB) first — instant and offline — else downloaded with the Drive API (`ReadDriveFileBlob`, `drive.file`) and stored; when online, a stored copy is checked in the background against Drive's `modifiedTime` and replaced when Drive has a newer version (the PDF in Drive is never changed). Local PDFs come from the local paper folder. Shown in **TeXidian's own reader** (`N_PDF_Reader/05_Pdf_Reader.js` + the tools of `06_Pdf_Reader_Tools.js`: select → copy link / highlight, snip); **New tab** keeps the browser's own PDF viewer (blob URL). **Beside the note:** a panel docked on the right below the header (`body.tix-pdf-docked` pads `#root`, so the note shrinks and stays usable; the floating toolbar re-centres), resizable by its left edge (width in `localStorage` `tixidian-pdf-panel-width`). **Floating window:** draggable by its header, resizable from the corner, like a `[[ ]]` preview. Header: swap dock/window (keeps the page), new tab, download, close (Esc closes the top viewer, after the reader's own menus). `opts.target = { page, rects, annId }` (a link from a note) scrolls there and outlines the boxes; when the same paper is already open in that view, it only moves there (no reload). If the PDF cannot be loaded or read, the panel shows a short message and **Open in new tab** (Drive page / DOI / link) — never a blank panel. A closed panel frees its reader (`panel._pdfReader.destroy()`). z-index 97 (above the page, below menus 150 and modals 200).
 
 | Import Location | Functions Imported | used in Functions |
 | :--- | :--- | :--- |
-| `../02_Utils.js` | `escapeHtml` | `OpenPdfViewer()` |
+| `../02_Utils.js` | `escapeHtml` | `OpenPdfViewer()`, `showPdfFailure()` |
 | `../04_Icons.js` | `Icon` | header buttons, menu items |
 | `../03_Library.js` | `bibDisplayText` | `entryLabel()`, panel title |
-| `../H_Google_Drive/03_Drive_Files.js` | `ReadDriveFileBlob` | `LoadEntryPdf()` |
+| `../H_Google_Drive/03_Drive_Files.js` | `ReadDriveFileBlob`, `GetDriveFileInfo` | `LoadEntryPdf()`, `refreshStoredDrivePdf()` |
 | `./04_Drive_PDF_Link.js` | `DrivePdfViewUrl`, `KnownDrivePdfStatus` | `CanViewEntryPdf()`, `fallbackUrl()` |
 | `./03_Local_PDF_Folder.js` | `ResolveLocalPdf`, `ReadLocalPdfFile`, `PeekLocalPdf` | `CanViewEntryPdf()`, `LoadEntryPdf()` |
 | `./02_Paper_Folders.js` | `GetLocalPaperFolderHandle` | `LoadEntryPdf()` |
 | `./05_PDF_Open.js` | `IsDriveActive`, `OpenEntryPaper` | `CanViewEntryPdf()`, `LoadEntryPdf()`, tab fallback |
 | `./01_Paper_Name.js` | `PaperFileName` | download name |
+| `../N_PDF_Reader/03_Pdf_Cache.js` | `PdfCacheGet`, `PdfCachePut`, `PdfCacheHas` | `LoadEntryPdf()`, `refreshStoredDrivePdf()`, `CanViewEntryPdf()` |
+| `../N_PDF_Reader/05_Pdf_Reader.js` | `CreatePdfReader` | `OpenPdfViewer()` |
+| `../N_PDF_Reader/06_Pdf_Reader_Tools.js` | `AttachPdfReaderTools` | `OpenPdfViewer()` |
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `PDF_PANEL_WIDTH_KEY` / `pdfBlobCache` / styles | 24 - 57 | Remembered panel width; loaded PDFs by cite key (one download per session); the injected styles. |
-| `entryLabel(entry)` | 59 - 62 | "Surname Year" for the panel header. |
-| `CanViewEntryPdf(entry, { localFolderConnected })` | 65 - 69 | True when a PDF can be shown here: a Drive link (Drive active, not missing) or a local-folder file. |
-| `LoadEntryPdf(entry)` | 75 - 98 | `{ url, name, kind: 'drive' \| 'local' }` — Drive first, then the local folder; throws a readable error. |
-| `downloadUrl(url, name)` / `fallbackUrl(entry)` | 100 - 111 | Save the PDF as `PaperFileName(entry)`; Drive page / DOI / URL for "Open in new tab". |
-| `ClosePdfViewer(which)` | 113 - 118 | Close the docked panel, the window, or both. |
-| `makeWindowDraggable(panel)` / `makeDockResizable(panel)` | 120 - 154 | Drag the window by its header; drag the docked panel's edge (width saved). |
-| `OpenPdfViewer(entry, view)` | 160 - 226 | `view` = `'beside' \| 'window' \| 'tab' \| 'download'`. Tab/download open the blob in a tab opened inside the click (pop-up blockers), falling back to `OpenEntryPaper`. Returns the view used or `'fallback'`. |
-| `PdfViewMenuItems(entry)` / `closeLibraryIfOpen()` | 229 - 242 | The four menu items of the Library's **Open PDF ▾** (choosing one closes the Library). |
+| `PDF_PANEL_WIDTH_KEY` / `pdfBlobCache` / styles | 32 - 65 | Remembered panel width; loaded PDFs by cite key (`{ url, name, kind, blob }`, one load per session); the injected styles. |
+| `entryLabel(entry)` | 67 - 70 | "Surname Year" for the panel header. |
+| `CanViewEntryPdf(entry, { localFolderConnected })` | 73 - 78 | True when a PDF can be shown here: a Drive link (Drive active, not missing), a stored copy of the Drive PDF (offline too), or a local-folder file. |
+| `LoadEntryPdf(entry)` | 85 - 124 | `{ url, name, kind: 'drive' \| 'local', blob }` — stored Drive copy, then Drive download (stored afterwards, with its `modifiedTime`), then the local folder; throws a readable error. |
+| `refreshStoredDrivePdf(entry, storedModified)` | 127 - 137 | Background: Drive's `modifiedTime` differs → download again and replace the stored copy (next open shows it). Offline / signed out: keeps the stored copy. |
+| `downloadUrl(url, name)` / `fallbackUrl(entry)` | 139 - 150 | Save the PDF as `PaperFileName(entry)`; Drive page / DOI / URL for "Open in new tab". |
+| `removePdfPanel(panel)` / `ClosePdfViewer(which)` | 153 - 166 | Remove a panel and free its reader; close the docked panel, the window, or both. |
+| `makeWindowDraggable(panel)` / `makeDockResizable(panel)` | 168 - 202 | Drag the window by its header; drag the docked panel's edge (width saved). |
+| `OpenPdfViewer(entry, view, { target })` | 209 - 294 | `view` = `'beside' \| 'window' \| 'tab' \| 'download'`. Tab/download open the blob in a tab opened inside the click (pop-up blockers), falling back to `OpenEntryPaper`. Beside/window: reader + tools, then `reader.goTo(target)`. Returns the view used or `'fallback'`. |
+| `showPdfFailure(panel, body, entry, err)` | 296 - 303 | The short message + **Open in new tab** (also when PDF.js cannot read the file). |
+| `PdfViewMenuItems(entry)` / `closeLibraryIfOpen()` | 306 - 319 | The four menu items of the Library's **Open PDF ▾** (choosing one closes the Library). |
 
 ## K_References
 
@@ -1614,6 +1631,113 @@ Callouts (block `type: 'block'`, legacy `'theorem'`; fields `env`, `title`, `con
 | `BuildThreeTutorialBlocks()` | 512 - 527 | Intro, then heading + text + 3D view block per lesson, then the cheat sheet. |
 | `FindThreeTutorialNote()` | 529 - 531 | By slug or title. |
 | `OpenThreeTutorialNote()` | 534 - 560 | Opens it; adds it first (folder "Tutorials", unsaved until Save) when missing. Afterwards it is an ordinary note. |
+
+## N_PDF_Reader
+
+**Links into papers, highlights and snips** (like Obsidian's PDF++). TeXidian reads PDFs with its own reader built on **PDF.js 4.10.38** (Mozilla, Apache 2.0), stored inside the app (`01_PdfJs_Source.js`) and started only when a PDF is opened, so it works offline, from `file://`, `localhost` and the one-file `TeXidian.html`. Used by both the docked panel and the floating window of `J_Paper_PDFs/08_PDF_Viewer.js`; "New tab" keeps the browser's viewer.
+
+* **Link to lines:** select text → small bar → **Copy link** (or ▾ to pick the look: `"Quote" — Smith 2021, p. 5`, `Smith 2021, p. 5`, `"Quote"`; the pick becomes the default) or a colour dot (yellow / green / blue / red — copies the link and keeps a coloured highlight). Paste into a note: `\href{pdf:<bibkey>#<annId>}{text}` — works as plain text (no `$…$`). Clicking it opens the paper (floating window by default, or the side panel — ⋯ menu) at that page with the lines outlined until the next click in the PDF.
+* **Snip:** **Snip** button → drag a box on a page → **Insert into note** (image block after the block last clicked in the open note, else at the end) or **Copy** (block clipboard; Ctrl+V in a note). The picture is drawn from the PDF at ~1600 px wide (WebP/PNG) into the asset store; the block has `pdfLink: { id }` and caption "Smith 2021, p. 5". Clicking the caption, the image (reading mode) or the corner **Open in PDF** button opens the paper at the outlined area.
+* **Click a coloured highlight:** Copy link (any look), another colour, remove the colour (links keep working).
+* **Data** (saved in the notes data, never in the PDF): `vaultMeta.pdfAnnotations = [{ id, key, kind: 'text'|'area', page, rects: [{ p, x, y, w, h }] (page fractions 0–1, top-left), text, color, created }]`, `vaultMeta.pdfLinkSettings = { style, openIn }`. Each counts as an unsaved change (`00_State.js libraryFingerprints`). A link stores the BibTeX key, so renaming / moving / re-linking the PDF never breaks it; a removed annotation opens the paper at page 1 with a message.
+* **Speed:** worker thread; only pages near the view are drawn (others freed beyond 6 pages); canvas ≤ 16 M pixels, pixel ratio ≤ 2; zoom re-draws after 160 ms; the first page of the 40-page test PDF shows in about 0.2–0.7 s.
+
+**01_PdfJs_Source.js** — GENERATED; do not edit by hand (steps in its header). `PDFJS_VERSION` / `PDFJS_MAIN_SOURCE` (`build/pdf.min.mjs`) / `PDFJS_WORKER_SOURCE` (`build/pdf.worker.min.mjs` with its last line `export{X as WorkerMessageHandler};` turned into `globalThis.pdfjsWorker={WorkerMessageHandler:X};`, so it runs as a classic worker). One JSON string per line with every `<` written as `<`.
+
+**02_PdfJs_Loader.js**
+
+| Import Location | Functions Imported | used in Functions |
+| :--- | :--- | :--- |
+| `./01_PdfJs_Source.js` | `PDFJS_MAIN_SOURCE`, `PDFJS_WORKER_SOURCE` | `LoadPdfJs()` |
+
+| Functions | Line Range | Description |
+| :--- | :--- | :--- |
+| `pdfjsLibPromise` / `pdfjsBlobUrl(source)` | 12 - 16 | One load per page; text → `blob:` URL. |
+| `startPdfWorker(url)` | 19 - 36 | Classic `Worker` from the Blob URL; resolves with it after its first message ("ready"), or `null` on error / 15 s. (File:// pages refuse module workers from blob URLs.) |
+| `loadPdfWorkerOnPage(url)` | 39 - 48 | No worker: the worker code as a `<script>` on the page (sets `globalThis.pdfjsWorker`; PDF.js then reads on the page, slower). |
+| `LoadPdfJs()` | 51 - 66 | `import()` of the library + start of the worker in parallel; `GlobalWorkerOptions.workerPort` = the worker. A failed load can be retried. |
+| `OpenPdfDocument(bytes)` | 72 - 77 | `getDocument({ data: copy, isEvalSupported: false, useSystemFonts: true })`. |
+
+**03_Pdf_Cache.js** — IndexedDB `tixidian-pdf-cache`, store `pdfs` (key `driveId`): `{ driveId, data: Blob, name, modifiedTime, size, savedAt, usedAt }`. Not in `Diary.json` / the HTML file.
+
+| Functions | Line Range | Description |
+| :--- | :--- | :--- |
+| `PDF_CACHE_LIMIT_BYTES` / db names / `pdfCacheKnown` | 10 - 15 | 500 MB; in-memory index (no bytes). |
+| `pdfCacheDb()` / `pdfCacheTx(mode, fn)` / `pdfCacheReq(req)` | 17 - 47 | Open the database once; transaction / request helpers. |
+| `LoadPdfCacheIndex()` | 50 - 63 | Reads the list of stored copies once (run at module load). |
+| `PdfCacheHas(driveId)` | 67 - 69 | Sync check (used by `CanViewEntryPdf`). |
+| `PdfCacheGet(driveId)` | 72 - 86 | `{ blob, name, modifiedTime, size }` or `null`; marks the copy as just used. |
+| `PdfCachePut(driveId, blob, { name, modifiedTime })` / `prunePdfCache()` | 89 - 116 | Store / replace, then drop the least recently used copies above the limit. A refused write is ignored (the PDF still opens). |
+| `ClearPdfCache()` / `GetPdfCacheStats()` | 119 - 130 | "Clear stored PDFs"; `{ count, bytes, limit }`. |
+
+**04_Pdf_Annotations.js**
+
+| Import Location | Functions Imported | used in Functions |
+| :--- | :--- | :--- |
+| `../00_State.js` | `NotesState`, `SaveNotesState` | every change |
+| `../03_Library.js` | `FindLibraryEntryByKey`, `bibDisplayText` | `PdfEntryShortLabel()` |
+
+| Functions | Line Range | Description |
+| :--- | :--- | :--- |
+| `PDF_HIGHLIGHT_COLORS` / `PDF_LINK_STYLES` / `PDF_LINK_SCHEME` / `PDF_QUOTE_MAX` | 17 - 29 | 4 colours (`fill` for the PDF, `solid` for the dots); the 3 link looks; `'pdf:'`; quotes cut at 140 characters. |
+| `pdfMeta()` / `GetPdfAnnotations()` / `GetPdfAnnotation(id)` / `PdfAnnotationsForKey(key)` | 31 - 51 | The live list in `vaultMeta`; by id; one paper's (key in any letter case). |
+| `pdfCleanRects(rects)` / `AddPdfAnnotation({ key, kind, rects, text, color })` | 53 - 77 | Boxes rounded to 4 decimals and clamped to 0–1; a new `pa_…` annotation (saved). |
+| `SetPdfAnnotationColor(id, color)` / `RemovePdfAnnotation(id)` | 80 - 96 | Colour or `null`; remove. |
+| `GetPdfLinkSettings()` / `SetPdfLinkSettings(patch)` | 98 - 114 | `{ style: 'quote-cite' \| 'cite' \| 'quote', openIn: 'window' \| 'beside' }`. |
+| `PdfEntryShortLabel(entryOrKey)` / `PdfAnnotationCitation(ann)` | 117 - 131 | "Smith 2021"; "Smith 2021, p. 5" / "pp. 5–6". |
+| `pdfLinkSafe(text)` / `pdfShortQuote(text)` / `PdfLinkMarkup(ann, style)` | 134 - 155 | Text safe inside `\href{…}{…}` (no braces, `\` → `/`, `$` → `S`); the pasted `\href{pdf:key#id}{display}` with curly quotes. |
+| `ParsePdfLinkUrl(url)` | 158 - 161 | `{ key, id }` from `pdf:key#id`. |
+
+**05_Pdf_Reader.js** — injects `#pdf-reader-styles` (`.pr-*` classes, the PDF.js text-layer CSS).
+
+| Import Location | Functions Imported | used in Functions |
+| :--- | :--- | :--- |
+| `./02_PdfJs_Loader.js` | `LoadPdfJs`, `OpenPdfDocument` | `CreatePdfReader()` |
+| `./04_Pdf_Annotations.js` | `PdfAnnotationsForKey`, `PDF_HIGHLIGHT_COLORS` | `drawHighlights()` |
+| `../04_Icons.js` | `Icon` | toolbar |
+
+| Functions | Line Range | Description |
+| :--- | :--- | :--- |
+| `PR_CSS_UNITS` / `PR_ZOOM_STEPS` / `PR_RENDER_MARGIN` / `PR_KEEP_PAGES` / `PR_MAX_CANVAS_PIXELS` | 18 - 22 | 96/72; zoom steps; draw pages within 900 px of the view; free pages more than 6 away; 16 M pixels per canvas. |
+| `ensurePdfReaderStyles()` / `prSetPageSize(p, scale)` | 24 - 83 | Styles; page box size + the text-layer CSS variables. |
+| `CreatePdfReader(host, { entry, bytes, onReady, onError })` | 90 - 554 | Returns the reader at once: `{ el, entry, doc, lib, scale, pages, scrollEl, pagesEl, barTools, ready, onPageRendered, pageAt, currentPage, goTo, setScale, refreshHighlights, clearTarget, renderRegion, destroy }`. Toolbar: previous / page number / next, zoom − (fit) +, Find (Enter / Shift+Enter), tool slot. Inside: `currentPage` / `fitScale` / `updateZoomLabel` (160 - 179); `renderPage` (canvas + text layer, cancellable, `'ok' \| 'stale' \| 'error'`), `freePage`, `pumpQueue` (nearest visible page first, one at a time), `onIntersect` (182 - 270); `drawHighlights` / `refreshHighlights` (coloured boxes + the outlined link target, 273 - 304); `setScale` / `zoomStep` (keeps the reading position; Ctrl+wheel) / `goTo({ page, rects, annId })` (first box at 30 % from the top) (307 - 358); find: `pageText` / `runFind` / `markFindHits` (361 - 438); `renderRegion(n, frac, width)` → data URL of a page area (snips, 446 - 466); `destroy()` (468 - 475); events (477 - 516); open (`ready`, 518 - 552): page sizes from page 1 (others fixed when drawn), observers. |
+
+**06_Pdf_Reader_Tools.js** — injects `#pdf-tools-styles` (`.pr-float` bars, `.pr-menu`, snip layer).
+
+| Import Location | Functions Imported | used in Functions |
+| :--- | :--- | :--- |
+| `../04_Icons.js` | `Icon` | bars and menus |
+| `../00_State.js` | `NotesState` | `insertSnipIntoNote()`, `copySnip()` |
+| `../Writing_Engine/Asset_Store.js` | `PutAsset` | `makeSnipBlock()` |
+| `../Writing_Engine/Block_Engine.js` | `createNewBlock` | `makeSnipBlock()` |
+| `../G_Automation/02_Image_Insert.js` | `InsertApiBlocks` | `insertSnipIntoNote()` |
+| `../E_Note_Ops/07_Block_Clipboard.js` | `SetBlockClipboard`, `WriteSystemClipboardText` | `copySnip()`, `pdfCopyText()` |
+| `./04_Pdf_Annotations.js` | `AddPdfAnnotation`, `SetPdfAnnotationColor`, `PdfAnnotationsForKey`, `PdfLinkMarkup`, `PdfAnnotationCitation`, `GetPdfLinkSettings`, `SetPdfLinkSettings`, `PDF_HIGHLIGHT_COLORS`, `PDF_LINK_STYLES` | all tools |
+| `./03_Pdf_Cache.js` | `ClearPdfCache`, `GetPdfCacheStats` | `openSettingsMenu()` |
+
+| Functions | Line Range | Description |
+| :--- | :--- | :--- |
+| `pdfLastBlock` + document listeners | 26 - 35 | The block last clicked / focused in the open note (where a snip goes). |
+| `CurrentNoteIdFromHash()` | 38 - 41 | The open note's id from `#Notes?id=…` ('' on the card view). |
+| `ensurePdfToolStyles()` / `pdfToast()` / `pdfCopyText()` | 43 - 80 | Styles; toasts (`window.ShowStructureToast`); clipboard write. |
+| `pdfSelectionRects(reader, range)` | 83 - 121 | The selected text's boxes per page, in page fractions, merged into one box per line. |
+| `insertSnipIntoNote(block)` | 124 - 137 | `InsertApiBlocks` after the last-clicked block (or at the end), then scrolls to it. |
+| `AttachPdfReaderTools(reader, { entry })` | 140 - 459 | Snip + ⋯ buttons in `reader.barTools`; `copyLink` / `styleMenu` (176 - 199); `showSelectionBar` — one annotation per selection, made on the first action; the selection is cleared after copying (205 - 238); `highlightAt` / `showHighlightBar` (241 - 299); mouse handling: mouseup with a selection → selection bar, without → highlight bar; `setSnip` (drag a box within one page; Esc cancels), `makeSnipBlock` (`renderRegion` → `PutAsset` → area annotation → image block with `pdfLink`), `showSnipBar` (Insert into note / Copy / Cancel), `copySnip` (302 - 409); `openSettingsMenu` — link look, where links open, this paper's count, stored Drive PDFs + **Clear stored PDFs** (412 - 442); Esc closes bars / menus / snip before the viewer. Returns `{ setSnip, closeFloat }`. |
+
+**07_Pdf_Links.js** — injects `#pdf-link-styles` (`.live-pdflink`, `.pdf-linked-caption`, `.pdf-open-btn`; hidden / plain in print). Sets `window.TeXidianOpenPdfLink` and `window.TeXidianDecoratePdfImage` (globals, so the editor files need no import — avoids an import loop).
+
+| Import Location | Functions Imported | used in Functions |
+| :--- | :--- | :--- |
+| `../04_Icons.js` | `Icon` | `DecoratePdfImage()` |
+| `../03_Library.js` | `FindLibraryEntryByKey` | `OpenPdfLink()` |
+| `../J_Paper_PDFs/08_PDF_Viewer.js` | `OpenPdfViewer` | `OpenPdfLink()` |
+| `./04_Pdf_Annotations.js` | `GetPdfAnnotation`, `GetPdfLinkSettings`, `ParsePdfLinkUrl`, `PdfAnnotationCitation` | both |
+
+| Functions | Line Range | Description |
+| :--- | :--- | :--- |
+| `pdfLinkToast(message)` | 17 - 19 | Warning toast. |
+| `OpenPdfLink(urlOrRef, { view })` | 22 - 35 | `pdf:key#id` or `{ key, id }` → `OpenPdfViewer(entry, view \|\| setting, { target })`. Paper missing from the Library: message; annotation removed: message + page 1. |
+| `DecoratePdfImage(figureEl, block, options)` | 38 - 67 | Caption → link, image clickable unless `options.isEditMode`, corner **Open in PDF** button (shown on hover; always on touch screens). |
 
 ## A_Notes_Card_View
 **01_Navbar.js**
@@ -2012,7 +2136,7 @@ Inside `RenderLaTeXEditor`: `insertBlock(type, level, targetIndex)` (the "Add Bl
 | :--- | :--- | :--- |
 | `processAndCompressImage(fileOrDataUrl)` | 17 - 66 | Downsamples and compresses raster images (PNG/JPG) using an off-screen canvas, keeping vector SVGs intact. |
 | `compressRasterDataUrl(dataUrl, maxDim, quality)` | 68 - 108 | Images over 1600 px or ~320 KB are redrawn on a canvas (max 1600 px) and encoded as WebP when the browser can (keeps transparency), else JPEG; PNG sources also try lossless PNG; the smallest result wins. |
-| `renderImageBlock(block, isEditing = false, onUpdate = null, options = {})` | 110 - 1093 | New images (single or grid cell) go through `PutAsset`, so the block stores `asset:<hash>`; every `<img>` resolves its ref with `ResolveAssetUrl` (cached object URL). Renders image figure block supporting file upload, clipboard paste, URL linking, Canva-style draggable edge handle on image preview to resize width percentage in real-time (double-click reset), a Grid Collage mode (`block.grid`: N×M cells; rectangular multi-select merge — click cells or use the Multi-select toggle (Shift/Ctrl+click adds to selection), Merge validates the selection spans a full rectangle via `validateRectangularSelection` and folds it into one cell carrying the first source image + caption + fit, Unmerge restores merged regions cell-by-cell; per-column/row `1:2:1` ratio inputs with a "Reset Ratios" button; cover/contain cell fit; per-cell `fitPercent` image scaling (10-100%, edited via the shared Fit input when cells are selected); per-cell subcaption inputs matching cell width with global figure caption intact below; per-cell upload/paste/drop/clear targeting the first selected cell; persisted via `block.gridOn`), surrounding border toggle, scientific captioning (block caption + grid cell subcaptions support $inline math$), and figure numbering. Grid-only blocks (no single url) render their collage in view mode. All mutations persist through the shared `commitFields()` helper. |
+| `renderImageBlock(block, isEditing = false, onUpdate = null, options = {})` | 110 - 1097 | New images (single or grid cell) go through `PutAsset`, so the block stores `asset:<hash>`; every `<img>` resolves its ref with `ResolveAssetUrl` (cached object URL). Renders image figure block supporting file upload, clipboard paste, URL linking, Canva-style draggable edge handle on image preview to resize width percentage in real-time (double-click reset), a Grid Collage mode (`block.grid`: N×M cells; rectangular multi-select merge — click cells or use the Multi-select toggle (Shift/Ctrl+click adds to selection), Merge validates the selection spans a full rectangle via `validateRectangularSelection` and folds it into one cell carrying the first source image + caption + fit, Unmerge restores merged regions cell-by-cell; per-column/row `1:2:1` ratio inputs with a "Reset Ratios" button; cover/contain cell fit; per-cell `fitPercent` image scaling (10-100%, edited via the shared Fit input when cells are selected); per-cell subcaption inputs matching cell width with global figure caption intact below; per-cell upload/paste/drop/clear targeting the first selected cell; persisted via `block.gridOn`), surrounding border toggle, scientific captioning (block caption + grid cell subcaptions support $inline math$), and figure numbering. Grid-only blocks (no single url) render their collage in view mode. A snip from a PDF (`block.pdfLink = { id }`) gets, in view mode, a clickable caption, a corner **Open in PDF** button and (reading mode, `options.isEditMode` false) a clickable image, via `window.TeXidianDecoratePdfImage` (`N_PDF_Reader/07_Pdf_Links.js`). All mutations persist through the shared `commitFields()` helper. |
 
 **Multi_Column_Block.js** *(reference-model orientation container)*
 
@@ -2200,18 +2324,18 @@ Inside `RenderLaTeXEditor`: `insertBlock(type, level, targetIndex)` (the "Add Bl
 | `getSpacingValue(key)` / `getSpacingLabel(key)` | 29 - 37 | Line-spacing option accessors over `LINE_SPACING_OPTIONS` (CSS line-height multiplier / human-readable label). |
 | `getNumberForLineAtIndent(lineEl, targetIndent)` | 39 - 62 | Finds the previous numbered list item at the same indentation level to determine the next sequence number. |
 | `serializeElement(rootEl)` | 64 - 189 | Serializes rendered DOM line elements, inline widgets, and selection fragments back into a clean plain text/markdown string while accurately ignoring solitary/trailing BR placeholders and distinguishing inline text from block-level lines. |
-| `parseTextToFragment(text, options)` | 191 - 195 | Parses text into a DocumentFragment containing styled line elements, inline widgets (including LaTeX \textbf{bold}, \underline, \textcolor, \fig citations), and HTML formatting tags (<u>, <b>, <i>, <mark>, <code>). |
-| `renderSingleLineToDom(rawLine, options)` | 288 - 387 | Parses and renders a single line of text with styled headings (# with subtle dimmed marker), solid 1px dividers (---), bullet icons (HTML/Unicode •○■▸–➔✦◆ or standard markers), tasks, leading space data-indent extraction, inline math, HTML tags, and live widgets into a DOM <div>. |
-| `getContainingLine(node, rootEl, offset)` | 392 - 415 | Locates the containing top-level line element within rootEl for any DOM node or selection point, with root fallback and loose text node healing. |
-| `getLineRawText(node)` | 420 - 444 | Extracts raw markdown text from any DOM subtree or line element preserving data-raw tokens. |
-| `setCaretAtOffsetInLine(lineEl, targetCharOffset)` | 449 - 518 | Accurately positions the selection caret at a specific character offset within a rendered line element. |
-| `getLineCaretSplit(lineEl, anchorNode, anchorOffset)` | 523 - 592 | Splits a line's raw markdown text into beforeCaret and afterCaret strings at the anchor point. |
-| `serializeSelection(range, rootEl)` | 598 - 629 | Extracts clean, pure markdown from any selection range across single or multiple lines, eliminating KaTeX DOM/MathML leakage. |
-| `deleteSelectionAndHeal(range, rootEl, editModeOptions, triggerUpdate)` | 635 - 675 | Deletes a selection range cleanly across single or multiple lines, merging line boundaries and re-rendering to heal formatting. |
-| `childRawLength(node)` | 679 - 684 | Sums the raw text length of a DOM node's children (helper for caret offset mapping). |
-| `getRawCaretOffsetInSurface(surface, node, offset)` | 692 - 709 | Computes the raw-text caret offset inside a live/view surface for a DOM caret point — descends container wrappers, resolves live lines via `getLineCaretSplit`, snaps block-level raw elements to their raw end. |
-| `getRawOffsetFromPoint(x, y)` | 715 - 732 | Resolves a viewport point to the raw-text caret offset of the live/view surface under it (`caretRangeFromPoint`/`caretPositionFromPoint`); returns null when no caret/surface. |
-| `placeCaretAtRawOffset(surface, rawOffset, viewportY = null)` | 739 - 775 | Inverse mapping: places the editable caret at a raw offset (focusing with `preventScroll`) and scrolls the caret line to the original click's viewport Y so editing continues exactly where clicked. |
+| `parseTextToFragment(text, options)` | 191 - 287 | Parses text into a DocumentFragment containing styled line elements, inline widgets (including LaTeX \textbf{bold}, \underline, \textcolor, \fig citations), and HTML formatting tags (<u>, <b>, <i>, <mark>, <code>). A `\href{pdf:…}{…}` outside math becomes a working link into a paper (`href` widget); other `\href` outside math stay inert `littex`. |
+| `renderSingleLineToDom(rawLine, options)` | 290 - 389 | Parses and renders a single line of text with styled headings (# with subtle dimmed marker), solid 1px dividers (---), bullet icons (HTML/Unicode •○■▸–➔✦◆ or standard markers), tasks, leading space data-indent extraction, inline math, HTML tags, and live widgets into a DOM <div>. |
+| `getContainingLine(node, rootEl, offset)` | 394 - 417 | Locates the containing top-level line element within rootEl for any DOM node or selection point, with root fallback and loose text node healing. |
+| `getLineRawText(node)` | 422 - 446 | Extracts raw markdown text from any DOM subtree or line element preserving data-raw tokens. |
+| `setCaretAtOffsetInLine(lineEl, targetCharOffset)` | 451 - 520 | Accurately positions the selection caret at a specific character offset within a rendered line element. |
+| `getLineCaretSplit(lineEl, anchorNode, anchorOffset)` | 525 - 594 | Splits a line's raw markdown text into beforeCaret and afterCaret strings at the anchor point. |
+| `serializeSelection(range, rootEl)` | 600 - 631 | Extracts clean, pure markdown from any selection range across single or multiple lines, eliminating KaTeX DOM/MathML leakage. |
+| `deleteSelectionAndHeal(range, rootEl, editModeOptions, triggerUpdate)` | 637 - 677 | Deletes a selection range cleanly across single or multiple lines, merging line boundaries and re-rendering to heal formatting. |
+| `childRawLength(node)` | 681 - 686 | Sums the raw text length of a DOM node's children (helper for caret offset mapping). |
+| `getRawCaretOffsetInSurface(surface, node, offset)` | 694 - 711 | Computes the raw-text caret offset inside a live/view surface for a DOM caret point — descends container wrappers, resolves live lines via `getLineCaretSplit`, snaps block-level raw elements to their raw end. |
+| `getRawOffsetFromPoint(x, y)` | 717 - 734 | Resolves a viewport point to the raw-text caret offset of the live/view surface under it (`caretRangeFromPoint`/`caretPositionFromPoint`); returns null when no caret/surface. |
+| `placeCaretAtRawOffset(surface, rawOffset, viewportY = null)` | 741 - 777 | Inverse mapping: places the editable caret at a raw offset (focusing with `preventScroll`) and scrolls the caret line to the original click's viewport Y so editing continues exactly where clicked. |
 
 **Text_Widgets.js**
 
@@ -2225,7 +2349,7 @@ Inside `RenderLaTeXEditor`: `insertBlock(type, level, targetIndex)` (the "Add Bl
 | :--- | :--- | :--- |
 | *(module side effect)* | 10 - 157 | Injects the shared `#note-code-style` stylesheet once: inline code, widget vertical centering, and the **task checkbox** rules — the `.live-checkbox` wrapper is exactly one text line tall (`1lh`) with a `0.5em` right margin so the box is centred on the first line of the task text identically in edit (block line) and reading (flex row) mode; the box itself is a themed custom checkbox (`appearance: none`, `--card` fill, `--text-dim` border, `--accent` fill + white CSS tick when checked, `--accent-glow` focus ring), so it follows light/dark through the theme variables. |
 | `renderBulletIcon(prefix)` | 159 - 169 | Compiles and renders bullet icon markup for unordered, ordered, or custom LaTeX list markers. |
-| `createLiveWidget(type, raw, contentHtml, options)` | 171 - 252 | A `cite` token (a `\cite{}` typed or stored outside math) becomes a math widget with raw `$\cite{…}$` — the next save stores it wrapped and it shows as a badge (before: an inert literal). Creates live interactive inline DOM widgets with seamless text selection (select-text) for math ($...$), formatting (**bold**, *italic*, <u>underline</u>), code (`code`), or inert literal tokens (`littex`). `wikilink` (`[[Note]]` / `[[Note^blockRef]]`) renders a purple chip with a ¶index badge — click opens the draggable reading-mode popup (`window.openWikiNotePopup`, registered by `Wiki_Link_Popup.js`), Ctrl/Cmd+Click or middle-click opens the note in a new browser tab synchronously (keeps the user gesture so the popup blocker allows it), Alt+Click expands to raw. \fig, \eq, \cite, \href, \url function ONLY inside $...$ math (rendered by renderKatex preprocessing as real links/badges with data attrs for the delegated navigation/preview handlers); bare occurrences render as dim literal `littex` tokens. In edit mode a click on a widget expands it to raw text, except a click on the task checkbox input itself, which only toggles it (its `change` listener updates `data-raw` and calls `onUpdate`). |
+| `createLiveWidget(type, raw, contentHtml, options)` | 171 - 388 | A `cite` token (a `\cite{}` typed or stored outside math) becomes a math widget with raw `$\cite{…}$` — the next save stores it wrapped and it shows as a badge (before: an inert literal). Creates live interactive inline DOM widgets with seamless text selection (select-text) for math ($...$), formatting (**bold**, *italic*, <u>underline</u>), code (`code`), or inert literal tokens (`littex`). `wikilink` (`[[Note]]` / `[[Note^blockRef]]`) renders a purple chip with a ¶index badge — click opens the draggable reading-mode popup (`window.openWikiNotePopup`, registered by `Wiki_Link_Popup.js`), Ctrl/Cmd+Click or middle-click opens the note in a new browser tab synchronously (keeps the user gesture so the popup blocker allows it), Alt+Click expands to raw. \fig, \eq, \cite, \href, \url function ONLY inside $...$ math (rendered by renderKatex preprocessing as real links/badges with data attrs for the delegated navigation/preview handlers); bare occurrences render as dim literal `littex` tokens — except `\href{pdf:key#id}{text}`, a link into a paper: a `.live-pdflink` (file icon, dotted underline) whose click calls `window.TeXidianOpenPdfLink(url)` (`N_PDF_Reader/07_Pdf_Links.js`); Alt+Click in edit mode expands it to raw. In edit mode a click on a widget expands it to raw text, except a click on the task checkbox input itself, which only toggles it (its `change` listener updates `data-raw` and calls `onUpdate`). |
 
 **Cite_Autocomplete.js**
 

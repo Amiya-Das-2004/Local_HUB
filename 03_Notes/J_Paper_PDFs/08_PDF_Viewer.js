@@ -3,7 +3,11 @@
  * Read a reference's PDF inside TeXidian, next to the note.
  *   - Source: the linked Drive PDF (downloaded with the Drive sign-in — works where Google's own
  *     preview page is blocked, e.g. Brave) when Drive is active, else the local PDF folder.
- *     Shown in the browser's own PDF viewer through a temporary blob: URL.
+ *     A Drive PDF is kept in this browser's storage (N_PDF_Reader/03_Pdf_Cache.js) after the first
+ *     download, so it opens offline; a newer Drive version replaces it (checked in the background).
+ *   - Shown in TeXidian's own reader (N_PDF_Reader/05 + 06: select → copy link, highlight, snip);
+ *     "New tab" keeps the browser's PDF viewer. opts.target = { page, rects, annId } scrolls to a
+ *     linked spot and outlines it (N_PDF_Reader/07_Pdf_Links.js).
  *   - Views: "beside" (docked side panel, resizable, the note shrinks and stays editable),
  *     "window" (floating, draggable, resizable — like the [[note]] reader), "tab" (new tab),
  *     "download". Every viewer has New tab / Download / Close.
@@ -20,9 +24,13 @@ import { ResolveLocalPdf, ReadLocalPdfFile, PeekLocalPdf } from './03_Local_PDF_
 import { GetLocalPaperFolderHandle } from './02_Paper_Folders.js';
 import { IsDriveActive, OpenEntryPaper } from './05_PDF_Open.js';
 import { PaperFileName } from './01_Paper_Name.js';
+import { GetDriveFileInfo } from '../H_Google_Drive/03_Drive_Files.js';
+import { PdfCacheGet, PdfCachePut, PdfCacheHas } from '../N_PDF_Reader/03_Pdf_Cache.js';
+import { CreatePdfReader } from '../N_PDF_Reader/05_Pdf_Reader.js';
+import { AttachPdfReaderTools } from '../N_PDF_Reader/06_Pdf_Reader_Tools.js';
 
 const PDF_PANEL_WIDTH_KEY = 'tixidian-pdf-panel-width';
-const pdfBlobCache = new Map(); // entry key → { url, name, kind, at }
+const pdfBlobCache = new Map(); // entry key → { url, name, kind, blob }
 
 if (typeof document !== 'undefined' && !document.getElementById('pdf-viewer-styles')) {
   const style = document.createElement('style');
@@ -51,7 +59,7 @@ if (typeof document !== 'undefined' && !document.getElementById('pdf-viewer-styl
     .pv-msg .pv-wide { width: auto; padding: 0 12px; gap: 6px; color: var(--text, #e8eaf2); font: inherit; font-size: 12.5px; font-weight: 600; height: 32px; }
     .pv-resize { position: absolute; left: -4px; top: 0; bottom: 0; width: 8px; cursor: col-resize; z-index: 2; }
     .pv-resize:hover, .pv-resize.is-active { background: var(--accent, #8b6dff); opacity: .35; }
-    .pv-panel.is-dragging iframe { pointer-events: none; }
+    .pv-panel.is-dragging iframe, .pv-panel.is-dragging .pr-root { pointer-events: none; }
   `;
   document.head.appendChild(style);
 }
@@ -65,22 +73,42 @@ function entryLabel(entry) {
 export function CanViewEntryPdf(entry, { localFolderConnected = false } = {}) {
   if (!entry) return false;
   if (entry.pdf && entry.pdf.driveId && IsDriveActive() && KnownDrivePdfStatus(entry) !== 'missing') return true;
+  if (entry.pdf && entry.pdf.driveId && PdfCacheHas(entry.pdf.driveId)) return true; // stored copy, works offline
   return Boolean(localFolderConnected && (PeekLocalPdf(entry) || (entry.localPdf && entry.localPdf.path)));
 }
 
 /**
  * The PDF as a blob: URL. Drive first (when active), then the local folder.
- * @returns {Promise<{ url, name, kind: 'drive'|'local' }>} — throws a readable error
+ * Drive PDFs: the copy stored in this browser first (instant, offline), else downloaded and stored.
+ * @returns {Promise<{ url, name, kind: 'drive'|'local', blob }>} — throws a readable error
  */
 export async function LoadEntryPdf(entry) {
   const cached = pdfBlobCache.get(entry.key);
   if (cached) return cached;
   let driveError = null;
-  if (entry.pdf && entry.pdf.driveId && IsDriveActive()) {
+  const driveId = entry.pdf && entry.pdf.driveId;
+  const keep = (blob, name, kind) => {
+    const pdfBlob = blob.type === 'application/pdf' ? blob : new Blob([blob], { type: 'application/pdf' });
+    const out = { url: URL.createObjectURL(pdfBlob), name, kind, blob: pdfBlob };
+    pdfBlobCache.set(entry.key, out);
+    return out;
+  };
+  if (driveId) {
+    const stored = await PdfCacheGet(driveId);
+    if (stored) {
+      if (IsDriveActive() && navigator.onLine !== false) refreshStoredDrivePdf(entry, stored.modifiedTime);
+      return keep(stored.blob, entry.pdf.name || stored.name || PaperFileName(entry), 'drive');
+    }
+  }
+  if (driveId && IsDriveActive()) {
     try {
-      const blob = await ReadDriveFileBlob(entry.pdf.driveId, { interactive: true });
-      const out = { url: URL.createObjectURL(new Blob([blob], { type: 'application/pdf' })), name: entry.pdf.name || PaperFileName(entry), kind: 'drive' };
-      pdfBlobCache.set(entry.key, out);
+      const [blob, info] = await Promise.all([
+        ReadDriveFileBlob(driveId, { interactive: true }),
+        GetDriveFileInfo(driveId, { interactive: false }).catch(() => null)
+      ]);
+      const name = entry.pdf.name || PaperFileName(entry);
+      const out = keep(blob, name, 'drive');
+      PdfCachePut(driveId, out.blob, { name, modifiedTime: (info && info.modifiedTime) || '' });
       return out;
     } catch (e) { driveError = e; }
   }
@@ -88,13 +116,24 @@ export async function LoadEntryPdf(entry) {
     const hit = await ResolveLocalPdf(entry, { request: true }).catch(() => null);
     if (hit) {
       const file = await ReadLocalPdfFile(hit.path, { request: true });
-      const out = { url: URL.createObjectURL(new Blob([file], { type: 'application/pdf' })), name: hit.name, kind: 'local' };
-      pdfBlobCache.set(entry.key, out);
-      return out;
+      return keep(file, hit.name, 'local');
     }
   }
   if (driveError) throw driveError;
   throw new Error(navigator.onLine === false ? 'You are offline, and no local copy was found.' : 'No PDF linked or found for this reference.');
+}
+
+// A stored Drive copy is replaced when Drive has a newer version (next open shows it).
+async function refreshStoredDrivePdf(entry, storedModified) {
+  const driveId = entry.pdf.driveId;
+  try {
+    const info = await GetDriveFileInfo(driveId, { interactive: false });
+    if (!info || !info.modifiedTime || info.modifiedTime === storedModified) return;
+    const blob = await ReadDriveFileBlob(driveId, { interactive: false });
+    await PdfCachePut(driveId, blob, { name: entry.pdf.name || info.name || '', modifiedTime: info.modifiedTime });
+    const old = pdfBlobCache.get(entry.key);
+    if (old && old.kind === 'drive') { pdfBlobCache.delete(entry.key); setTimeout(() => URL.revokeObjectURL(old.url), 60000); }
+  } catch (_) { /* offline / signed out: keep the stored copy */ }
 }
 
 function downloadUrl(url, name) {
@@ -110,9 +149,18 @@ function fallbackUrl(entry) {
   return /^https?:\/\//i.test(entry.url || '') ? entry.url : '';
 }
 
+// Removes a viewer panel and frees its reader (PDF.js document, canvases).
+function removePdfPanel(panel) {
+  if (!panel) return;
+  try { if (panel._pdfReader) panel._pdfReader.destroy(); } catch (_) {}
+  panel._pdfReader = null;
+  panel.remove();
+  if (!document.querySelector('.pv-panel.is-docked')) document.body.classList.remove('tix-pdf-docked');
+}
+
 export function ClosePdfViewer(which = 'all') {
   document.querySelectorAll('.pv-panel').forEach((p) => {
-    if (which === 'all' || p.dataset.mode === which) p.remove();
+    if (which === 'all' || p.dataset.mode === which) removePdfPanel(p);
   });
   if (!document.querySelector('.pv-panel.is-docked')) document.body.classList.remove('tix-pdf-docked');
 }
@@ -156,8 +204,9 @@ function makeDockResizable(panel, handle) {
 /**
  * Opens the entry's PDF. view: 'beside' | 'window' | 'tab' | 'download'. Call from a click.
  * Returns 'beside' | 'window' | 'tab' | 'download' | 'fallback' (message shown / DOI opened).
+ * opts.target = { page, rects, annId }: scroll there and outline it (a link from a note).
  */
-export async function OpenPdfViewer(entry, view = 'beside') {
+export async function OpenPdfViewer(entry, view = 'beside', { target = null } = {}) {
   if (!entry) return '';
   if (view === 'tab' || view === 'download') {
     const tab = view === 'tab' ? window.open('about:blank', '_blank') : null;
@@ -173,6 +222,13 @@ export async function OpenPdfViewer(entry, view = 'beside') {
     }
   }
   const mode = view === 'window' ? 'window' : 'beside';
+  // Same paper already open in this view: just go to the spot (no reload)
+  const open = document.querySelector(`.pv-panel[data-mode="${mode}"]`);
+  if (open && open.dataset.key === entry.key && open._pdfReader) {
+    const r = open._pdfReader;
+    if (target) r.ready.then(() => r.goTo(target)).catch(() => {});
+    return mode;
+  }
   ClosePdfViewer(mode === 'beside' ? 'beside' : 'window');
   const panel = document.createElement('div');
   panel.className = `pv-panel ${mode === 'beside' ? 'is-docked' : 'is-window'}`;
@@ -204,25 +260,46 @@ export async function OpenPdfViewer(entry, view = 'beside') {
   panel.addEventListener('click', (e) => {
     const act = e.target.closest('[data-pv]')?.getAttribute('data-pv');
     if (!act) return;
-    if (act === 'close') { panel.remove(); if (mode === 'beside') document.body.classList.remove('tix-pdf-docked'); return; }
-    if (act === 'swap') { panel.remove(); if (mode === 'beside') document.body.classList.remove('tix-pdf-docked'); OpenPdfViewer(entry, mode === 'beside' ? 'window' : 'beside'); return; }
+    if (act === 'close') { removePdfPanel(panel); return; }
+    if (act === 'swap') {
+      const r = panel._pdfReader;
+      const keep = r && r.doc ? { page: r.currentPage(), rects: [], keepView: true } : target;
+      removePdfPanel(panel);
+      OpenPdfViewer(entry, mode === 'beside' ? 'window' : 'beside', { target: keep });
+      return;
+    }
     if (act === 'tab') { if (pdf) window.open(pdf.url, '_blank'); else { const u = fallbackUrl(entry); if (u) window.open(u, '_blank', 'noopener'); } return; }
     if (act === 'download' && pdf) downloadUrl(pdf.url, pdf.name);
   });
   try {
     pdf = await LoadEntryPdf(entry);
     if (!document.body.contains(panel)) return mode;
-    body.innerHTML = `<iframe title="PDF: ${escapeHtml(entry.key)}" src="${pdf.url}"></iframe>`;
+    const bytes = new Uint8Array(await pdf.blob.arrayBuffer());
+    if (!document.body.contains(panel)) return mode;
+    body.innerHTML = '';
+    const reader = CreatePdfReader(body, {
+      entry,
+      bytes,
+      onError: (err) => showPdfFailure(panel, body, entry, err)
+    });
+    panel._pdfReader = reader;
+    AttachPdfReaderTools(reader, { entry });
+    reader.ready.then(() => { if (target) reader.goTo(target); }).catch(() => {});
     return mode;
   } catch (e) {
-    const u = fallbackUrl(entry);
-    body.innerHTML = `<div class="pv-msg">
-        <div><strong>The PDF could not be shown here.</strong><br>${escapeHtml(e.message || String(e))}</div>
-        ${u ? `<button type="button" class="pv-btn pv-wide" data-pv="tab">${Icon('external', { size: 14 })} Open in new tab</button>` : ''}
-      </div>`;
+    showPdfFailure(panel, body, entry, e);
     panel.querySelector('[data-pv="download"]').disabled = true;
     return 'fallback';
   }
+}
+
+function showPdfFailure(panel, body, entry, e) {
+  if (panel._pdfReader) { try { panel._pdfReader.destroy(); } catch (_) {} panel._pdfReader = null; }
+  const u = fallbackUrl(entry) || (pdfBlobCache.get(entry.key) || {}).url;
+  body.innerHTML = `<div class="pv-msg">
+      <div><strong>The PDF could not be shown here.</strong><br>${escapeHtml((e && e.message) || String(e))}</div>
+      ${u ? `<button type="button" class="pv-btn pv-wide" data-pv="tab">${Icon('external', { size: 14 })} Open in new tab</button>` : ''}
+    </div>`;
 }
 
 /** Menu items to choose the view (Library "Open PDF ▾", References). */
@@ -247,6 +324,6 @@ if (typeof document !== 'undefined' && !window.__TIX_PDF_VIEWER_KEYS__) {
     if (e.key !== 'Escape' || !document.querySelector('.pv-panel')) return;
     if (document.querySelector('.pp-overlay, .pdx-overlay, #notes-library-modal-backdrop')) return;
     const top = document.querySelector('.pv-panel.is-window') || document.querySelector('.pv-panel.is-docked');
-    if (top) { top.remove(); if (!document.querySelector('.pv-panel.is-docked')) document.body.classList.remove('tix-pdf-docked'); }
+    if (top) removePdfPanel(top);
   });
 }

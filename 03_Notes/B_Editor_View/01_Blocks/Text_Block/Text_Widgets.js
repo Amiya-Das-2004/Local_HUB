@@ -250,6 +250,21 @@ export const createLiveWidget = (type, raw, contentHtml = '', options = {}) => {
       url = m ? m[1].trim() : (contentHtml || '').trim();
       display = url;
     }
+    // pdf:<key>#<id> — a link into a paper (N_PDF_Reader/07_Pdf_Links.js): opens the PDF at that spot
+    if (/^pdf:/i.test(url)) {
+      span.className = 'live-widget live-href live-pdflink select-text';
+      span.setAttribute('data-pdf-link', url);
+      span.title = 'Open in the PDF (' + url.replace(/^pdf:/i, '').split('#')[0] + ')';
+      span.innerHTML = `<span class="pdf-link-ico"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></span>${escapeHtml(display || 'PDF')}`;
+      if (!isViewMode && onExpand) span.title += ' — Alt+Click to edit the link text';
+      span.addEventListener('click', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        if (e.altKey && !isViewMode && onExpand) { onExpand(span); return; }
+        if (typeof window.TeXidianOpenPdfLink === 'function') window.TeXidianOpenPdfLink(url);
+      });
+      return span;
+    }
     // Scheme allow-list: bare domains get https:// prefixed, unknown schemes are neutralized
     const safe = /^(https?:\/\/|mailto:|#|\/)/i.test(url)
       ? url

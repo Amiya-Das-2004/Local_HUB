@@ -240,8 +240,10 @@ export const parseTextToFragment = (text, options = {}) => {
       // Equation Reference OUTSIDE math — inert (only functions inside $...$)
       fragment.appendChild(createLiveWidget('littex', match[36], match[37], options));
     } else if (match[38]) {
-      // Hyperlink OUTSIDE math — inert (only functions inside $...$)
-      fragment.appendChild(createLiveWidget('littex', match[38], match[40], options));
+      // Hyperlink OUTSIDE math — inert (only functions inside $...$), except a link into a
+      // paper (\href{pdf:key#id}{…}, N_PDF_Reader), which works as plain text
+      const isPdfLink = /^\s*pdf:/i.test(match[39] || '');
+      fragment.appendChild(createLiveWidget(isPdfLink ? 'href' : 'littex', match[38], match[40], options));
     } else if (match[41]) {
       // Bare URL OUTSIDE math — inert (only functions inside $...$)
       fragment.appendChild(createLiveWidget('littex', match[41], match[42], options));

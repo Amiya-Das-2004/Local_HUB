@@ -114,6 +114,19 @@ single-HTML, Overleaf + Obsidian style notes app.
   errors show inside the block. "Learn three.js" (edit bar) opens/creates a tutorial note with 10 lessons (shapes … bending,
   torsion, shear, grains). Not yet (owner wants to discuss first): a function library / Examples menu, data files.
   Testing: headless Chromium draws WebGL with `--use-angle=swiftshader --enable-unsafe-swiftshader`.
+- **PDF links, highlights and snips (Dec 2026, `N_PDF_Reader/`):** like Obsidian's PDF++. The docked panel and the
+  floating window now use TeXidian's own reader (PDF.js 4.10.38 embedded as text, generated `01_PdfJs_Source.js`,
+  ~1.8 MB, started only when a PDF opens; "New tab" keeps the browser viewer). Select text → **Copy link** (3 looks,
+  ▾ picks the default) or a colour dot (lasting highlight + link); paste gives `\href{pdf:<bibkey>#<id>}{…}`, which
+  works in plain text (other `\href` still only inside `$…$`). Clicking it opens the paper (floating window by
+  default; ⋯ menu: side panel) at the page with the lines outlined. **Snip** → box → Insert into note / Copy: an
+  image block with `pdfLink: { id }`; caption / image (reading mode) / corner button open the paper at the area.
+  Data: `vaultMeta.pdfAnnotations` + `vaultMeta.pdfLinkSettings` (count as unsaved changes; links keep working when
+  the PDF is renamed or re-linked, since they store the BibTeX key). Drive PDFs are stored in this browser's
+  IndexedDB after the first download (500 MB, least recently opened go first, "Clear stored PDFs" in ⋯) and open
+  offline; a newer Drive version replaces the copy in the background; Drive is never written. The worker is a
+  CLASSIC worker: browsers refuse module workers from blob URLs on `file://` (found by the standalone test).
+  TeXidianAPI version 5 (`listPdfLinks`, `pdfLinkMarkup`, `openPdfLink`).
 - **Columns:** new Columns blocks use `members`/`rows` (+ docked text blocks); legacy `cols` from
   outside edits is converted immediately; numeric heading levels are normalised.
 - **B1–B2 (`F_Share/`):** share one note as a read-only HTML; export everything as one HTML.
@@ -153,5 +166,9 @@ single-HTML, Overleaf + Obsidian style notes app.
 - Rebuild the standalone: open `Tab_Notes/Notes.html` on the server, run its
   `SaveNotesStandalone()`, then copy ONLY the bundled `<script type="module">` into
   `Standalone/TeXidian.html` (keeps its head, styles and data; avoids CDN artifacts from the sandbox).
+- PDF reader tests: make a test PDF (e.g. with Chromium `page.pdf()` from generated HTML), put it into the
+  IndexedDB store `tixidian-pdf-cache` / `pdfs` under a fake `driveId`, add a BibTeX entry with
+  `pdf: { driveId }` — with Drive inactive the stored copy is used, so no Google sign-in is needed. Grant
+  `clipboard-read`/`clipboard-write` to read the copied link. Always also test the standalone over `file://`.
 - In the standalone the app code sits in a `<script>` inside `<body>`: check rendered blocks, not
   `document.body.textContent` (it contains the code's own strings).

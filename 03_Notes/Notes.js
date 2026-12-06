@@ -20,6 +20,7 @@ import './B_Editor_View/01_Blocks/Text_Block/Wiki_Link_Popup.js';
 // Side-effect import: read-only route guard for shared-note HTML files (F_Share/)
 import './F_Share/02_Shared_View.js';
 import './E_Note_Ops/10_Rendered_Copy.js'; // copying rendered text gives its markdown/LaTeX source
+import './N_PDF_Reader/07_Pdf_Links.js'; // pdf: links in notes and snipped images open the paper at that spot
 import './G_Automation/03_TeXidian_API.js'; // window.TeXidianAPI (automation: blocks, images from the image folder/clipboard)
 import './I_PDF_Export/04_PDF_Export_Dialog.js'; // window.OpenPdfExportDialog — per-note PDF export (toolbar button, note menu)
 import './J_Paper_PDFs/07_Library_PDF_UI.js'; // PDF links for BibTeX entries (library + cite popup)

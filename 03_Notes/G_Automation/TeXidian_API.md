@@ -1,4 +1,4 @@
-# TeXidian automation API (`window.TeXidianAPI`, version 4)
+# TeXidian automation API (`window.TeXidianAPI`, version 5)
 
 For scripts and assistants that drive TeXidian in a browser tab (for example the
 `texidian-notes` Claude skill through Claude in Chrome). Source: `03_Notes/G_Automation/`.
@@ -136,6 +136,30 @@ with `insertBlock` / by editing the block object, then `rerender()`; unsaved unt
 `snapshot` (`asset:<hash>`) and `camera` are written by the block's Snapshot button — do not invent them; a block without a
 snapshot shows a "press Run" box and prints as one short line in the PDF. Lessons: the "Learn three.js" note
 (button in the block's edit bar). No API version change: this is only a new block type.
+
+## Links into PDFs, highlights, snips (version 5)
+
+The in-app PDF reader (docked panel / floating window) lets the user select lines or snip an area and paste a
+link into a note. Each link target is an **annotation** saved with the notes (never in the PDF):
+`vaultMeta.pdfAnnotations = [{ id: 'pa_…', key, kind: 'text' | 'area', page, rects: [{ p, x, y, w, h }], text, color, created }]`
+— `key` = BibTeX key of the paper, `rects` = boxes in page fractions (0–1, top-left origin, `p` = page),
+`color` = `null` or `'yellow' | 'green' | 'blue' | 'red'` (a lasting highlight). Settings:
+`vaultMeta.pdfLinkSettings = { style: 'quote-cite' | 'cite' | 'quote', openIn: 'window' | 'beside' }`.
+
+* **Text link** in any text: `\href{pdf:<key>#<id>}{display text}` — works as plain text (no `$…$`; keep
+  `{`, `}`, `\` and `$` out of the display text). Clicking it opens the paper at the outlined lines.
+* **Snipped image:** an image block with `pdfLink: { id }` (`url`/`content` = `asset:<hash>` of the picture,
+  caption e.g. "Smith 2021, p. 5"). Its caption / image / "Open in PDF" button open the paper at the area.
+* Annotations are made by the user in the reader (they need the PDF page geometry); scripts read and use them.
+
+| Function | What it does |
+| :--- | :--- |
+| `listPdfLinks(key?)` | Copies of all annotations, or one paper's (`key` any letter case). |
+| `pdfLinkMarkup(id, style?)` | The text to put into a note for annotation `id`: `\href{pdf:key#id}{…}`, in `style` `'quote-cite'` ("“Quote” — Smith 2021, p. 5"), `'cite'` ("Smith 2021, p. 5") or `'quote'` (default: the user's setting). `''` for an unknown id. |
+| `openPdfLink(linkOrId, view?)` | Opens the paper at the link (`'pdf:key#id'` or an annotation id); `view` `'window'` \| `'beside'` (default: the setting). Returns the view used or `'fallback'`. Needs the PDF available here (Drive signed in, a stored copy, or the local paper folder). |
+
+Changes to annotations count as unsaved changes. Drive PDFs opened in the reader are kept in this browser's
+storage (IndexedDB `tixidian-pdf-cache`, up to 500 MB) and open offline; the copy in Drive is never changed.
 
 ## Example
 
