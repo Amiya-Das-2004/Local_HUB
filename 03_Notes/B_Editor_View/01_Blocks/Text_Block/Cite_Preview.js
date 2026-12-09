@@ -10,7 +10,7 @@
 
 import { FindLibraryEntryByKey, GetCitationStyle, bibDisplayText } from '../../../03_Library.js';
 import { escapeHtml } from '../../../02_Utils.js';
-import { formatCitationLabel } from '../../../Writing_Engine/BibTeX_Parser.js';
+import { formatCitationLabel, BibEntryDoi, BibEntryLink } from '../../../Writing_Engine/BibTeX_Parser.js';
 import { getActiveCitationMap } from '../../../Writing_Engine/Math_Renderer.js';
 
 // Extensions add a line to the dock (e.g. J_Paper_PDFs: 📄 open the paper):
@@ -80,9 +80,9 @@ function buildEntryHtml(entry, keysRaw) {
     .filter(Boolean).join(' · ');
 
   let linkHtml = '';
-  const url = String(entry.url || '').trim();
-  const doi = String(entry.doi || '').trim();
-  const href = /^https?:\/\//i.test(url) ? url : (doi ? `https://doi.org/${encodeURIComponent(doi)}` : '');
+  const url = BibEntryLink(entry);
+  const doi = BibEntryDoi(entry);
+  const href = doi ? `https://doi.org/${doi}` : url;
   if (href) {
     linkHtml = `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" class="text-sky-400 hover:text-sky-300 underline decoration-dotted text-[11px]">Open source ↗</a>`;
   }

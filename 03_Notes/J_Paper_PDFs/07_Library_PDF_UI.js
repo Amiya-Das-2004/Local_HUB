@@ -28,7 +28,8 @@ import {
   LinkPdfWithPicker, UnlinkEntryPdf, PickDriveSubfolder, UploadPdfToDrive, CheckDrivePdf, KnownDrivePdfStatus,
   HasDriveSearchPermission, FindDrivePdfCandidates, GetDrivePdfIndex, SetEntryDrivePdf
 } from './04_Drive_PDF_Link.js';
-import { OpenEntryPaper, DescribePaperTarget, IsDriveActive } from './05_PDF_Open.js';
+import { OpenEntryPaper, DescribePaperTarget, IsDriveActive, EntryDoiUrl, EntryWebLink } from './05_PDF_Open.js';
+import { BibEntryDoi } from '../Writing_Engine/BibTeX_Parser.js';
 import { LibraryToBibtex, CitedEntriesOfNote, CurrentRouteNote, DownloadBibtex } from './06_Bib_Export.js';
 import { PdfViewMenuItems, CanViewEntryPdf, OpenPdfViewer } from './08_PDF_Viewer.js';
 
@@ -161,13 +162,14 @@ function entryPrimaryHTML(entry) {
 
 // PDF items of the ⋯ menu (core adds Copy cite / Edit / Delete).
 function entryMenuItems(entry, ctx) {
-  const target = DescribePaperTarget(entry, { localFolderConnected: ppLocal.connected });
   const items = [];
-  // DOI / link reachable from the menu whenever the main button is not already "Open …"
-  if ((target.kind === 'doi' || target.kind === 'url') && IsDriveActive()) {
-    items.push({ label: target.kind === 'doi' ? 'Open DOI' : 'Open link', icon: 'external', run: () => runEntryAction('open', entry, ctx) });
-  }
+  // First: Open DOI (doi = {…}) and/or Open link (url / link = {…}) — every entry that has one
+  const doiHref = EntryDoiUrl(entry);
+  const webHref = EntryWebLink(entry);
+  if (doiHref) items.push({ label: `Open DOI (${BibEntryDoi(entry)})`, icon: 'external', run: () => window.open(doiHref, '_blank', 'noopener') });
+  if (webHref) items.push({ label: 'Open link', icon: 'link', run: () => window.open(webHref, '_blank', 'noopener') });
   if (!IsDriveActive()) return items;
+  if (items.length) items.push('sep');
   const linked = entry.pdf && entry.pdf.driveId;
   if (linked) items.push({ label: 'Change PDF', icon: 'link', run: () => runEntryAction('link', entry, ctx) });
   else items.push({ label: 'Link PDF from Drive', icon: 'link', run: () => runEntryAction('link', entry, ctx) });

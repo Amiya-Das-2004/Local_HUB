@@ -127,6 +127,11 @@ single-HTML, Overleaf + Obsidian style notes app.
   offline; a newer Drive version replaces the copy in the background; Drive is never written. The worker is a
   CLASSIC worker: browsers refuse module workers from blob URLs on `file://` (found by the standalone test).
   TeXidianAPI version 5 (`listPdfLinks`, `pdfLinkMarkup`, `openPdfLink`).
+- **DOI and web links of papers / books (Dec 2026):** `link = {https://…}` is read like `url` (also
+  `howpublished = {\url{…}}`; older entries are read from their own BibTeX text — one paste can hold many
+  entries, so only the entry's own part is read). Library ⋯ menu starts with **Open DOI (10.…)** and/or **Open
+  link** for every entry. References show `doi: 10.…` (link to doi.org); the web link only when there is no DOI.
+  Helpers: `BibEntryDoi` / `BibEntryLink` (`Writing_Engine/BibTeX_Parser.js`).
 - **Columns:** new Columns blocks use `members`/`rows` (+ docked text blocks); legacy `cols` from
   outside edits is converted immediately; numeric heading levels are normalised.
 - **B1–B2 (`F_Share/`):** share one note as a read-only HTML; export everything as one HTML.

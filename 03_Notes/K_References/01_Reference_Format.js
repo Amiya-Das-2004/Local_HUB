@@ -16,7 +16,7 @@
 
 import { FindLibraryEntryByKey, bibDisplayText } from '../03_Library.js';
 import { escapeHtml } from '../02_Utils.js';
-import { parseBibtex } from '../Writing_Engine/BibTeX_Parser.js';
+import { parseBibtex, BibEntryDoi, BibEntryLink } from '../Writing_Engine/BibTeX_Parser.js';
 
 // Block types whose strings never hold citations (code listings, TikZ source, raw SVG, 3D view code).
 const REF_SKIP_BLOCK_TYPES = new Set(['code', 'tikz', 'three']);
@@ -125,11 +125,10 @@ function refsSortKey(entry, fallbackKey) {
 // ---- one reference -------------------------------------------------------------
 
 function refsDoi(entry) {
-  return String((entry && entry.doi) || '').trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i, '');
+  return BibEntryDoi(entry);
 }
 function refsUrl(entry) {
-  const u = String((entry && entry.url) || '').trim();
-  return /^https?:\/\//i.test(u) ? u : '';
+  return BibEntryLink(entry); // url = {…}, link = {…} or howpublished = {\url{…}}
 }
 function refsPages(entry) {
   return bibDisplayText(entry && entry.pages).replace(/\s*-+\s*/g, '–');

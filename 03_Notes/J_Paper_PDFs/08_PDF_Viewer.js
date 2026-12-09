@@ -22,7 +22,7 @@ import { ReadDriveFileBlob } from '../H_Google_Drive/03_Drive_Files.js';
 import { DrivePdfViewUrl, KnownDrivePdfStatus } from './04_Drive_PDF_Link.js';
 import { ResolveLocalPdf, ReadLocalPdfFile, PeekLocalPdf } from './03_Local_PDF_Folder.js';
 import { GetLocalPaperFolderHandle } from './02_Paper_Folders.js';
-import { IsDriveActive, OpenEntryPaper } from './05_PDF_Open.js';
+import { IsDriveActive, OpenEntryPaper, EntryDoiUrl, EntryWebLink } from './05_PDF_Open.js';
 import { PaperFileName } from './01_Paper_Name.js';
 import { GetDriveFileInfo } from '../H_Google_Drive/03_Drive_Files.js';
 import { PdfCacheGet, PdfCachePut, PdfCacheHas } from '../N_PDF_Reader/03_Pdf_Cache.js';
@@ -144,9 +144,7 @@ function downloadUrl(url, name) {
 
 function fallbackUrl(entry) {
   if (entry.pdf && entry.pdf.driveId) return DrivePdfViewUrl(entry.pdf.driveId);
-  const doi = String(entry.doi || '').trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i, '');
-  if (doi) return `https://doi.org/${doi}`;
-  return /^https?:\/\//i.test(entry.url || '') ? entry.url : '';
+  return EntryDoiUrl(entry) || EntryWebLink(entry);
 }
 
 // Removes a viewer panel and frees its reader (PDF.js document, canvases).

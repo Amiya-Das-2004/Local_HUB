@@ -5611,7 +5611,7 @@ function Icon(name, { size = 16, cls = '', title = '', stroke = 2 } = {}) {
 
 const KNOWN_FIELDS = [
   'title', 'author', 'editor', 'year', 'month', 'journal', 'booktitle', 'publisher',
-  'volume', 'number', 'pages', 'doi', 'url', 'eprint', 'abstract', 'note', 'school',
+  'volume', 'number', 'pages', 'doi', 'url', 'link', 'eprint', 'abstract', 'note', 'school',
   'howpublished', 'address', 'edition', 'series', 'organization', 'keywords'
 ];
 
@@ -5824,6 +5824,53 @@ function parseBibtex(rawText) {
   return entries;
 }
 
+// ---- DOI / web link of an entry (Library ⋯ menu, References, cite popup, PDF fallback) ----
+
+const BIB_URL_RE = /https?:\/\/[^\s{}"\\]+/i;
+
+// This entry's own text out of entry.raw (one paste can hold many entries); '' when not found.
+function bibOwnRawText(entry) {
+  const raw = String((entry && entry.raw) || '');
+  const key = String((entry && entry.key) || '').trim();
+  if (!raw || !key) return '';
+  const esc = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const m = new RegExp('@\\w+\\s*[{(]\\s*' + esc + '\\s*,', 'i').exec(raw);
+  if (!m) return '';
+  const rest = raw.slice(m.index + m[0].length);
+  const next = /\n\s*@\w+\s*[{(]/.exec(rest);
+  return next ? rest.slice(0, next.index) : rest;
+}
+
+/** The bare DOI ("10.1007/…"), from doi = {10.…} or doi = {https://doi.org/10.…}; '' when none. */
+function BibEntryDoi(entry) {
+  let doi = String((entry && entry.doi) || '').trim();
+  const own = doi ? '' : bibOwnRawText(entry);
+  if (own) {
+    const m = /(?:^|[,\s])doi\s*=\s*[{"]\s*([^}"]+?)\s*[}"]/i.exec(own);
+    if (m) doi = m[1];
+  }
+  return doi.replace(/^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)/i, '').trim();
+}
+
+/**
+ * The entry's web link (a book's page, a free PDF…): url = {…}, link = {…} or
+ * howpublished = {\url{…}} — also read from the entry's BibTeX text for entries added
+ * before link = {…} was understood. '' when none (only http/https links count).
+ */
+function BibEntryLink(entry) {
+  if (!entry) return '';
+  for (const v of [entry.url, entry.link, entry.howpublished]) {
+    const m = BIB_URL_RE.exec(String(v || ''));
+    if (m) return m[0];
+  }
+  const own = bibOwnRawText(entry);
+  if (own) {
+    const m = /(?:^|[,\s])(?:url|link|howpublished)\s*=\s*[{"]\s*(?:\\url\s*\{\s*)?(https?:\/\/[^\s{}"\\]+)/i.exec(own);
+    if (m) return m[1];
+  }
+  return '';
+}
+
 // Shapes one parsed entry ({ key, type, fields }) into the Library vault record schema.
 function libraryEntryFromParsed(parsed, rawText, index = 0) {
   const f = parsed?.fields || {};
@@ -5837,8 +5884,8 @@ function libraryEntryFromParsed(parsed, rawText, index = 0) {
     journal: f.journal || f.booktitle || f.publisher || '',
     volume: f.volume || '',
     pages: f.pages || '',
-    doi: f.doi || '',
-    url: f.url || '',
+    doi: BibEntryDoi({ doi: f.doi }),
+    url: BibEntryLink({ url: f.url, link: f.link, howpublished: f.howpublished }),
     abstract: f.abstract || '',
     raw: String(rawText || '').trim(),
     createdAt: Date.now()
@@ -16631,9 +16678,9 @@ function buildEntryHtml(entry, keysRaw) {
     .filter(Boolean).join(' · ');
 
   let linkHtml = '';
-  const url = String(entry.url || '').trim();
-  const doi = String(entry.doi || '').trim();
-  const href = /^https?:\/\//i.test(url) ? url : (doi ? `https://doi.org/${encodeURIComponent(doi)}` : '');
+  const url = BibEntryLink(entry);
+  const doi = BibEntryDoi(entry);
+  const href = doi ? `https://doi.org/${doi}` : url;
   if (href) {
     linkHtml = `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" class="text-sky-400 hover:text-sky-300 underline decoration-dotted text-[11px]">Open source ↗</a>`;
   }
@@ -35878,15 +35925,18 @@ function IsDriveActive() {
   return IsDriveCapableOrigin() && Boolean(GetDriveClientId()) && !(typeof navigator !== 'undefined' && navigator.onLine === false);
 }
 
-function doiUrl(entry) {
-  const doi = String(entry && entry.doi || '').trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i, '');
+/** https://doi.org/<doi> of an entry, or ''. */
+function EntryDoiUrl(entry) {
+  const doi = BibEntryDoi(entry);
   return doi ? `https://doi.org/${doi}` : '';
 }
+const doiUrl = EntryDoiUrl;
 
-function plainUrl(entry) {
-  const url = String(entry && entry.url || '').trim();
-  return /^https?:\/\//i.test(url) ? url : '';
+/** The entry's web link (url / link / howpublished), or ''. */
+function EntryWebLink(entry) {
+  return BibEntryLink(entry);
 }
+const plainUrl = EntryWebLink;
 
 /**
  * What a click would open, without opening anything (for the icon and its tooltip).
@@ -37576,9 +37626,7 @@ function downloadUrl(url, name) {
 
 function fallbackUrl(entry) {
   if (entry.pdf && entry.pdf.driveId) return DrivePdfViewUrl(entry.pdf.driveId);
-  const doi = String(entry.doi || '').trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i, '');
-  if (doi) return `https://doi.org/${doi}`;
-  return /^https?:\/\//i.test(entry.url || '') ? entry.url : '';
+  return EntryDoiUrl(entry) || EntryWebLink(entry);
 }
 
 // Removes a viewer panel and frees its reader (PDF.js document, canvases).
@@ -37879,6 +37927,7 @@ if (typeof window !== 'undefined') {
 
 
 
+
 const PP_FILE_LINKS_KEY = 'tixidian-bib-export-file-links';
 let ppLocal = { supported: false, connected: false, name: '', permission: '' };
 
@@ -38008,13 +38057,14 @@ function entryPrimaryHTML(entry) {
 
 // PDF items of the ⋯ menu (core adds Copy cite / Edit / Delete).
 function entryMenuItems(entry, ctx) {
-  const target = DescribePaperTarget(entry, { localFolderConnected: ppLocal.connected });
   const items = [];
-  // DOI / link reachable from the menu whenever the main button is not already "Open …"
-  if ((target.kind === 'doi' || target.kind === 'url') && IsDriveActive()) {
-    items.push({ label: target.kind === 'doi' ? 'Open DOI' : 'Open link', icon: 'external', run: () => runEntryAction('open', entry, ctx) });
-  }
+  // First: Open DOI (doi = {…}) and/or Open link (url / link = {…}) — every entry that has one
+  const doiHref = EntryDoiUrl(entry);
+  const webHref = EntryWebLink(entry);
+  if (doiHref) items.push({ label: `Open DOI (${BibEntryDoi(entry)})`, icon: 'external', run: () => window.open(doiHref, '_blank', 'noopener') });
+  if (webHref) items.push({ label: 'Open link', icon: 'link', run: () => window.open(webHref, '_blank', 'noopener') });
   if (!IsDriveActive()) return items;
+  if (items.length) items.push('sep');
   const linked = entry.pdf && entry.pdf.driveId;
   if (linked) items.push({ label: 'Change PDF', icon: 'link', run: () => runEntryAction('link', entry, ctx) });
   else items.push({ label: 'Link PDF from Drive', icon: 'link', run: () => runEntryAction('link', entry, ctx) });
@@ -38432,11 +38482,10 @@ function refsSortKey(entry, fallbackKey) {
 // ---- one reference -------------------------------------------------------------
 
 function refsDoi(entry) {
-  return String((entry && entry.doi) || '').trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i, '');
+  return BibEntryDoi(entry);
 }
 function refsUrl(entry) {
-  const u = String((entry && entry.url) || '').trim();
-  return /^https?:\/\//i.test(u) ? u : '';
+  return BibEntryLink(entry); // url = {…}, link = {…} or howpublished = {\url{…}}
 }
 function refsPages(entry) {
   return bibDisplayText(entry && entry.pages).replace(/\s*-+\s*/g, '–');
@@ -38828,7 +38877,7 @@ function refsItemHtml(item, s, numeric, isEditMode) {
     return `<li class="tix-ref is-missing" data-ref-key="${keyAttr}">${label}<div class="tix-ref-body"><span class="tix-ref-key">${escapeHtml(item.raw)}</span> — not in the library</div></li>`;
   }
   const links = [];
-  if (s.showDoi && item.doi) links.push(`<a class="tix-ref-link" href="https://doi.org/${escapeHtml(item.doi)}" target="_blank" rel="noopener">${numeric ? `doi: ${escapeHtml(item.doi)}` : `https://doi.org/${escapeHtml(item.doi)}`}</a>`);
+  if (s.showDoi && item.doi) links.push(`<a class="tix-ref-link" href="https://doi.org/${escapeHtml(item.doi)}" target="_blank" rel="noopener">doi: ${escapeHtml(item.doi)}</a>`);
   if (s.showUrl && item.url && !(item.doi && s.showDoi)) links.push(`<a class="tix-ref-link" href="${escapeHtml(item.url)}" target="_blank" rel="noopener">${escapeHtml(item.url)}</a>`);
   const actions = [];
   if (s.showPdf && CanViewEntryPdf(item.entry, { localFolderConnected: refsLocalFolderConnected })) {

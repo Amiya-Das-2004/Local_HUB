@@ -121,7 +121,7 @@ function refsItemHtml(item, s, numeric, isEditMode) {
     return `<li class="tix-ref is-missing" data-ref-key="${keyAttr}">${label}<div class="tix-ref-body"><span class="tix-ref-key">${escapeHtml(item.raw)}</span> — not in the library</div></li>`;
   }
   const links = [];
-  if (s.showDoi && item.doi) links.push(`<a class="tix-ref-link" href="https://doi.org/${escapeHtml(item.doi)}" target="_blank" rel="noopener">${numeric ? `doi: ${escapeHtml(item.doi)}` : `https://doi.org/${escapeHtml(item.doi)}`}</a>`);
+  if (s.showDoi && item.doi) links.push(`<a class="tix-ref-link" href="https://doi.org/${escapeHtml(item.doi)}" target="_blank" rel="noopener">doi: ${escapeHtml(item.doi)}</a>`);
   if (s.showUrl && item.url && !(item.doi && s.showDoi)) links.push(`<a class="tix-ref-link" href="${escapeHtml(item.url)}" target="_blank" rel="noopener">${escapeHtml(item.url)}</a>`);
   const actions = [];
   if (s.showPdf && CanViewEntryPdf(item.entry, { localFolderConnected: refsLocalFolderConnected })) {

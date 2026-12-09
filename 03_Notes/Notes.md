@@ -428,8 +428,11 @@ Images are stored ONCE by content hash in memory, outside `NotesState`. Image bl
 | `getAuthorSurnames(entry)` | 114 - 134 | Extracts an array of lowercase author/editor surnames for citation label generation and search indexing. |
 | `formatCitationLabel(entry, style = 'numeric', num = null)` | 164 - 185 | Computes the formatted citation badge text (e.g. `1`, `einstein_1935`, `(einstein)_can_quantum`) for `'numeric'`, `'authoryear'`, or `'authortitle'` styles. |
 | `parseBibtex(raw)` | 196 - 196 | Robust brace-depth parser scanning `@type{key, field = {value}, ...}` blocks, supporting `{...}`, `"..."`, numbers, `#` concatenation, and skipping `@comment`/`@string`/`@preamble`. |
-| `libraryEntryFromParsed(parsed, rawText, index = 0)` | 233 - 251 | Shapes one parsed entry into the normalized Library vault record schema; single source of truth for `bibEntryFromRaw()`, the Library modal "Add" flow, and `ImportBibtexToLibrary()`. |
-| `bibEntryFromRaw(raw)` | 257 - 261 | Parses raw BibTeX string and shapes the first entry into a normalized vault record via `libraryEntryFromParsed()`. |
+| `BIB_URL_RE` / `bibOwnRawText(entry)` | 234 - 247 | An http(s) address; this entry's own part of `entry.raw` (one paste can hold many entries — the fallbacks below must never read a neighbour's DOI or link). |
+| `BibEntryDoi(entry)` | 250 - 258 | The bare DOI (`10.…`): `entry.doi` with any `https://doi.org/` / `doi:` prefix removed, else `doi = {…}` from the entry's own BibTeX text. |
+| `BibEntryLink(entry)` | 265 - 277 | The web link (a book's page / free PDF): first http(s) address in `url`, `link` or `howpublished` (`\url{…}`), else from the entry's own BibTeX text (entries added before `link = {…}` was read). `''` when none. Used by the Library ⋯ menu, References, the cite popup and the PDF viewer's "Open in new tab". |
+| `libraryEntryFromParsed(parsed, rawText, index = 0)` | 280 - 298 | `url` = `BibEntryLink` of `url` / `link` / `howpublished`; `doi` = `BibEntryDoi`. Shapes one parsed entry into the normalized Library vault record schema; single source of truth for `bibEntryFromRaw()`, the Library modal "Add" flow, and `ImportBibtexToLibrary()`. |
+| `bibEntryFromRaw(raw)` | 304 - 308 | Parses raw BibTeX string and shapes the first entry into a normalized vault record via `libraryEntryFromParsed()`. |
 
 **Block_Engine.js**
 
@@ -1345,14 +1348,15 @@ Each BibTeX entry can point to its paper PDF. **Open order** (the main button's 
 | `./04_Drive_PDF_Link.js` | `DrivePdfViewUrl`, `KnownDrivePdfStatus` | open / describe |
 | `./03_Local_PDF_Folder.js` | `ResolveLocalPdf`, `ReadLocalPdfFile`, `PeekLocalPdf` | open / describe |
 | `./02_Paper_Folders.js` | `GetLocalPaperFolderHandle` | `OpenEntryPaper()` |
+| `../Writing_Engine/BibTeX_Parser.js` | `BibEntryDoi`, `BibEntryLink` | `EntryDoiUrl()`, `EntryWebLink()` |
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `IsDriveActive()` | 18 - 20 | http(s) page + client ID + online. |
-| `doiUrl(entry)` / `plainUrl(entry)` | 22 - 30 | `https://doi.org/…` / an http(s) URL. |
-| `DescribePaperTarget(entry, { localFolderConnected })` | 36 - 43 | What a click would open (`drive` / `local` / `doi` / `url` / ''), with a tooltip. |
-| `openTab()` / `sendTab(tab, url)` | 45 - 52 | A tab opened inside the click and filled later (pop-up blockers). |
-| `OpenEntryPaper(entry)` | 58 - 83 | Opens in the order above; local PDFs as a blob URL; returns what was opened. |
+| `IsDriveActive()` | 19 - 21 | http(s) page + client ID + online. |
+| `EntryDoiUrl(entry)` / `EntryWebLink(entry)` (aliases `doiUrl` / `plainUrl`) | 24 - 34 | `https://doi.org/<doi>` / the web link (`url`, `link = {…}`, `howpublished`), or `''`. |
+| `DescribePaperTarget(entry, { localFolderConnected })` | 40 - 47 | What a click would open (`drive` / `local` / `doi` / `url` / ''), with a tooltip. |
+| `openTab()` / `sendTab(tab, url)` | 49 - 56 | A tab opened inside the click and filled later (pop-up blockers). |
+| `OpenEntryPaper(entry)` | 62 - 87 | Opens in the order above; local PDFs as a blob URL; returns what was opened. |
 
 **06_Bib_Export.js**
 
@@ -1370,20 +1374,20 @@ Each BibTeX entry can point to its paper PDF. **Open order** (the main button's 
 | `CitedEntriesOfNote(note)` / `CurrentRouteNote()` | 68 - 79 | Entries a note cites; the note on screen. |
 | `DownloadBibtex(text, fileName)` | 82 - 91 | Download as `.bib`. |
 
-**07_Library_PDF_UI.js** — imports `Icon` (`../04_Icons.js`) and `OpenLibraryMenu` (`../03_Library.js`); registers `RegisterLibraryExtension({ barHTML, entryStatusHTML, entryPrimaryHTML, entryMenuItems, wire, onOpen })` and `RegisterCitePreviewExtension({ html, onClick })`; injects `#paper-pdf-styles`.
+**07_Library_PDF_UI.js** — imports `Icon` (`../04_Icons.js`), `OpenLibraryMenu` (`../03_Library.js`), `EntryDoiUrl` / `EntryWebLink` (`./05_PDF_Open.js`) and `BibEntryDoi` (`../Writing_Engine/BibTeX_Parser.js`); registers `RegisterLibraryExtension({ barHTML, entryStatusHTML, entryPrimaryHTML, entryMenuItems, wire, onOpen })` and `RegisterCitePreviewExtension({ html, onClick })`; injects `#paper-pdf-styles`.
 
 | Functions | Line Range | Description |
 | :--- | :--- | :--- |
-| `ppToast(msg, kind, ms)` / `readFileLinksPref()` / `ppDialog(title, html, wire)` | 94 - 114 | Toasts, the "add file = links" preference, dialog shell. |
+| `ppToast(msg, kind, ms)` / `readFileLinksPref()` / `ppDialog(title, html, wire)` | 95 - 115 | Toasts, the "add file = links" preference, dialog shell. |
 | `barHTML()` | 118 - 130 | Paper folders · Find PDFs · Export .bib · Export cited .bib (when a note is open) · add file = links · Drive/Local status. |
 | `entryStatusHTML(entry)` | 133 - 144 | Status chips next to the key, colour **and** text: Drive (green, cloud) / Local (blue, laptop) / Missing (red, warning) / None (grey). |
-| `entryPrimaryHTML(entry)` / `entryMenuItems(entry, ctx)` | 147 - 177 | One main button: **Open PDF ▾** (linked or found → `PdfViewMenuItems`: Beside the note · Floating window · New tab · Download), **Add PDF ▾** (Link from Drive / Upload; Drive active), or **Open DOI / Open link**. ⋯ items: Open DOI/link (when the main button is Add PDF), Link/Change PDF, Upload PDF, Unlink PDF. |
-| `runEntryAction(act, entry, ctx)` / `wire(ctx)` | 179 - 248 | Click handling (open, link, unlink, upload; bar buttons; export). |
-| `refreshBar(ctx)` / `onOpen(ctx)` | 250 - 266 | Local folder state + PDF list, Drive missing checks (forced), redraw. |
-| `RegisterCitePreviewExtension({ html, onClick })` | 272 - 291 | Cite popup line: **PDF · Beside note · Floating · New tab · Download** (→ `OpenPdfViewer`) when the entry has a PDF here, or "The linked PDF is missing from Google Drive". |
-| `ShowPaperFoldersDialog(ctx)` | 295 - 341 | Drive folders (add with the picker, edit labels, remove) and the local folder (choose, allow, rescan, change, disconnect). |
-| `ShowUploadDialog(entry, ctx)` | 344 - 392 | Choose a local PDF → paper folder or a sub-folder (picker) → upload as the scheme's name → link. |
-| `ShowFindPdfsDialog(ctx, { searchDrive })` | 399 - 460 | Suggestions (local + Drive after "Search Google Drive too"), nothing ticked by default, "Link ticked". |
+| `entryPrimaryHTML(entry)` / `entryMenuItems(entry, ctx)` | 148 - 179 | One main button: **Open PDF ▾** (linked or found → `PdfViewMenuItems`: Beside the note · Floating window · New tab · Download), **Add PDF ▾** (Link from Drive / Upload; Drive active), or **Open DOI / Open link**. ⋯ items, first for every entry that has them: **Open DOI (10.…)** (`doi = {…}` → `https://doi.org/…`) and **Open link** (`url` / `link = {…}`), then (Drive active) Link/Change PDF, Upload PDF, Unlink PDF. |
+| `runEntryAction(act, entry, ctx)` / `wire(ctx)` | 181 - 250 | Click handling (open, link, unlink, upload; bar buttons; export). |
+| `refreshBar(ctx)` / `onOpen(ctx)` | 252 - 268 | Local folder state + PDF list, Drive missing checks (forced), redraw. |
+| `RegisterCitePreviewExtension({ html, onClick })` | 274 - 293 | Cite popup line: **PDF · Beside note · Floating · New tab · Download** (→ `OpenPdfViewer`) when the entry has a PDF here, or "The linked PDF is missing from Google Drive". |
+| `ShowPaperFoldersDialog(ctx)` | 297 - 343 | Drive folders (add with the picker, edit labels, remove) and the local folder (choose, allow, rescan, change, disconnect). |
+| `ShowUploadDialog(entry, ctx)` | 346 - 394 | Choose a local PDF → paper folder or a sub-folder (picker) → upload as the scheme's name → link. |
+| `ShowFindPdfsDialog(ctx, { searchDrive })` | 401 - 462 | Suggestions (local + Drive after "Search Google Drive too"), nothing ticked by default, "Link ticked". |
 
 **08_PDF_Viewer.js** — injects `#pdf-viewer-styles`. Reading a paper inside TeXidian. Drive PDFs: the copy stored in this browser (`N_PDF_Reader/03_Pdf_Cache.js`, IndexedDB) first — instant and offline — else downloaded with the Drive API (`ReadDriveFileBlob`, `drive.file`) and stored; when online, a stored copy is checked in the background against Drive's `modifiedTime` and replaced when Drive has a newer version (the PDF in Drive is never changed). Local PDFs come from the local paper folder. Shown in **TeXidian's own reader** (`N_PDF_Reader/05_Pdf_Reader.js` + the tools of `06_Pdf_Reader_Tools.js`: select → copy link / highlight, snip); **New tab** keeps the browser's own PDF viewer (blob URL). **Beside the note:** a panel docked on the right below the header (`body.tix-pdf-docked` pads `#root`, so the note shrinks and stays usable; the floating toolbar re-centres), resizable by its left edge (width in `localStorage` `tixidian-pdf-panel-width`). **Floating window:** draggable by its header, resizable from the corner, like a `[[ ]]` preview. Header: swap dock/window (keeps the page), new tab, download, close (Esc closes the top viewer, after the reader's own menus). `opts.target = { page, rects, annId }` (a link from a note) scrolls there and outlines the boxes; when the same paper is already open in that view, it only moves there (no reload). If the PDF cannot be loaded or read, the panel shows a short message and **Open in new tab** (Drive page / DOI / link) — never a blank panel. A closed panel frees its reader (`panel._pdfReader.destroy()`). z-index 97 (above the page, below menus 150 and modals 200).
 
@@ -1436,7 +1440,7 @@ The **References** section at the end of every note that cites library entries. 
 | `CollectNoteCitations(blocks)` | 46 - 61 | `[{ key (lower case), raw }]` in first-appearance order (`\cite`, `\citet`, `\citep`, optional `[…]`). |
 | `refsSplitName(raw)` / `refsInitials(first)` / `ReferenceAuthors(entry)` | 66 - 95 | `Last, First` / `First Last` (von/van/de particles kept), `{Organisation}`, "and others" → `{ names, others }`. |
 | `refsIeeeAuthors(entry)` / `refsApaAuthors(entry)` / `refsSortKey(entry, key)` | 97 - 123 | "A. Ask, S. Forest, and K. Ammar" (et al. after 6) / "Ask, A., Forest, S., & Ammar, K." / surname-year-title sort key (accents ignored). |
-| `refsDoi` / `refsUrl` / `refsPages` / `refsEndDot` / `refsIsBook` / `refsIsInProc` | 127 - 141 | Field helpers (DOI without the doi.org prefix, http(s) URLs only, `1--20` → `1–20`). |
+| `refsDoi` / `refsUrl` / `refsPages` / `refsEndDot` / `refsIsBook` / `refsIsInProc` | 127 - 141 | Field helpers (`BibEntryDoi` / `BibEntryLink` of `BibTeX_Parser.js`: DOI without the doi.org prefix, web link from `url` / `link = {…}` / `howpublished`; `1--20` → `1–20`). In the list a DOI shows as `doi: 10.…` (link to `https://doi.org/…`); the web link shows only when the entry has no DOI (books). |
 | `FormatReferenceIEEE(entry)` / `FormatReferenceAPA(entry)` | 144 - 192 | Article / proceedings / book text in `*italic*` markup, without label, DOI or URL. |
 | `refsFullCache` / `FullReferenceEntry(entry)` | 196 - 217 | The library record keeps few fields (`journal` doubles as booktitle / publisher): parse its `raw` BibTeX for all fields (number, publisher, booktitle, edition …), then the record's own values on top. Cached. |
 | `ReferenceMarkupToHtml(text)` / `ReferenceMarkupToText(text)` | 220 - 227 | `*italic*` → `<em>` (escaped) / plain. |
@@ -2376,7 +2380,7 @@ Inside `RenderLaTeXEditor`: `insertBlock(type, level, targetIndex)` (the "Add Bl
 | :--- | :--- | :--- |
 | `../../../03_Library.js` | `FindLibraryEntryByKey`, `GetCitationStyle`, `bibDisplayText` | `buildEntryHtml()` (title, authors, journal shown without TeX markup), `showDockFor()` |
 | `../../../02_Utils.js` | `escapeHtml` | `buildEntryHtml()` |
-| `../../../Writing_Engine/BibTeX_Parser.js` | `formatCitationLabel` | `buildEntryHtml()` |
+| `../../../Writing_Engine/BibTeX_Parser.js` | `formatCitationLabel`, `BibEntryDoi`, `BibEntryLink` | `buildEntryHtml()` ("Open source ↗": the DOI, else the web link) |
 | `../../../Writing_Engine/Math_Renderer.js` | `getActiveCitationMap` | `buildEntryHtml()` (the style badge shows the note's number, e.g. `[1]`) |
 
 | Functions | Line Range | Description |

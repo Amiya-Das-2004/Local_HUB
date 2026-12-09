@@ -14,20 +14,24 @@ import { IsDriveCapableOrigin, GetDriveClientId } from '../H_Google_Drive/01_Dri
 import { DrivePdfViewUrl, KnownDrivePdfStatus } from './04_Drive_PDF_Link.js';
 import { ResolveLocalPdf, ReadLocalPdfFile, PeekLocalPdf } from './03_Local_PDF_Folder.js';
 import { GetLocalPaperFolderHandle } from './02_Paper_Folders.js';
+import { BibEntryDoi, BibEntryLink } from '../Writing_Engine/BibTeX_Parser.js';
 
 export function IsDriveActive() {
   return IsDriveCapableOrigin() && Boolean(GetDriveClientId()) && !(typeof navigator !== 'undefined' && navigator.onLine === false);
 }
 
-function doiUrl(entry) {
-  const doi = String(entry && entry.doi || '').trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i, '');
+/** https://doi.org/<doi> of an entry, or ''. */
+export function EntryDoiUrl(entry) {
+  const doi = BibEntryDoi(entry);
   return doi ? `https://doi.org/${doi}` : '';
 }
+const doiUrl = EntryDoiUrl;
 
-function plainUrl(entry) {
-  const url = String(entry && entry.url || '').trim();
-  return /^https?:\/\//i.test(url) ? url : '';
+/** The entry's web link (url / link / howpublished), or ''. */
+export function EntryWebLink(entry) {
+  return BibEntryLink(entry);
 }
+const plainUrl = EntryWebLink;
 
 /**
  * What a click would open, without opening anything (for the icon and its tooltip).

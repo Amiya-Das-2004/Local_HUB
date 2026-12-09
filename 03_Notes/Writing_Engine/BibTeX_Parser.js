@@ -16,7 +16,7 @@
 
 const KNOWN_FIELDS = [
   'title', 'author', 'editor', 'year', 'month', 'journal', 'booktitle', 'publisher',
-  'volume', 'number', 'pages', 'doi', 'url', 'eprint', 'abstract', 'note', 'school',
+  'volume', 'number', 'pages', 'doi', 'url', 'link', 'eprint', 'abstract', 'note', 'school',
   'howpublished', 'address', 'edition', 'series', 'organization', 'keywords'
 ];
 
@@ -229,6 +229,53 @@ export function parseBibtex(rawText) {
   return entries;
 }
 
+// ---- DOI / web link of an entry (Library ⋯ menu, References, cite popup, PDF fallback) ----
+
+const BIB_URL_RE = /https?:\/\/[^\s{}"\\]+/i;
+
+// This entry's own text out of entry.raw (one paste can hold many entries); '' when not found.
+function bibOwnRawText(entry) {
+  const raw = String((entry && entry.raw) || '');
+  const key = String((entry && entry.key) || '').trim();
+  if (!raw || !key) return '';
+  const esc = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const m = new RegExp('@\\w+\\s*[{(]\\s*' + esc + '\\s*,', 'i').exec(raw);
+  if (!m) return '';
+  const rest = raw.slice(m.index + m[0].length);
+  const next = /\n\s*@\w+\s*[{(]/.exec(rest);
+  return next ? rest.slice(0, next.index) : rest;
+}
+
+/** The bare DOI ("10.1007/…"), from doi = {10.…} or doi = {https://doi.org/10.…}; '' when none. */
+export function BibEntryDoi(entry) {
+  let doi = String((entry && entry.doi) || '').trim();
+  const own = doi ? '' : bibOwnRawText(entry);
+  if (own) {
+    const m = /(?:^|[,\s])doi\s*=\s*[{"]\s*([^}"]+?)\s*[}"]/i.exec(own);
+    if (m) doi = m[1];
+  }
+  return doi.replace(/^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)/i, '').trim();
+}
+
+/**
+ * The entry's web link (a book's page, a free PDF…): url = {…}, link = {…} or
+ * howpublished = {\url{…}} — also read from the entry's BibTeX text for entries added
+ * before link = {…} was understood. '' when none (only http/https links count).
+ */
+export function BibEntryLink(entry) {
+  if (!entry) return '';
+  for (const v of [entry.url, entry.link, entry.howpublished]) {
+    const m = BIB_URL_RE.exec(String(v || ''));
+    if (m) return m[0];
+  }
+  const own = bibOwnRawText(entry);
+  if (own) {
+    const m = /(?:^|[,\s])(?:url|link|howpublished)\s*=\s*[{"]\s*(?:\\url\s*\{\s*)?(https?:\/\/[^\s{}"\\]+)/i.exec(own);
+    if (m) return m[1];
+  }
+  return '';
+}
+
 // Shapes one parsed entry ({ key, type, fields }) into the Library vault record schema.
 export function libraryEntryFromParsed(parsed, rawText, index = 0) {
   const f = parsed?.fields || {};
@@ -242,8 +289,8 @@ export function libraryEntryFromParsed(parsed, rawText, index = 0) {
     journal: f.journal || f.booktitle || f.publisher || '',
     volume: f.volume || '',
     pages: f.pages || '',
-    doi: f.doi || '',
-    url: f.url || '',
+    doi: BibEntryDoi({ doi: f.doi }),
+    url: BibEntryLink({ url: f.url, link: f.link, howpublished: f.howpublished }),
     abstract: f.abstract || '',
     raw: String(rawText || '').trim(),
     createdAt: Date.now()
